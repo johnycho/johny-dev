@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="284" viewBox="0 0 440 284" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="284" fill="#FFFFFF"/>
+  <text x="220" y="24" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">실행 경계를 디렉터리와 검사로 강제</text>
+
+  <!-- renderer 폴더 -->
+  <path d="M20 52 L20 44 L70 44 L78 52 Z" fill="#D6E4FB" stroke="#4C7FE0"/>
+  <rect x="20" y="52" width="170" height="96" rx="4" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="105" y="80" text-anchor="middle" font-size="12" font-weight="bold" fill="#26508F">Electron renderer</text>
+  <text x="105" y="104" text-anchor="middle" font-size="10.5" fill="#333">최상위 디렉터리 1</text>
+  <text x="105" y="124" text-anchor="middle" font-size="10.5" fill="#333">화면을 그리는 코드</text>
+
+  <!-- main 폴더 -->
+  <path d="M250 52 L250 44 L300 44 L308 52 Z" fill="#E0EFE0" stroke="#8FBF8F"/>
+  <rect x="250" y="52" width="170" height="96" rx="4" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="335" y="80" text-anchor="middle" font-size="12" font-weight="bold" fill="#2E6B2E">Electron main</text>
+  <text x="335" y="104" text-anchor="middle" font-size="10.5" fill="#333">최상위 디렉터리 2</text>
+  <text x="335" y="124" text-anchor="middle" font-size="10.5" fill="#333">메인 스레드 코드</text>
+
+  <!-- 금지된 import -->
+  <line x1="192" y1="104" x2="246" y2="104" stroke="#D06A86" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <path d="M246 104 L238 99 L238 109 Z" fill="#D06A86"/>
+  <circle cx="219" cy="104" r="9" fill="#FFFFFF" stroke="#D06A86" stroke-width="1.5"/>
+  <line x1="214" y1="99" x2="224" y2="109" stroke="#D06A86" stroke-width="1.5"/>
+  <line x1="224" y1="99" x2="214" y2="109" stroke="#D06A86" stroke-width="1.5"/>
+  <text x="219" y="86" text-anchor="middle" font-size="10" fill="#9E3A57">import 금지</text>
+
+  <!-- 검사 도구 -->
+  <line x1="105" y1="148" x2="105" y2="176" stroke="#999999" stroke-dasharray="3 3"/>
+  <line x1="335" y1="148" x2="335" y2="176" stroke="#999999" stroke-dasharray="3 3"/>
+  <rect x="20" y="176" width="400" height="48" rx="4" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="196" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#333">의존성 그래프 분석기 + 린트 규칙</text>
+  <text x="220" y="214" text-anchor="middle" font-size="10" fill="#333">두 디렉터리 사이의 import를 변경마다 검사</text>
+
+  <text x="220" y="252" text-anchor="middle" font-size="9.5" fill="#888">규칙이 없던 Cursor에서 생긴 문제:</text>
+  <text x="220" y="268" text-anchor="middle" font-size="9.5" fill="#888">renderer가 메인 스레드 코드를 import → 긴 작업(long task) → 프레임 지연(jank)</text>
+</svg>
