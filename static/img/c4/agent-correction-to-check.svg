@@ -5,7 +5,7 @@
     </marker>
   </defs>
   <rect x="0" y="0" width="420" height="372" fill="#FFFFFF"/>
-  <text x="210" y="24" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">에이전트를 교정할 때마다 거치는 판단</text>
+  <text x="210" y="24" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">리뷰에서 지적할 때마다 거치는 판단</text>
 
   <rect x="60" y="40" width="300" height="34" rx="4" fill="#F7F7F7" stroke="#999999"/>
   <text x="210" y="62" text-anchor="middle" font-size="11" fill="#333">리뷰에서 같은 실수를 다시 지적함</text>

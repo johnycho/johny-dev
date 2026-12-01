@@ -26,6 +26,50 @@ import os, re, sys, subprocess
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 WC = os.path.join(ROOT, ".claude", "wiki", "word-choice.md")
 
+# 좌열에서 사전형 뒤에 +를 붙인 항목(낡다+)은 규칙 활용형을 자동으로 만든다(낡습니다·낡은·낡아·낡았…).
+# 기본으로 켜지 않는 이유: 동사 규칙 대부분이 '타입을 바꾸다'처럼 특정 문맥만 지양하므로, 모든 활용형을 잡으면
+# 나눠·받아·가치를 같은 정상 문장이 1,800건 넘게 걸린다(2026-12-02 측정). 어느 문맥에서든 지양하는 단어에만 +를 붙인다.
+# 불규칙 활용(ㅂ·ㄷ·르·ㅅ)은 만들지 않으므로 필요하면 좌열에 직접 적는다.
+# 받침 없는 한 글자 어간(나다·두다·주다·가다)은 끝나면·지나는처럼 다른 단어에 섞여 오탐이 많아 제외한다.
+JONG = " ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ"
+CONTRACT = {0: 0, 4: 4, 1: 1, 5: 5, 8: 9, 13: 14, 18: 4, 11: 10, 6: 6, 7: 7}  # ㅏㅓㅐㅔ 그대로, ㅗ→ㅘ ㅜ→ㅝ ㅡ→ㅓ ㅚ→ㅙ (ㅣ→ㅕ는 아래 별도)
+
+def _parts(ch):
+    c = ord(ch) - 0xAC00
+    return c // 588, (c % 588) // 28, c % 28
+
+def _syl(cho, jung, jong=0):
+    return chr(0xAC00 + cho * 588 + jung * 28 + jong)
+
+def conjugate(term):
+    if not term.endswith("다") or len(term) < 2 or not "가" <= term[-2] <= "힣":
+        return set()
+    stem, last = term[:-1], term[-2]
+    cho, jung, jong = _parts(last)
+    if len(stem.split()[-1]) == 1 and jong == 0:
+        return set()
+    head = stem[:-1]
+    out = {stem + e for e in ("는", "고", "게", "지", "면", "기", "도록", "더라도")}
+    if jong:   # 받침 있음: 낡 → 낡은·낡을·낡습니다·낡아·낡았
+        bright = jung in (0, 8)   # ㅏ, ㅗ
+        a, eot = ("아", "았") if bright else ("어", "었")
+        out |= {stem + "은", stem + "을", stem + "습니다", stem + a, stem + eot, stem + a + "서", stem + a + "도"}
+        if jong == JONG.index("ㄹ"):   # ㄹ 탈락: 만들 → 만드는·만든·만듭니다
+            bare = head + _syl(cho, jung)
+            out |= {bare + "는", head + _syl(cho, jung, 4), head + _syl(cho, jung, 17) + "니다", bare + "니"}
+    else:      # 받침 없음: 바꾸 → 바꾼·바꿀·바꿉니다·바꿔·바꿨
+        out |= {head + _syl(cho, jung, 4), head + _syl(cho, jung, 8), head + _syl(cho, jung, 17) + "니다"}
+        if last == "하":
+            v = head + "해"
+            out |= {v, v + "서", v + "도", head + "했"}
+        elif jung == 20:   # ㅣ → ㅕ
+            v = head + _syl(cho, 6)
+            out |= {v, v + "서", head + _syl(cho, 6, 20)}
+        elif jung in CONTRACT:
+            v = head + _syl(cho, CONTRACT[jung])
+            out |= {v, v + "서", v + "도", head + _syl(cho, CONTRACT[jung], 20)}
+    return {w for w in out if len(w) >= 2}
+
 def extract_terms(path):
     terms = set()
     for ln in open(path, encoding="utf-8"):
@@ -35,8 +79,12 @@ def extract_terms(path):
         left = re.sub(r"\([^)]*\)", "", left).replace("**", "").replace("~", "")
         for p in re.split(r"[·/]", left):
             p = p.strip()
+            auto = p.endswith("+")
+            p = p.rstrip("+").strip()
             if len(p) >= 2 and re.search(r"[가-힣]", p):
                 terms.add(p)
+                if auto:
+                    terms |= conjugate(p)
     return terms
 
 SVG_TEXT = re.compile(r"<text[^>]*>([^<]+)</text>")

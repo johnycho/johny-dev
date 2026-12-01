@@ -50,7 +50,6 @@ blog/2026-09-12-scm-system-explained.mdx	고를	8cbe399aca8e	'입고를'의 일�
 blog/2026-11-17-ai-coding-skills-workflow-comparison.mdx	평서체	0df5e24be8e6	외부 스킬 본문을 번역 인용한 블록쿼트(원문 평서 유지)	> 틀린 판정은 사람이 보고 다시 고칠 수 있는 재작업이지만, 질문에 멈춘 세션은 사람의 하루를 잃게 한다.
 blog/2026-11-17-ai-coding-skills-workflow-comparison.mdx	났다	0c23f0a49c59	'끝났다'(완료) 인용 발화로, 에러가 나다 의미가 아님	etion`이 붙습니다. "끝났다, 고쳤다, 통과했다"고 
 blog/2026-11-17-ai-coding-skills-workflow-comparison.mdx	평서체	6b40ea6392fa	외부 스킬 원칙 문장을 번역 인용한 블록쿼트	> 코드 변경은 롤백할 수 있고 리뷰할 수 있으므로, 틀린 결정의 비용이 대개 멈추는 것보다 낮다.
-blog/2026-11-17-ai-coding-skills-workflow-comparison.mdx	평서체	b55c4036c98f	ECC README 표를 번역 인용한 블록쿼트	> "품질 검사가 상기시키기에 의존한다" → "훅이 프롬프트 밖에서 결정적 검사를 강제할 수 있다"
 blog/2026-08-03-spring-datajpatest-context-oom.mdx	두면	3e530bbe3f29	'그대로 두면'은 규칙 예외	 포함되지 않습니다. 그대로 두면 테스트가 "해당 빈을 찾
 blog/2026-08-03-spring-datajpatest-context-oom.mdx	둡니다	66c4c18cc628	'그대로 둡니다'는 규칙 예외	yName` 같은 건 그대로 둡니다.)
 blog/2026-09-05-mysql-index-btree-explain.mdx	묶은	9c9092a7d16a	복합 인덱스 컬럼을 묶다는 기술적 결합 예외	ule)** — 여러 컬럼을 묶은 복합 인덱스는 **가장 
@@ -126,3 +125,4 @@ blog/2026-11-23-ecs-vs-ec2-codedeploy-vs-eks-argocd.mdx	그림형식(→손수 S
 blog/2026-11-23-ecs-vs-ec2-codedeploy-vs-eks-argocd.mdx	그림형식(→손수 SVG)	3e46f04c8c9e	ECS, CodeDeploy, EKS 비교 글: 요청 흐름과 배포 유형별 과정을 단계 장면 그림으로 보완(기존 SVG 유지). 사용자 요청 예외	<AnatomyEmbed name="deploy-flow" query="steps=11" title="CI가
 blog/2026-11-23-ecs-vs-ec2-codedeploy-vs-eks-argocd.mdx	그림형식(→손수 SVG)	43a3ca4b061c	ECS, CodeDeploy, EKS 비교 글: 요청 흐름과 배포 유형별 과정을 단계 장면 그림으로 보완(기존 SVG 유지). 사용자 요청 예외	<AnatomyEmbed name="deploy-flow" query="steps=11" title="CI가
 blog/2026-11-23-ecs-vs-ec2-codedeploy-vs-eks-argocd.mdx	그림형식(→손수 SVG)	776a017179c6	ECS, CodeDeploy, EKS 비교 글: 요청 흐름과 배포 유형별 과정을 단계 장면 그림으로 보완(기존 SVG 유지). 사용자 요청 예외	<AnatomyEmbed name="deploy-flow" query="steps=12" title="CI가
+blog/2026-11-17-ai-coding-skills-workflow-comparison.mdx	평서체	b7b49ea49b95	ECC README 표를 번역 인용한 블록쿼트	> "품질 검사가 상기시키기에 의존한다" → "훅이 프롬프트 밖에서 자동 검사를 강제할 수 있다"
