@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="404" viewBox="0 0 440 404" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="404" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="24" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">주석 달린 임시방편이 성능 문제로 커진 과정</text>
+
+  <rect x="30" y="40" width="380" height="46" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="220" y="59" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#222">① 근본 원인: 명령형 코드와 선언형 코드가 만나는 곳</text>
+  <text x="220" y="76" text-anchor="middle" font-size="10.5" fill="#333">화면 갱신 순서가 꼬임</text>
+
+  <rect x="30" y="104" width="380" height="46" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="220" y="123" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#333">② 에이전트가 setTimeout으로 작업을 미뤄 증상만 덮음</text>
+  <text x="220" y="140" text-anchor="middle" font-size="10.5" fill="#333">옆에 "이 타이머가 필요한 이유" 주석 추가</text>
+
+  <rect x="30" y="168" width="380" height="46" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="220" y="187" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#333">③ 다음 에이전트가 주석 달린 타이머를 예시로 복제</text>
+  <text x="220" y="204" text-anchor="middle" font-size="10.5" fill="#333">같은 방법이 코드 곳곳에 늘어남</text>
+
+  <rect x="30" y="232" width="380" height="46" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="220" y="251" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#333">④ 타이머를 만들고 없애는 일이 크게 늘어남</text>
+  <text x="220" y="268" text-anchor="middle" font-size="10.5" fill="#333">가비지 컬렉션 증가</text>
+
+  <rect x="30" y="296" width="380" height="46" rx="6" fill="#FCE4EC" stroke="#D06A86"/>
+  <text x="220" y="315" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#9E3A57">⑤ 사용자가 느끼는 지연</text>
+  <text x="220" y="332" text-anchor="middle" font-size="10.5" fill="#333">주석 하나하나는 그럴듯했지만 앱 전체가 느려짐</text>
+
+  <g stroke="#666" stroke-width="1.4" marker-end="url(#ah)">
+    <line x1="220" y1="87" x2="220" y2="101"/>
+    <line x1="220" y1="151" x2="220" y2="165"/>
+    <line x1="220" y1="215" x2="220" y2="229"/>
+    <line x1="220" y1="279" x2="220" y2="293"/>
+  </g>
+
+  <rect x="30" y="356" width="380" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F" stroke-dasharray="5 4"/>
+  <text x="220" y="372" text-anchor="middle" font-size="10.5" fill="#2E6B2E">주석 대신 린트 규칙이었다면 ②에서 검사가 실패하고</text>
+  <text x="220" y="388" text-anchor="middle" font-size="10.5" fill="#2E6B2E">오류 메시지가 ①을 고치는 방법을 안내합니다</text>
+</svg>

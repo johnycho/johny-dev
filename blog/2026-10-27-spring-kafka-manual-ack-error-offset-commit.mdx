@@ -75,7 +75,7 @@ public DefaultErrorHandler defaultErrorHandler() {
 
 ## MANUAL ack의 흔한 오해 — "내가 ack해야만 커밋"은 정상 경로 한정
 
-`AckMode.MANUAL`에서 **정상적으로 메서드가 끝나는** 경우라면, 오프셋은 `acknowledge()`를 호출할 때만 커밋됩니다. 여기까지는 맞습니다. 그래서 위 코드에서 **플래그가 꺼져 있으면**(예외 없이 `if`를 건너뜀) `acknowledge()`가 호출되지 않아 그 레코드는 커밋되지 않고, 재시작, 리밸런스 때 다시 전달됩니다.
+`AckMode.MANUAL`에서 **정상적으로 메서드가 끝나는** 경우라면, 오프셋은 `acknowledge()`를 호출할 때만 커밋됩니다. 여기까지는 맞습니다. 그래서 위 코드에서 **피처 플래그가 꺼져 있으면**(예외 없이 `if`를 건너뜀) `acknowledge()`가 호출되지 않아 그 레코드는 커밋되지 않고, 재시작, 리밸런스 때 다시 전달됩니다.
 
 <mark>문제는 "예외로 끝나는" 경우입니다.</mark> 예외는 `acknowledge()`를 건너뛰는 것으로 끝나지 않고, **리스너 밖으로 전파되어 컨테이너의 에러 핸들러로** 전달됩니다. 그다음은 내 `acknowledge()`가 아니라 **에러 핸들러**가 오프셋을 좌우합니다.
 
@@ -89,7 +89,7 @@ public DefaultErrorHandler defaultErrorHandler() {
 
 즉 재시도를 소진하면 **recoverer(복구기)** 를 호출하고, **실패한 레코드는 건너뛰도록 seek**한 뒤 **그 레코드의 오프셋을 커밋**합니다. <mark>복구란 "이 레코드는 더 손대지 않고 넘어간다"는 뜻이고, 넘어가려면 오프셋을 커밋해 다시 안 받게 해야 합니다.</mark> `acknowledge()`를 호출하지 않았어도, 에러 핸들러가 대신 오프셋을 전진시키는 것입니다.
 
-(`AckMode.MANUAL`/`MANUAL_IMMEDIATE`에서 복구 레코드의 오프셋을 **즉시 명시적으로** 커밋하려면 `commitRecovered`를 `true`로 설정합니다. 기본값은 `false`이지만, 그 경우에도 복구된 레코드는 seek로 건너뛰어 이후 커밋 주기에 포함되므로 재전달되지 않습니다.)
+(`AckMode.MANUAL`이나 `AckMode.MANUAL_IMMEDIATE`에서 복구 레코드의 오프셋을 **즉시 명시적으로** 커밋하려면 `commitRecovered`를 `true`로 설정합니다. 기본값은 `false`이지만, 그 경우에도 복구된 레코드는 seek로 건너뛰어 이후 커밋 주기에 포함되므로 재전달되지 않습니다.)
 
 ### 실제로 커밋하는 지점 — 프레임워크 코드
 
@@ -108,7 +108,53 @@ default boolean isAckAfterHandle() {
 
 에러 핸들러가 예외를 **다시 던지지 않고** 레코드를 처리(복구)하면, 컨테이너(`KafkaMessageListenerContainer`)가 `isAckAfterHandle()`이 `true`인지 보고 **그 레코드의 오프셋을 커밋**합니다. <mark>`DefaultErrorHandler`는 이 값을 재정의하지 않으므로 기본 `true` — recoverer가 `return`(정상 종료)하는 순간 그 레코드의 오프셋이 커밋됩니다(`acknowledge()`와 무관).</mark> 이 자동 커밋을 막으려면 `isAckAfterHandle()`을 `false`로 재정의합니다.
 
-소스: [`CommonErrorHandler.isAckAfterHandle()`](https://github.com/spring-projects/spring-kafka/blob/main/spring-kafka/src/main/java/org/springframework/kafka/listener/CommonErrorHandler.java), 실제 커밋은 [`KafkaMessageListenerContainer`](https://github.com/spring-projects/spring-kafka/blob/main/spring-kafka/src/main/java/org/springframework/kafka/listener/KafkaMessageListenerContainer.java)의 `invokeErrorHandler`가 수행합니다.
+소스: [`CommonErrorHandler.isAckAfterHandle()`](https://github.com/spring-projects/spring-kafka/blob/main/spring-kafka/src/main/java/org/springframework/kafka/listener/CommonErrorHandler.java). [`KafkaMessageListenerContainer`](https://github.com/spring-projects/spring-kafka/blob/main/spring-kafka/src/main/java/org/springframework/kafka/listener/KafkaMessageListenerContainer.java)는 `invokeErrorHandler`로 에러 핸들러(recoverer)를 호출만 하고, 커밋은 그 직후 `commitOffsetsIfNeededAfterHandlingError`가 맡습니다. 이 메서드가 `isAckAfterHandle()`을 확인해 `true`면 `ackCurrent()`로 그 레코드의 오프셋을 커밋 대기열(`acks`)에 넣고, 다음 커밋 처리 때 커밋됩니다.
+
+```java
+// org.springframework.kafka.listener.KafkaMessageListenerContainer.ListenerConsumer (발췌, 로그·관측 코드 생략)
+catch (RuntimeException e) {
+    ...
+    try {
+        invokeErrorHandler(cRecord, iterator, e);           // ① 에러 핸들러(재시도, recoverer) 호출만
+        commitOffsetsIfNeededAfterHandlingError(cRecord);   // ② 예외 없이 끝났으면 여기서 커밋 판단
+    }
+    catch (RecordInRetryException rire) { ... }             // 재시도 중이면 ②까지 오지 않음
+    catch (KafkaException ke) { ... }                       // 핸들러가 예외를 던지면 ②까지 오지 않음
+}
+
+private void commitOffsetsIfNeededAfterHandlingError(final ConsumerRecord<K, V> cRecord) {
+    if ((!this.autoCommit && this.commonErrorHandler.isAckAfterHandle()   // ← 기본 true
+            && this.consumerGroupId != null) || this.producer != null) {
+        if (this.remainingRecords == null
+                || !cRecord.equals(this.remainingRecords.iterator().next())) {
+            if (this.offsetsInThisBatch != null) {
+                ackInOrder(cRecord);
+            }
+            else {
+                ackCurrent(cRecord, this.isManualAck);   // MANUAL이면 commitRecovered 자리에 true
+            }
+        }
+    }
+}
+
+public void ackCurrent(final ConsumerRecord<K, V> cRecord, boolean commitRecovered) {   // 매개변수 이름만 같을 뿐, 에러 핸들러의 commitRecovered 설정과는 별개
+    if (this.isRecordAck && this.producer == null) {
+        commitOffsets(buildSingleCommits(cRecord));   // AckMode.RECORD: 바로 커밋
+    }
+    else if (this.producer != null) { ... }          // 트랜잭션: 트랜잭션에 오프셋 포함
+    else if (!this.autoCommit && (!this.isAnyManualAck || commitRecovered)) {
+        this.acks.add(cRecord);                      // MANUAL: 대기열에 넣고 다음 커밋 처리 때 커밋
+    }
+}
+```
+
+정리하면, recoverer가 예외 없이 종료된 경우 커밋 여부는 `isAckAfterHandle()`과 AckMode로 정해집니다.
+
+- **`isAckAfterHandle()`이 `false`**: ②의 첫 `if` 조건을 통과하지 못하므로 커밋되지 않습니다.
+- **`AckMode.MANUAL`**: ②에서 `ackCurrent(cRecord, true)`가 호출되어 레코드가 커밋 대기열에 들어가고, 다음 커밋 처리 때 커밋됩니다. `acknowledge()`를 호출하지 않았어도 커밋됩니다.
+- **`AckMode.MANUAL_IMMEDIATE`**: ②에서는 커밋되지 않습니다. 에러 핸들러에 `setCommitRecovered(true)`를 설정한 경우에만, 에러 핸들러가 복구 직후 그 레코드의 오프셋을 직접 커밋합니다([`SeekUtils.seekOrRecover()`](https://github.com/spring-projects/spring-kafka/blob/main/spring-kafka/src/main/java/org/springframework/kafka/listener/SeekUtils.java)).
+
+`ackCurrent()`의 두 번째 매개변수 이름도 `commitRecovered`라 헷갈리기 쉽지만, 둘은 다른 값입니다. 매개변수에는 컨테이너의 `isManualAck`(`AckMode.MANUAL`일 때만 `true`)가 전달됩니다. 에러 핸들러의 `commitRecovered` 설정은 `AckMode.MANUAL_IMMEDIATE`가 아니면 무시됩니다.
 
 ## 더 큰 문제 — `addNotRetryableExceptions(RuntimeException.class)`
 
@@ -265,18 +311,18 @@ errorHandler.setCommitRecovered(true);
 둘의 차이는 **복구 레코드를 "언제" 커밋하는지**입니다.
 
 - **기본값 `commitRecovered=false`** — 에러 핸들러가 복구 레코드를 **직접 즉시 커밋하지는 않고** seek로 건너뛰기만 합니다. 그 오프셋은 **다음 커밋 시점**에 함께 커밋됩니다 — 뒤 레코드가 처리, 커밋될 때 같이(오프셋 커밋은 누적이라, 어떤 레코드의 오프셋을 커밋하면 **그보다 앞선 레코드는 모두 처리된 것으로 간주**됩니다. 건너뛴 레코드도 그 앞이면 함께 포함). 그래서 복구 직후부터 다음 커밋 사이에 앱이 죽으면 그 레코드가 **다시 와서 또 복구**될 수 있습니다.
-- **`MANUAL_IMMEDIATE` + `commitRecovered=true`** — 복구 **즉시** 그 레코드의 오프셋을 커밋합니다. 다음 커밋을 기다리지 않아 위 같은 공백이 없고, "복구하면 바로 커밋"이라는 의도가 코드에 분명히 나타납니다.
+- **`AckMode.MANUAL_IMMEDIATE` + `commitRecovered=true`** — 복구 **즉시** 그 레코드의 오프셋을 커밋합니다. 다음 커밋을 기다리지 않아 위 같은 공백이 없고, "복구하면 바로 커밋"이라는 의도가 코드에 분명히 나타납니다.
 
 → [commitRecovered](https://docs.spring.io/spring-kafka/reference/kafka/annotation-error-handling.html#default-eh)
 
-그리고 **플래그가 꺼진 정상 경로**(예외 없이 `acknowledge()` 생략)는 반대로 **오프셋이 계속 커밋되지 않아** 재시작 때 재전달이 쌓일 수 있습니다. "플래그 꺼짐 = 나중에 처리"가 의도가 아니라면, 꺼졌을 때도 커밋해 넘깁니다.
+그리고 **피처 플래그가 꺼진 정상 경로**(예외 없이 `acknowledge()` 생략)는 반대로 **오프셋이 계속 커밋되지 않아** 재시작 때 재전달이 쌓일 수 있습니다. "피처 플래그 꺼짐 = 나중에 처리"가 의도가 아니라면, 꺼졌을 때도 커밋해 넘깁니다.
 
 ```java
 public void onMessageAll(String message, Acknowledgment acknowledgment) {
     if (featureFlagClient.isEnabled(FeatureFlagKey.GOODS_RESEND.getKey())) {
         this.receiveGoods(message);
     }
-    acknowledgment.acknowledge();   // 플래그가 꺼져 있어도 커밋해 재전달이 쌓이지 않게
+    acknowledgment.acknowledge();   // 피처 플래그가 꺼져 있어도 커밋해 재전달이 쌓이지 않게
 }
 ```
 

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="292" viewBox="0 0 480 292" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="480" height="292" fill="#FFFFFF"/>
+  <text x="240" y="24" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">옵시디언 화면 구성(예시)</text>
+
+  <rect x="10" y="38" width="460" height="214" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <path d="M10 56 L10 44 Q10 38 16 38 L464 38 Q470 38 470 44 L470 56 Z" fill="#EEEEEE"/>
+  <circle cx="22" cy="47" r="3.5" fill="#E0A8BC"/><circle cx="34" cy="47" r="3.5" fill="#E8C98F"/><circle cx="46" cy="47" r="3.5" fill="#8FBF8F"/>
+
+  <!-- 파일 목록 -->
+  <rect x="10" y="56" width="140" height="196" fill="#F7F7F7"/>
+  <line x1="150" y1="56" x2="150" y2="252" stroke="#CCCCCC"/>
+  <rect x="16" y="111" width="128" height="18" rx="3" fill="#D6E4FB"/>
+  <g font-size="10" fill="#333">
+    <text x="20" y="76" font-weight="bold">my-vault</text>
+    <text x="20" y="100">배포/</text>
+    <text x="32" y="124" fill="#26508F">결제 서버 배포 절차</text>
+    <text x="32" y="144">롤백 기준</text>
+    <text x="20" y="168">장애 기록/</text>
+    <text x="32" y="188">2026-11 결제 지연</text>
+    <text x="20" y="212">CLAUDE.md</text>
+  </g>
+
+  <!-- 편집기 -->
+  <g fill="#333">
+    <text x="164" y="82" font-size="12.5" font-weight="bold">결제 서버 배포 절차</text>
+    <text x="164" y="108" font-size="10.5" font-weight="bold">배포 전 확인</text>
+    <g font-size="9.5">
+      <text x="164" y="128">• 스테이징 시나리오 테스트 통과</text>
+      <text x="164" y="146">• 평일 10시~16시에 배포</text>
+      <text x="164" y="164">• 문제가 생기면 <tspan fill="#7C4DCC" text-decoration="underline">롤백 기준</tspan>에</text>
+      <text x="172" y="180">따라 판단</text>
+    </g>
+  </g>
+  <line x1="340" y1="56" x2="340" y2="252" stroke="#CCCCCC"/>
+
+  <!-- 오른쪽 패널 -->
+  <rect x="340" y="56" width="130" height="196" fill="#F7F7F7"/>
+  <text x="350" y="76" font-size="10" font-weight="bold" fill="#333">백링크</text>
+  <text x="350" y="94" font-size="9" fill="#888">이 노트를 가리키는 노트</text>
+  <rect x="348" y="102" width="114" height="20" rx="3" fill="#FFFFFF" stroke="#CCCCCC"/>
+  <text x="356" y="116" font-size="9.5" fill="#7C4DCC">2026-11 결제 지연</text>
+  <line x1="348" y1="136" x2="462" y2="136" stroke="#DDDDDD"/>
+  <text x="350" y="154" font-size="10" font-weight="bold" fill="#333">그래프</text>
+  <g stroke="#BBBBBB"><line x1="405" y1="200" x2="375" y2="180"/><line x1="405" y1="200" x2="440" y2="178"/><line x1="405" y1="200" x2="380" y2="232"/><line x1="405" y1="200" x2="438" y2="230"/></g>
+  <circle cx="405" cy="200" r="9" fill="#D6E4FB" stroke="#4C7FE0"/>
+  <g fill="#FFFFFF" stroke="#999999"><circle cx="375" cy="180" r="5"/><circle cx="440" cy="178" r="4"/><circle cx="380" cy="232" r="4"/><circle cx="438" cy="230" r="5"/></g>
+
+  <g font-size="10.5" font-weight="bold" fill="#26508F" text-anchor="middle">
+    <text x="80" y="272">① 파일 목록(볼트)</text>
+    <text x="245" y="272">② 노트 편집기</text>
+    <text x="405" y="272">③ 백링크, 그래프</text>
+  </g>
+  <text x="240" y="288" text-anchor="middle" font-size="9.5" fill="#888">밑줄 친 보라색 글자가 다른 노트로 가는 내부 링크입니다</text>
+</svg>

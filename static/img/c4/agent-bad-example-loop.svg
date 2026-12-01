@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="296" viewBox="0 0 440 296" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="296" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="24" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">나쁜 예시가 스스로 늘어나는 순환</text>
+
+  <rect x="30" y="48" width="170" height="60" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="115" y="74" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#222">① 코드베이스에 남은</text>
+  <text x="115" y="93" text-anchor="middle" font-size="11" fill="#333">임시방편, 안티패턴</text>
+
+  <rect x="240" y="48" width="170" height="60" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="325" y="74" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#333">② 다음 에이전트가</text>
+  <text x="325" y="93" text-anchor="middle" font-size="11" fill="#333">정착된 방식으로 읽음</text>
+
+  <rect x="240" y="168" width="170" height="60" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="325" y="194" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#333">③ 같은 방식으로</text>
+  <text x="325" y="213" text-anchor="middle" font-size="11" fill="#333">새 코드를 작성</text>
+
+  <rect x="30" y="168" width="170" height="60" rx="6" fill="#FCE4EC" stroke="#D06A86"/>
+  <text x="115" y="194" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#9E3A57">④ 따라 할 예시가</text>
+  <text x="115" y="213" text-anchor="middle" font-size="11" fill="#333">계속 늘어남</text>
+
+  <g stroke="#666" stroke-width="1.4" fill="none" marker-end="url(#ah)">
+    <line x1="202" y1="78" x2="236" y2="78"/>
+    <line x1="325" y1="110" x2="325" y2="164"/>
+    <line x1="238" y1="198" x2="204" y2="198"/>
+    <line x1="115" y1="166" x2="115" y2="112"/>
+  </g>
+  <text x="220" y="135" text-anchor="middle" font-size="10.5" fill="#9E3A57">돌수록 다음 에이전트가</text>
+  <text x="220" y="151" text-anchor="middle" font-size="10.5" fill="#9E3A57">따라 하기 쉬워집니다</text>
+
+  <rect x="30" y="246" width="380" height="36" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="220" y="268" text-anchor="middle" font-size="11" fill="#2E6B2E">규칙을 추가할 때 기존 위반도 정리하면 ①이 사라집니다</text>
+</svg>
