@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="404" viewBox="0 0 440 404" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="404" fill="#FFFFFF"/>
+  <text x="220" y="26" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">신뢰 역피라미드</text>
+
+  <!-- 1. 코드로 강제하는 제약 -->
+  <polygon points="20,48 420,48 370,128 70,128" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="220" y="74" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#2E6B2E">1. 코드로 강제하는 제약</text>
+  <text x="220" y="95" text-anchor="middle" font-size="11" fill="#333">API 설계, 아키텍처, 리팩터링</text>
+  <text x="220" y="113" text-anchor="middle" font-size="11" fill="#333">린트 규칙, 타입, 컴파일러, 테스트</text>
+
+  <!-- 2. 검증 -->
+  <polygon points="72,132 368,132 318,212 122,212" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="220" y="158" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#26508F">2. 검증</text>
+  <text x="220" y="178" text-anchor="middle" font-size="11" fill="#333">실행 시점 검증</text>
+  <text x="220" y="196" text-anchor="middle" font-size="11" fill="#333">형식 검증(TLA+, Lean)</text>
+
+  <!-- 3. 문장 안내 -->
+  <polygon points="124,216 316,216 266,292 174,292" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="220" y="240" text-anchor="middle" font-size="12" font-weight="bold" fill="#7A5200">3. 문장 안내</text>
+  <text x="220" y="259" text-anchor="middle" font-size="10.5" fill="#333">규칙, 스킬,</text>
+  <text x="220" y="275" text-anchor="middle" font-size="10.5" fill="#333">agents.md</text>
+
+  <!-- 사람의 검토 -->
+  <polygon points="176,296 264,296 220,330" fill="#FCE4EC" stroke="#D06A86"/>
+  <text x="220" y="348" text-anchor="middle" font-size="10.5" fill="#9E3A57">사람의 검토</text>
+
+  <line x1="20" y1="362" x2="420" y2="362" stroke="#DDDDDD"/>
+  <text x="220" y="380" text-anchor="middle" font-size="10" fill="#888">폭이 넓을수록 더 많은 시간을 투자하는 영역입니다</text>
+  <text x="220" y="396" text-anchor="middle" font-size="10" fill="#888">아래로 갈수록 판단이 필요하고 비용이 커집니다</text>
+</svg>
