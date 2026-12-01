@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="404" viewBox="0 0 440 404" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="404" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="24" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">"노트에 없음"이 노트를 채우는 흐름</text>
+
+  <rect x="70" y="40" width="300" height="40" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="220" y="57" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">① 질문</text>
+  <text x="220" y="72" text-anchor="middle" font-size="10" fill="#333">배포 중 오류율이 올라가면 어떻게 하나요?</text>
+
+  <rect x="70" y="100" width="300" height="40" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="220" y="117" text-anchor="middle" font-size="11" font-weight="bold" fill="#26508F">② AI가 CLAUDE.md 규칙대로 볼트 검색</text>
+  <text x="220" y="132" text-anchor="middle" font-size="10" fill="#333">관련 노트의 원문을 먼저 인용</text>
+
+  <rect x="70" y="160" width="300" height="34" rx="6" fill="#FFFFFF" stroke="#666666"/>
+  <text x="220" y="182" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">③ 노트에서 근거를 찾았는가?</text>
+
+  <rect x="20" y="226" width="190" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="115" y="243" text-anchor="middle" font-size="11" font-weight="bold" fill="#2E6B2E">출처와 함께 답</text>
+  <text x="115" y="258" text-anchor="middle" font-size="10" fill="#333">[[결제 서버 배포 절차]]</text>
+
+  <rect x="230" y="226" width="190" height="40" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="325" y="243" text-anchor="middle" font-size="11" font-weight="bold" fill="#222">"노트에 없음"이라고 답</text>
+  <text x="325" y="258" text-anchor="middle" font-size="10" fill="#333">롤백하는 오류율 수치</text>
+
+  <rect x="230" y="288" width="190" height="34" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="325" y="310" text-anchor="middle" font-size="10.5" fill="#333">④ 선배에게 확인</text>
+  <rect x="230" y="344" width="190" height="34" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="325" y="366" text-anchor="middle" font-size="10.5" fill="#333">⑤ 롤백 기준.md에 내용 추가</text>
+
+  <g stroke="#666" stroke-width="1.4" fill="none" marker-end="url(#ah)">
+    <line x1="220" y1="81" x2="220" y2="97"/>
+    <line x1="220" y1="141" x2="220" y2="157"/>
+    <polyline points="160,194 115,210 115,223"/>
+    <polyline points="280,194 325,210 325,223"/>
+    <line x1="325" y1="267" x2="325" y2="285"/>
+    <line x1="325" y1="323" x2="325" y2="341"/>
+    <polyline points="230,361 10,361 10,120 66,120"/>
+  </g>
+  <g font-size="10.5" font-weight="bold">
+    <text x="142" y="216" fill="#2E6B2E">Y</text>
+    <text x="290" y="216" fill="#7A5200">N</text>
+  </g>
+  <text x="120" y="354" text-anchor="middle" font-size="10" fill="#26508F">다음 사람은 더 완전한 답을 받음</text>
+  <text x="220" y="396" text-anchor="middle" font-size="9.5" fill="#888">"노트에 없음"은 실패가 아니라 노트에서 보충할 곳을 알려 주는 신호입니다</text>
+</svg>

@@ -14,7 +14,7 @@
   <rect x="250" y="52" width="170" height="96" rx="4" fill="#E9F2E9" stroke="#8FBF8F"/>
   <text x="335" y="80" text-anchor="middle" font-size="12" font-weight="bold" fill="#2E6B2E">Electron main</text>
   <text x="335" y="104" text-anchor="middle" font-size="10.5" fill="#333">최상위 디렉터리 2</text>
-  <text x="335" y="124" text-anchor="middle" font-size="10.5" fill="#333">메인 스레드 코드</text>
+  <text x="335" y="124" text-anchor="middle" font-size="10.5" fill="#333">메인 프로세스 코드</text>
 
   <!-- 금지된 import -->
   <line x1="192" y1="104" x2="246" y2="104" stroke="#D06A86" stroke-width="1.5" stroke-dasharray="4 3"/>
@@ -32,5 +32,5 @@
   <text x="220" y="214" text-anchor="middle" font-size="10" fill="#333">두 디렉터리 사이의 import를 변경마다 검사</text>
 
   <text x="220" y="252" text-anchor="middle" font-size="9.5" fill="#888">규칙이 없던 Cursor에서 생긴 문제:</text>
-  <text x="220" y="268" text-anchor="middle" font-size="9.5" fill="#888">renderer가 메인 스레드 코드를 import → 긴 작업(long task) → 프레임 지연(jank)</text>
+  <text x="220" y="268" text-anchor="middle" font-size="9.5" fill="#888">renderer가 메인 프로세스 코드를 import → 긴 작업(long task) → 프레임 지연(jank)</text>
 </svg>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="290" viewBox="0 0 480 290" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="480" height="290" fill="#FFFFFF"/>
+  <text x="240" y="24" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">검증 수단별로 확인하는 질문</text>
+
+  <rect x="16" y="40" width="448" height="28" fill="#F7F7F7" stroke="#999999"/>
+  <g font-size="11" font-weight="bold" fill="#333" text-anchor="middle">
+    <text x="76" y="58">검증 수단</text>
+    <text x="231" y="58">확인하는 질문</text>
+    <text x="395" y="58">리뷰어가 보는 결과물</text>
+  </g>
+
+  <g fill="#FFFFFF" stroke="#CCCCCC">
+    <rect x="16" y="68" width="448" height="46"/>
+    <rect x="16" y="114" width="448" height="46"/>
+    <rect x="16" y="160" width="448" height="46"/>
+    <rect x="16" y="206" width="448" height="46"/>
+  </g>
+  <g fill="#EEF3FB" stroke="#B9CBE8">
+    <rect x="16" y="68" width="120" height="46"/>
+    <rect x="16" y="114" width="120" height="46"/>
+    <rect x="16" y="160" width="120" height="46"/>
+  </g>
+  <rect x="16" y="206" width="120" height="46" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <g stroke="#CCCCCC"><line x1="326" y1="68" x2="326" y2="252"/><line x1="326" y1="40" x2="326" y2="68" stroke="#999999"/><line x1="136" y1="40" x2="136" y2="68" stroke="#999999"/></g>
+
+  <g font-size="11" font-weight="bold" text-anchor="middle">
+    <text x="76" y="95" fill="#26508F">실행 시점 검증</text>
+    <text x="76" y="141" fill="#26508F">형식 검증</text>
+    <text x="76" y="187" fill="#26508F">속성 기반 테스트</text>
+    <text x="76" y="233" fill="#9E3A57">상태 차트</text>
+  </g>
+  <g font-size="10.5" fill="#333" text-anchor="middle">
+    <text x="231" y="87">실제로 실행하면</text><text x="231" y="103">의도대로 동작하는가</text>
+    <text x="231" y="133">가능한 모든 경우에</text><text x="231" y="149">속성이 항상 성립하는가</text>
+    <text x="231" y="179">어떻게 조작해도</text><text x="231" y="195">조건이 지켜지는가</text>
+    <text x="231" y="225">에이전트가 내가 원한</text><text x="231" y="241">동작을 이해했는가</text>
+    <text x="395" y="95">스크린샷, 동영상</text>
+    <text x="395" y="133">모델 검사 결과,</text><text x="395" y="149">증명</text>
+    <text x="395" y="179">속성을 어기는</text><text x="395" y="195">조작 사례</text>
+    <text x="395" y="233">상태 전환 그림</text>
+  </g>
+  <text x="240" y="276" text-anchor="middle" font-size="10" fill="#888">위 세 줄은 동작이 맞는지, 마지막 줄은 의도가 맞는지 확인합니다</text>
+</svg>

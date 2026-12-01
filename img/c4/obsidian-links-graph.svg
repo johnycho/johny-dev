@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="380" viewBox="0 0 460 380" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="460" height="380" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#7C4DCC"/></marker>
+    <marker id="ah2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#888"/></marker>
+  </defs>
+  <text x="230" y="24" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">내부 링크와 백링크</text>
+
+  <!-- 왼쪽 노트 -->
+  <rect x="20" y="40" width="170" height="112" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <rect x="20" y="40" width="170" height="24" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="105" y="56" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">결제 서버 배포 절차.md</text>
+  <g font-size="9.5" fill="#333">
+    <text x="30" y="84">배포 전 확인</text>
+    <text x="30" y="102">...</text>
+    <text x="30" y="122">문제가 생기면</text>
+    <text x="30" y="140"><tspan fill="#7C4DCC">[[롤백 기준]]</tspan>에 따라 판단</text>
+  </g>
+
+  <!-- 오른쪽 노트 -->
+  <rect x="270" y="40" width="170" height="112" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <rect x="270" y="40" width="170" height="24" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="355" y="56" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">롤백 기준.md</text>
+  <text x="280" y="84" font-size="9.5" fill="#333">롤백을 판단하는 기준</text>
+  <text x="280" y="102" font-size="9.5" fill="#333">...</text>
+  <line x1="278" y1="112" x2="432" y2="112" stroke="#DDDDDD"/>
+  <text x="280" y="128" font-size="9.5" font-weight="bold" fill="#333">백링크</text>
+  <text x="280" y="144" font-size="9.5" fill="#7C4DCC">결제 서버 배포 절차</text>
+
+  <line x1="176" y1="136" x2="266" y2="84" stroke="#7C4DCC" stroke-width="1.4" marker-end="url(#ah)"/>
+  <text x="230" y="90" text-anchor="middle" font-size="9.5" fill="#7C4DCC">내부 링크</text>
+  <line x1="268" y1="148" x2="194" y2="148" stroke="#888" stroke-dasharray="4 3" marker-end="url(#ah2)"/>
+  <text x="230" y="164" text-anchor="middle" font-size="9.5" fill="#888">백링크</text>
+  <text x="230" y="184" text-anchor="middle" font-size="10" fill="#333">내부 링크는 내가 적고, 백링크는 옵시디언이 자동으로 표시합니다</text>
+
+  <line x1="20" y1="200" x2="440" y2="200" stroke="#DDDDDD"/>
+  <text x="230" y="224" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">그래프 뷰</text>
+
+  <g stroke="#BBBBBB" stroke-width="1.2">
+    <line x1="230" y1="290" x2="110" y2="252"/>
+    <line x1="230" y1="290" x2="110" y2="326"/>
+    <line x1="230" y1="290" x2="350" y2="326"/>
+    <line x1="110" y1="252" x2="350" y2="252"/>
+  </g>
+  <circle cx="230" cy="290" r="18" fill="#D6E4FB" stroke="#4C7FE0"/>
+  <g fill="#FFFFFF" stroke="#999999">
+    <circle cx="110" cy="252" r="10"/>
+    <circle cx="110" cy="326" r="8"/>
+    <circle cx="350" cy="326" r="8"/>
+    <circle cx="350" cy="252" r="7"/>
+  </g>
+  <g font-size="9.5" fill="#333" text-anchor="middle">
+    <text x="110" y="276">결제 서버 배포 절차</text>
+    <text x="110" y="348">주문 서버 배포 절차</text>
+    <text x="350" y="348">정산 서버 배포 절차</text>
+    <text x="350" y="273">2026-11 결제 지연</text>
+  </g>
+  <text x="230" y="324" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#26508F">롤백 기준</text>
+  <text x="230" y="372" text-anchor="middle" font-size="9.5" fill="#888">원은 노트, 선은 링크입니다. 많은 노트가 가리키는 노트일수록 원이 커집니다</text>
+</svg>

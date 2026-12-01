@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="366" viewBox="0 0 460 366" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="460" height="366" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+    <marker id="ahp" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#D06A86"/></marker>
+  </defs>
+  <text x="230" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">블루/그린 전환 전후의 연결 대상</text>
+
+  <text x="20" y="48" font-size="11.5" font-weight="bold" fill="#333">전환 전</text>
+  <rect x="20" y="60" width="110" height="40" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="75" y="84" text-anchor="middle" font-size="11" fill="#333">애플리케이션</text>
+  <rect x="165" y="60" width="130" height="40" rx="6" fill="#FFFFFF" stroke="#666666"/>
+  <text x="230" y="78" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">클러스터 엔드포인트</text>
+  <text x="230" y="93" text-anchor="middle" font-size="9.5" fill="#888">DNS 이름</text>
+  <rect x="330" y="56" width="115" height="48" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="387" y="76" text-anchor="middle" font-size="11" font-weight="bold" fill="#26508F">Blue 클러스터</text>
+  <text x="387" y="93" text-anchor="middle" font-size="10" fill="#333">INT, 읽기/쓰기</text>
+  <rect x="330" y="124" width="115" height="48" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="387" y="144" text-anchor="middle" font-size="11" font-weight="bold" fill="#2E6B2E">Green 클러스터</text>
+  <text x="387" y="161" text-anchor="middle" font-size="10" fill="#333">BIGINT, 복제 중</text>
+  <g stroke="#666" stroke-width="1.4" marker-end="url(#ah)">
+    <line x1="131" y1="80" x2="161" y2="80"/>
+    <line x1="296" y1="80" x2="326" y2="80"/>
+    <line x1="387" y1="105" x2="387" y2="121"/>
+  </g>
+  <text x="378" y="117" text-anchor="end" font-size="9.5" fill="#888">binlog 복제</text>
+
+  <line x1="20" y1="190" x2="440" y2="190" stroke="#DDDDDD"/>
+
+  <text x="20" y="212" font-size="11.5" font-weight="bold" fill="#333">전환 후</text>
+  <rect x="20" y="224" width="110" height="40" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="75" y="248" text-anchor="middle" font-size="11" fill="#333">애플리케이션</text>
+  <rect x="165" y="224" width="130" height="40" rx="6" fill="#FFFFFF" stroke="#666666"/>
+  <text x="230" y="242" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">클러스터 엔드포인트</text>
+  <text x="230" y="257" text-anchor="middle" font-size="9.5" fill="#888">이름은 그대로</text>
+  <rect x="330" y="220" width="115" height="48" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="387" y="240" text-anchor="middle" font-size="11" font-weight="bold" fill="#2E6B2E">Green 클러스터</text>
+  <text x="387" y="257" text-anchor="middle" font-size="10" fill="#333">BIGINT, 읽기/쓰기</text>
+  <rect x="330" y="288" width="115" height="48" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="387" y="308" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">이전 Blue(-old1)</text>
+  <text x="387" y="325" text-anchor="middle" font-size="10" fill="#9E3A57">읽기 전용</text>
+  <g stroke="#666" stroke-width="1.4" marker-end="url(#ah)">
+    <line x1="131" y1="244" x2="161" y2="244"/>
+    <line x1="296" y1="244" x2="326" y2="244"/>
+  </g>
+  <polyline points="75,265 75,316 326,316" fill="none" stroke="#D06A86" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#ahp)"/>
+  <text x="200" y="309" text-anchor="middle" font-size="9.5" fill="#9E3A57">DNS 캐시의 이전 IP, 풀에 남은 연결</text>
+
+  <text x="230" y="356" text-anchor="middle" font-size="10" fill="#888">엔드포인트 이름은 같지만 가리키는 클러스터가 바뀝니다</text>
+</svg>
