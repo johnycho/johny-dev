@@ -29,7 +29,14 @@ could not execute statement
 
 `INT`는 4바이트 정수로, 부호 있는 타입의 최댓값은 2,147,483,647입니다. 자동 증가 키나 누적 수량처럼 계속 커지는 값은 언젠가 이 한계에 닿으므로, 8바이트 `BIGINT`로 미리 바꿔 둡니다(두 타입의 저장 구조는 [MySQL 컬럼 타입은 내부에서 어떻게 저장되나](/blog/mysql-column-types-storage)에 정리했습니다).
 
-문제는 변경 방법입니다. [MySQL 온라인 DDL 문서](https://dev.mysql.com/doc/refman/8.0/en/innodb-online-ddl-operations.html)에 따르면 컬럼 데이터 타입 변경은 `ALGORITHM=COPY`로만 실행되고, 실행하는 동안 동시 DML(INSERT, UPDATE, DELETE)을 허용하지 않습니다. 테이블 전체를 새로 복사하므로, 행이 많을수록 쓰기가 막히는 시간도 길어집니다.
+문제는 이 변경이 오래 걸리고, 그동안 쓰기가 막힌다는 점입니다. [MySQL 온라인 DDL 문서](https://dev.mysql.com/doc/refman/8.0/en/innodb-online-ddl-operations.html)에 따르면 컬럼 타입 변경은 `ALGORITHM=COPY`로만 실행됩니다. 새 타입의 테이블을 만들고 기존 행을 모두 복사한 뒤 교체하는 방식이라, 복사하는 동안 INSERT, UPDATE, DELETE를 받을 수 없습니다. 행이 많을수록 복사 시간이 길어지고, 그 시간만큼 서비스의 쓰기가 멈춥니다.
+
+그래서 운영 테이블에 `ALTER TABLE`을 바로 실행하지 않고, 쓰기를 계속 받으면서 변경하는 방법이 필요합니다. 대표적인 방법은 두 가지입니다.
+
+- **온라인 스키마 변경 도구**: [pt-online-schema-change](https://docs.percona.com/percona-toolkit/pt-online-schema-change.html)나 [gh-ost](https://github.com/github/gh-ost)는 새 타입의 테이블에 데이터를 복사하는 동안 들어온 변경을 트리거나 binlog로 함께 반영하고, 마지막에 테이블 이름만 교체합니다.
+- **블루/그린 배포**: DB 클러스터 전체를 복제한 뒤 복제본에서 `ALTER TABLE`을 실행하고, 끝나면 운영을 복제본으로 넘깁니다.
+
+이번 작업은 Aurora가 기능으로 제공하는 블루/그린 배포를 사용했습니다.
 
 블루/그린 배포는 이 작업을 운영 DB 밖으로 옮깁니다. 운영 클러스터(Blue)를 복제한 대기 클러스터(Green)를 만들고, Green에서 `ALTER TABLE`을 실행한 뒤, 준비가 끝나면 Green을 운영으로 전환합니다. <mark>긴 테이블 복사는 Green에서 진행되고, 운영이 영향을 받는 시간은 전환하는 짧은 순간으로 줄어듭니다.</mark>
 
@@ -325,7 +332,7 @@ AWS 블루/그린 고려 사항 문서의 "AWS JDBC Driver for MySQL은 지원�
 
 ## 정리
 
-- **컬럼 타입 변경은 테이블 전체를 복사합니다**: `INT`에서 `BIGINT`로의 변경은 `ALGORITHM=COPY`로만 실행되고 그동안 DML이 막히므로, 블루/그린으로 운영 밖에서 실행합니다.
+- **컬럼 타입 변경은 테이블 전체를 복사합니다**: `INT`에서 `BIGINT`로의 변경은 `ALGORITHM=COPY`로만 실행되고 복사하는 동안 쓰기(INSERT, UPDATE, DELETE)가 막히므로, 온라인 스키마 변경 도구나 블루/그린 배포로 쓰기를 받으면서 변경합니다.
 - **블루/그린 전환 뒤 이전 Blue는 읽기 전용으로 남습니다**: 엔드포인트 이름은 Green으로 넘어가고, 이전 Blue는 `-old1` 이름으로 계속 동작합니다.
 - **장애는 이전 Blue에 연결된 채 남은 연결 때문입니다**: DNS 캐시가 전환 직후 새 연결을 이전 Blue로 보냈고, HikariCP는 1290 오류를 연결 장애로 보지 않아 그 연결을 계속 사용했습니다.
 - **재기동은 풀과 DNS 캐시를 함께 초기화해서 해결했습니다.**
@@ -340,7 +347,8 @@ AWS 블루/그린 고려 사항 문서의 "AWS JDBC Driver for MySQL은 지원�
 | 클러스터 엔드포인트 | Aurora 클러스터의 쓰기 인스턴스를 가리키는 DNS 이름 |
 | binlog 복제 | 원본의 변경 기록(binlog)을 복제본에 적용해 데이터를 맞추는 MySQL 복제 방식 |
 | 속성 승격(attribute promotion) | 복제본 컬럼이 원본보다 같거나 큰 타입일 때 값을 변환해 적용하는 것 |
-| `ALGORITHM=COPY` | 테이블을 새로 복사해 DDL을 적용하는 방식. 실행 중 DML을 허용하지 않음 |
+| `ALGORITHM=COPY` | 새 테이블에 행을 모두 복사해 스키마를 변경하는 방식. 복사하는 동안 다른 세션의 INSERT, UPDATE, DELETE를 받지 않음 |
+| DML | 데이터를 변경하는 SQL 문장(INSERT, UPDATE, DELETE). 테이블 구조를 변경하는 DDL(`ALTER TABLE` 등)과 구분함 |
 | DNS 캐시 TTL | DNS 조회 결과를 다시 조회하지 않고 사용하는 시간 |
 | 오류 1290 | 서버가 `--read-only` 같은 옵션 때문에 문장을 실행할 수 없다는 MySQL 오류 |
 | `SQLExceptionOverride` | SQL 예외가 난 연결을 풀에서 제거할지 직접 정하는 HikariCP 확장 지점 |
