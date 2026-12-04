@@ -28,5 +28,8 @@ __pycache__/
 .agents/skills/ego-browser
 .claude/skills/ego-browser
 
-# rule-sync 완료 표시(로컬 전용, 커밋 전 hook이 사용)
+# rule-sync 승인 도장(로컬 전용, 사용자가 approve.sh로 기록)
 .claude/.rule-sync-stamp
+
+# 피드백 원장(사용자 메시지 원문, 로컬 전용)
+.claude/feedback/

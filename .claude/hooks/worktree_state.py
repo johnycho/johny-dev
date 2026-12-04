@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """작업 트리 전체(추적 + 추적하지 않는 파일)의 상태 해시를 출력한다.
 
-rule-sync 완료 표시(mark-done.sh)와 커밋 전 hook(require-rule-sync.sh)이 같은 값을 비교해
+rule-sync 승인 도장(approve.sh)과 커밋 전 검사(feedback.py check)가 같은 값을 비교해
 'rule-sync 이후 파일이 바뀌지 않았는지' 확인하는 데 쓴다.
 - 임시 인덱스에 작업 트리를 통째로 담아(`git add -A`, .gitignore 대상 제외) 트리 해시를 만든다.
-- 실제 인덱스는 건드리지 않으므로, 완료 표시 뒤에 `git add`(스테이징)만 해도 값이 바뀌지 않는다.
+- 실제 인덱스는 건드리지 않으므로, 승인 뒤에 `git add`(스테이징)만 해도 값이 바뀌지 않는다.
 """
 import os
 import subprocess

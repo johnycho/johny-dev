@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# git pre-commit 훅(core.hooksPath=.githooks). 터미널, IDE 등 어느 경로로 커밋하든 같은 검사를 한다.
+# 1) 블로그 전체 폴리싱 스캔 0건  2) rule-sync 확인(피드백 원장 처리, 사용자 승인, 회귀 테스트)
+root="$(git rev-parse --show-toplevel)"
+cd "$root" || exit 1
+shopt -s nullglob
+
+if ! out=$(python3 .claude/skills/blog-polishing/scan-polishing.py --check blog/*.mdx static/diagrams/*.html 2>&1); then
+  echo "[johny-dev] 커밋 차단: 블로그 폴리싱 스캔에 처리되지 않은 지적이 남아 있습니다." >&2
+  printf '%s\n' "$out" | grep -E '^  (blog|static)/|^총 ' | head -30 >&2
+  exit 1
+fi
+
+if ! out=$(python3 .claude/skills/rule-sync/feedback.py check 2>&1); then
+  echo "[johny-dev] 커밋 차단: rule-sync 확인을 통과하지 못했습니다." >&2
+  printf '%s\n' "$out" | head -30 >&2
+  echo "  → .claude/skills/rule-sync/SKILL.md 절차를 마치고 approve.sh로 승인한 뒤 다시 커밋하세요." >&2
+  exit 1
+fi
+exit 0
