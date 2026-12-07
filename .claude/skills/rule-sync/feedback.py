@@ -102,6 +102,9 @@ def cmd_log(_argv):
     prompt = (data.get("prompt") or "").strip()
     if not prompt:
         return 0
+    # 하위 에이전트 보고도 UserPromptSubmit으로 들어오지만 사용자 메시지가 아니므로 기록하지 않는다.
+    if prompt.startswith("<agent-message from="):
+        return 0
     eid = f"F{len(entries()) + 1:04d}"
     append_jsonl(LEDGER, {"id": eid, "ts": now(), "session": data.get("session_id", ""), "prompt": prompt})
     if re.sub(r"[\s.!?~,]", "", prompt) in COMMANDS:
