@@ -91,13 +91,13 @@ EKS(쿠버네티스) 서비스가 외부 요청을 받는 방식은 보통 둘 �
 
 | 경로 | HTTP 상태(4XX/5XX) | 요청 단위 상세(URL, 바이트) | 비고 |
 |---|---|---|---|
-| **ALB (경로 A)** | CloudWatch `HTTPCode_ELB_4XX`/`Target_4XX` | **ALB 접근 로그(S3)** — 켜져 있을 때 | access log 꺼져 있으면 집계만, 요청 단위는 없음 |
+| **ALB (경로 A)** | CloudWatch `HTTPCode_ELB_4XX`/`Target_4XX` | **ALB 접근 로그(S3)** — 활성화돼 있을 때 | access log 꺼져 있으면 집계만, 요청 단위는 없음 |
 | **Istio/NLB (경로 B)** | NLB엔 **없음**(L4). Envoy가 가진 상태 | **Envoy 접근 로그 / 애플리케이션 로그** → 로그 수집 스택 | NLB access log는 연결(TCP) 레벨뿐 |
 
 추적할 때 순서는 이렇습니다.
 
 1. **이 서비스는 어느 경로인가** — 로드밸런서 목록에서 ALB(`application`)인지 NLB(`network`, istio gateway)인지 확인합니다.
-2. **ALB 경로면** — CloudWatch로 `ELB_4XX`(LB가 반환한 것)인지 `Target_4XX`(애플리케이션이 반환한 것)인지 구분하고, 접근 로그(S3)가 켜져 있으면 요청 단위로 봅니다.
+2. **ALB 경로면** — CloudWatch로 `ELB_4XX`(LB가 반환한 것)인지 `Target_4XX`(애플리케이션이 반환한 것)인지 구분하고, 접근 로그(S3)가 활성화돼 있으면 요청 단위로 봅니다.
 3. **Istio 경로면** — ALB 로그를 찾지 말고 **Envoy, 애플리케이션 로그(로그 수집 스택)** 에서 상태, 경로, 시각으로 검색합니다.
 
 ## 정리 — "EKS라 ALB 불필요"는 반만 맞다

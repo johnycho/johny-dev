@@ -84,7 +84,7 @@ public abstract class AbstractCursorItemReader<T>
 }
 ```
 
-→ 커서는 기본적으로 청크 트랜잭션과 **다른 커넥션**에서 열립니다(공유하려면 `useSharedExtendedConnection`을 켜고 `ExtendedConnectionDataSourceProxy`를 사용해야 함). 그래서 그 커넥션에서 건 `FOR UPDATE` 락은 각 청크의 쓰기, 커밋 트랜잭션에 묶이지 않습니다.
+→ 커서는 기본적으로 청크 트랜잭션과 **다른 커넥션**에서 열립니다(공유하려면 `useSharedExtendedConnection`을 활성화하고 `ExtendedConnectionDataSourceProxy`를 사용해야 함). 그래서 그 커넥션에서 건 `FOR UPDATE` 락은 각 청크의 쓰기, 커밋 트랜잭션에 묶이지 않습니다.
 
 앞의 `AbstractCursorItemReader` 주석이 "별도 커넥션"까지 말했다면, [`JdbcCursorItemReader` 문서](https://docs.spring.io/spring-batch/docs/current/api/org/springframework/batch/item/database/JdbcCursorItemReader.html)는 한 걸음 더 나아가 그 커넥션이 **스텝 트랜잭션에 참여하지 않는다**고 명시합니다.
 

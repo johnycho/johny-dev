@@ -424,7 +424,7 @@ Kafka Streams는 Kafka 위에서 도는 **스트림 처리 라이브러리**입�
 processing.guarantee=exactly_once_v2
 ```
 
-이 한 줄이 켜지면 Streams 런타임이 **앞에서 본 네 가지를 전부 대신** 합니다 — 멱등 프로듀서를 켜고, 처리 사이클마다 트랜잭션을 열어 결과 전송과 **오프셋 커밋(`sendOffsetsToTransaction`)을 한 트랜잭션에** 묶고, 내부 컨슈머를 `read_committed`로 설정하고, `transactional.id`를 자동 배정해 좀비를 펜싱합니다.
+이 한 줄로 설정이 활성화되면 Streams 런타임이 **앞에서 본 네 가지를 전부 대신** 합니다 — 멱등 프로듀서를 활성화하고, 처리 사이클마다 트랜잭션을 열어 결과 전송과 **오프셋 커밋(`sendOffsetsToTransaction`)을 한 트랜잭션에** 묶고, 내부 컨슈머를 `read_committed`로 설정하고, `transactional.id`를 자동 배정해 좀비를 펜싱합니다.
 
 <details>
 <summary>SVG 코드</summary>

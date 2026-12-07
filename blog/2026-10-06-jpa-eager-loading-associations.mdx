@@ -52,7 +52,7 @@ Order findWithItems(@Param("id") Long id);
 
 > **컬렉션 fetch join의 두 제약**
 >
-> ① **둘 이상의 컬렉션을 동시에** fetch join하면 `MultipleBagFetchException`이 발생합니다(카테시안 곱). 하나만 fetch join하고 나머지는 `@BatchSize`/별도 조회로 해결합니다. ② **컬렉션 fetch join + 페이징**은 DB가 아니라 **메모리에서 페이징**됩니다(로그에 `HHH000104` 경고). 페이징이 필요하면 컬렉션은 fetch join하지 말고 `@BatchSize`나 2차 조회로 가져옵니다.
+> ① **둘 이상의 컬렉션을 동시에** fetch join하면 `MultipleBagFetchException`이 발생합니다(카테시안 곱). 하나만 fetch join하고 나머지는 `@BatchSize`/별도 조회로 해결합니다. ② **컬렉션 fetch join + 페이징**은 DB가 아니라 **메모리에서 페이징**됩니다(로그에 `HHH90003004` 경고, Hibernate 5는 `HHH000104`). 페이징이 필요하면 컬렉션은 fetch join하지 말고 `@BatchSize`나 2차 조회로 가져옵니다. 원인, 경고를 예외로 전환하는 옵션, Hibernate 7.4의 변화는 [컬렉션 fetch join 페이징 글](/blog/jpa-collection-fetch-join-pagination)에서 정리했습니다.
 
 ## 2. QueryDSL — `.fetchJoin()`
 

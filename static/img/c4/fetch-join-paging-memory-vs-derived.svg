@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="330" viewBox="0 0 440 330" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="330" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">주문 20건 페이지를 요청했을 때</text>
+
+  <rect x="14" y="36" width="200" height="280" rx="8" fill="#FFFFFF" stroke="#D06A86" stroke-dasharray="5 4"/>
+  <text x="114" y="56" text-anchor="middle" font-size="11" font-weight="bold" fill="#9E3A57">메모리 페이징</text>
+  <text x="114" y="71" text-anchor="middle" font-size="9.5" fill="#9E3A57">Hibernate 7.3 이하</text>
+
+  <rect x="28" y="84" width="172" height="40" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="114" y="101" text-anchor="middle" font-size="10" fill="#9E3A57">① SQL에서 LIMIT를 뺌</text>
+  <text x="114" y="116" text-anchor="middle" font-size="9" fill="#9E3A57">경고 로그 또는 예외</text>
+  <line x1="114" y1="124" x2="114" y2="142" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="28" y="144" width="172" height="40" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="114" y="161" text-anchor="middle" font-size="10" fill="#9E3A57">② 조건에 맞는 주문의</text>
+  <text x="114" y="176" text-anchor="middle" font-size="10" fill="#9E3A57">모든 주문, 상품 행을 조회</text>
+  <line x1="114" y1="184" x2="114" y2="202" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="28" y="204" width="172" height="40" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="114" y="221" text-anchor="middle" font-size="10" fill="#9E3A57">③ 메모리에서</text>
+  <text x="114" y="236" text-anchor="middle" font-size="10" fill="#9E3A57">중복 주문 제거</text>
+  <line x1="114" y1="244" x2="114" y2="262" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="28" y="264" width="172" height="40" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="114" y="281" text-anchor="middle" font-size="10" fill="#9E3A57">④ 앞의 20건만</text>
+  <text x="114" y="296" text-anchor="middle" font-size="10" fill="#9E3A57">남겨서 반환</text>
+
+  <rect x="226" y="36" width="200" height="280" rx="8" fill="#FFFFFF" stroke="#8FBF8F" stroke-dasharray="5 4"/>
+  <text x="326" y="56" text-anchor="middle" font-size="11" font-weight="bold" fill="#2E6B2E">파생 테이블 페이징</text>
+  <text x="326" y="71" text-anchor="middle" font-size="9.5" fill="#2E6B2E">Hibernate 7.4 이상</text>
+
+  <rect x="240" y="84" width="172" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="326" y="101" text-anchor="middle" font-size="10" fill="#2E6B2E">① 서브쿼리에서 주문만</text>
+  <text x="326" y="116" text-anchor="middle" font-size="10" fill="#2E6B2E">LIMIT 20으로 조회</text>
+  <line x1="326" y1="124" x2="326" y2="142" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="240" y="144" width="172" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="326" y="161" text-anchor="middle" font-size="10" fill="#2E6B2E">② 그 20건에만</text>
+  <text x="326" y="176" text-anchor="middle" font-size="10" fill="#2E6B2E">상품을 조인</text>
+  <line x1="326" y1="184" x2="326" y2="202" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="240" y="204" width="172" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="326" y="221" text-anchor="middle" font-size="10" fill="#2E6B2E">③ 주문 20건과</text>
+  <text x="326" y="236" text-anchor="middle" font-size="10" fill="#2E6B2E">그 상품만 반환</text>
+  <text x="326" y="276" text-anchor="middle" font-size="9.5" fill="#888">경고와 예외 없음</text>
+  <text x="326" y="292" text-anchor="middle" font-size="9.5" fill="#888">MySQL, PostgreSQL 등 지원</text>
+</svg>

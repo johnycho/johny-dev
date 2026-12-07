@@ -1,0 +1,707 @@
+---
+slug: jpa-collection-fetch-join-pagination
+title: "컬렉션 fetch join 페이징이 메모리에서 처리되는 이유"
+authors: [ johnycho ]
+tags: [ jpa, spring ]
+date: 2026-12-07T09:30:00+09:00
+description: "컬렉션을 fetch join하면서 페이징하면 Hibernate가 LIMIT를 빼고 전체 행을 읽고 메모리에서 필요한 범위만 남기는 이유, 어떤 연관관계에서 생기는지, hibernate.query.fail_on_pagination_over_collection_fetch 옵션, Hibernate 7.4의 변화와 해결 방법을 소스 코드로 정리합니다."
+---
+
+<!-- truncate -->
+
+주문 목록 API를 만들면서 주문과 주문 상품을 한 번에 가져오려고 `join fetch`를 사용하고, 목록이므로 `Pageable`로 20건씩 페이징했다고 가정하겠습니다. 화면에는 20건이 정상으로 나오는데, 로그에 다음 경고가 남습니다.
+
+```text
+WARN  HHH90003004: firstResult/maxResults specified with collection fetch; applying in memory
+```
+
+"페이징을 메모리에서 적용했다"는 뜻입니다. 주문이 수십 건일 때는 드러나지 않지만, 수십만 건이 되면 페이지 하나를 보여 주려고 조건에 맞는 주문과 상품 행을 전부 읽어 메모리에 올립니다. 이 글은 다음 순서로 정리합니다.
+
+1. 메모리 페이징이 왜 생기는지
+2. 어떤 연관관계에서 생기는지(다대일, 일대일에서도 생기는지)
+3. `hibernate.query.fail_on_pagination_over_collection_fetch` 옵션
+4. Hibernate 7.4부터 달라진 점
+5. 해결 방법과 실무 적용 예시
+
+코드 근거는 Hibernate 6.6.36(스프링 부트 3.5 기본)과 7.4.9 소스입니다. fetch join 자체는 [JPA 연관관계 즉시 로딩 글](/blog/jpa-eager-loading-associations)에서 설명했습니다.
+
+## 메모리 페이징이란?
+
+SQL의 `LIMIT`는 **행 개수**를 셉니다. 그런데 주문에 주문 상품을 조인하면 주문 한 건이 상품 수만큼 여러 행으로 늘어납니다. 주문 A(상품 2개), B(상품 3개), C(상품 1개)를 조인하면 6행이 되고, 여기에 `LIMIT 2`를 적용하면 주문 A의 행 2개만 반환됩니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="330" viewBox="0 0 440 330" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="330" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">컬렉션 fetch join은 주문 행을 상품 수만큼 늘립니다</text>
+
+  <text x="85" y="50" text-anchor="middle" font-size="11" font-weight="bold" fill="#26508F">주문 테이블(3건)</text>
+  <rect x="20" y="60" width="130" height="30" rx="4" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="85" y="79" text-anchor="middle" font-size="10.5" fill="#26508F">주문 A, 상품 2개</text>
+  <rect x="20" y="96" width="130" height="30" rx="4" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="85" y="115" text-anchor="middle" font-size="10.5" fill="#26508F">주문 B, 상품 3개</text>
+  <rect x="20" y="132" width="130" height="30" rx="4" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="85" y="151" text-anchor="middle" font-size="10.5" fill="#26508F">주문 C, 상품 1개</text>
+
+  <line x1="156" y1="111" x2="222" y2="111" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="189" y="104" text-anchor="middle" font-size="9.5" fill="#888">join fetch</text>
+
+  <text x="325" y="50" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">SQL 결과(6행)</text>
+  <rect x="230" y="60" width="190" height="24" rx="3" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="325" y="76" text-anchor="middle" font-size="10" fill="#9E3A57">주문 A + 상품 1</text>
+  <rect x="230" y="88" width="190" height="24" rx="3" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="325" y="104" text-anchor="middle" font-size="10" fill="#9E3A57">주문 A + 상품 2</text>
+  <rect x="230" y="128" width="190" height="24" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="325" y="144" text-anchor="middle" font-size="10" fill="#888">주문 B + 상품 1</text>
+  <rect x="230" y="156" width="190" height="24" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="325" y="172" text-anchor="middle" font-size="10" fill="#888">주문 B + 상품 2</text>
+  <rect x="230" y="184" width="190" height="24" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="325" y="200" text-anchor="middle" font-size="10" fill="#888">주문 B + 상품 3</text>
+  <rect x="230" y="212" width="190" height="24" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="325" y="228" text-anchor="middle" font-size="10" fill="#888">주문 C + 상품 1</text>
+
+  <line x1="222" y1="120" x2="428" y2="120" stroke="#E0A000" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="196" y="124" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#B07800">LIMIT 2</text>
+
+  <rect x="20" y="256" width="400" height="58" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="278" text-anchor="middle" font-size="11" fill="#333">주문 2건을 원했지만 SQL은 앞의 2행만 반환합니다</text>
+  <text x="220" y="298" text-anchor="middle" font-size="11" fill="#9E3A57">결과는 주문 A 1건뿐이고, B와 C는 빠집니다</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/fetch-join-paging-row-split.svg" alt="주문 A, B, C를 상품과 조인하면 6행이 되고, LIMIT 2 때문에 주문 A의 두 행만 반환되어 주문 A 1건만 남는 모습" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+주문 2건을 원했는데 주문 A 1건만 들어오고, 상품이 3개인 주문 중간에서 페이지가 나뉘면 상품 일부만 포함된 주문이 만들어집니다. 엔티티의 컬렉션이 DB와 다른 상태로 영속성 컨텍스트에 올라가는 것이므로 Hibernate는 이 방식을 사용하지 않습니다.
+
+<mark>대신 SQL에서 `LIMIT`를 빼고 조건에 맞는 행을 모두 가져온 뒤, 메모리에서 중복 주문을 제거하고 요청한 범위만 남깁니다. 이것이 메모리 페이징입니다.</mark>
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="330" viewBox="0 0 440 330" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="330" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">메모리 페이징은 전체 행을 읽은 뒤 2건을 남깁니다</text>
+
+  <text x="95" y="50" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">SQL 결과(LIMIT 없음, 6행)</text>
+  <rect x="20" y="60" width="150" height="24" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="95" y="76" text-anchor="middle" font-size="10" fill="#555">주문 A + 상품 1</text>
+  <rect x="20" y="88" width="150" height="24" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="95" y="104" text-anchor="middle" font-size="10" fill="#555">주문 A + 상품 2</text>
+  <rect x="20" y="116" width="150" height="24" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="95" y="132" text-anchor="middle" font-size="10" fill="#555">주문 B + 상품 1</text>
+  <rect x="20" y="144" width="150" height="24" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="95" y="160" text-anchor="middle" font-size="10" fill="#555">주문 B + 상품 2</text>
+  <rect x="20" y="172" width="150" height="24" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="95" y="188" text-anchor="middle" font-size="10" fill="#555">주문 B + 상품 3</text>
+  <rect x="20" y="200" width="150" height="24" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="95" y="216" text-anchor="middle" font-size="10" fill="#555">주문 C + 상품 1</text>
+
+  <line x1="176" y1="142" x2="242" y2="142" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="209" y="122" text-anchor="middle" font-size="9.5" fill="#888">메모리에서</text>
+  <text x="209" y="135" text-anchor="middle" font-size="9.5" fill="#888">중복 제거</text>
+
+  <text x="335" y="50" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">메모리 결과(주문 3건)</text>
+  <rect x="250" y="60" width="170" height="40" rx="5" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="335" y="77" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#2E6B2E">주문 A</text>
+  <text x="335" y="92" text-anchor="middle" font-size="9.5" fill="#2E6B2E">상품 1, 2</text>
+  <rect x="250" y="106" width="170" height="40" rx="5" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="335" y="123" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#2E6B2E">주문 B</text>
+  <text x="335" y="138" text-anchor="middle" font-size="9.5" fill="#2E6B2E">상품 1, 2, 3</text>
+
+  <line x1="246" y1="156" x2="428" y2="156" stroke="#E0A000" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="424" y="170" text-anchor="end" font-size="9.5" font-weight="bold" fill="#B07800">앞의 2건만 반환</text>
+
+  <rect x="250" y="178" width="170" height="40" rx="5" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="335" y="195" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#888">주문 C</text>
+  <text x="335" y="210" text-anchor="middle" font-size="9.5" fill="#888">상품 1</text>
+
+  <rect x="20" y="256" width="400" height="58" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="278" text-anchor="middle" font-size="11" fill="#2E6B2E">주문 A, B가 상품까지 모두 포함된 채 반환됩니다</text>
+  <text x="220" y="298" text-anchor="middle" font-size="11" fill="#9E3A57">대신 LIMIT가 없어서 6행을 모두 읽습니다</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/fetch-join-paging-in-memory-result.svg" alt="LIMIT 없이 6행을 모두 읽은 뒤 메모리에서 중복을 제거해 주문 A, B, C로 합치고, 앞의 2건인 주문 A와 B를 상품까지 모두 포함한 채 반환하는 모습" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+[`QuerySqmImpl`](https://github.com/hibernate/hibernate-orm/blob/6.6.36/hibernate-core/src/main/java/org/hibernate/query/sqm/internal/QuerySqmImpl.java)(Hibernate 6.6.36)
+
+```java
+protected DomainQueryExecutionContext executionContextForDoList(
+        boolean containsCollectionFetches, boolean hasLimit, boolean needsDistinct) {
+    ...
+    if ( hasLimit && containsCollectionFetches ) {
+        errorOrLogForPaginationWithCollectionFetch();   // 경고 로그 또는 예외
+        ...
+        normalizedQueryOptions = needsDistinct
+                ? omitSqlQueryOptionsWithUniqueSemanticFilter( originalQueryOptions, true, false )
+                : omitSqlQueryOptions( originalQueryOptions, true, false );   // 두 번째 인자 omitLimit = true
+    }
+    ...
+}
+```
+
+→ 페이징(`hasLimit`)과 컬렉션 fetch(`containsCollectionFetches`)가 함께 있으면 SQL 옵션에서 `LIMIT`를 뺍니다(`omitLimit = true`).
+
+```java
+private List<R> handleDistinct(boolean hasLimit, SqmSelectStatement<?> statement, List<R> list) {
+    final int first = first( hasLimit, statement );
+    final int max = max( hasLimit, statement, list );
+    ...
+    final int toIndex = max != -1 ? first + max : resultSize;
+    return list.subList( first, Math.min( toIndex, resultSize ) );
+    ...
+}
+```
+
+→ 중복을 제거한 전체 결과 목록에서 `subList`로 요청한 범위만 잘라 반환합니다.
+
+결과는 맞게 나오지만 비용이 페이지 크기가 아니라 **조건에 맞는 전체 데이터 크기**에 비례합니다. [실무 적용 예시](#실무-적용-예시)와 같이 주문 10만 건, 주문당 상품 평균 3개라고 가정하고 20건씩 페이징하면 애플리케이션으로 가져오는 행 수는 다음과 같습니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="372" viewBox="0 0 440 372" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="372" fill="#FFFFFF"/>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">애플리케이션으로 가져오는 행 수</text>
+  <text x="220" y="40" text-anchor="middle" font-size="9.5" fill="#888">주문당 상품 평균 3개 가정, 페이지 크기 20건</text>
+
+  <text x="20" y="66" font-size="11" font-weight="bold" fill="#333">① 주문 10만 건, 페이지 번호만 다를 때</text>
+
+  <text x="140" y="90" text-anchor="end" font-size="10" fill="#2E6B2E">DB 페이징 1페이지</text>
+  <rect x="150" y="78" width="3" height="16" fill="#2E6B2E"/>
+  <text x="160" y="90" font-size="9.5" fill="#2E6B2E">약 60행</text>
+  <text x="140" y="116" text-anchor="end" font-size="10" fill="#2E6B2E">DB 페이징 100페이지</text>
+  <rect x="150" y="104" width="3" height="16" fill="#2E6B2E"/>
+  <text x="160" y="116" font-size="9.5" fill="#2E6B2E">약 60행</text>
+
+  <text x="140" y="142" text-anchor="end" font-size="10" fill="#9E3A57">메모리 페이징 1페이지</text>
+  <rect x="150" y="130" width="135" height="16" fill="#FBDCE4" stroke="#E0A8BC"/>
+  <rect x="150" y="130" width="3" height="16" fill="#2E6B2E"/>
+  <text x="292" y="142" font-size="9.5" fill="#9E3A57">약 30만 행</text>
+  <text x="140" y="168" text-anchor="end" font-size="10" fill="#9E3A57">메모리 페이징 100페이지</text>
+  <rect x="150" y="156" width="135" height="16" fill="#FBDCE4" stroke="#E0A8BC"/>
+  <rect x="153" y="156" width="3" height="16" fill="#2E6B2E"/>
+  <text x="292" y="168" font-size="9.5" fill="#9E3A57">약 30만 행</text>
+
+  <text x="20" y="206" font-size="11" font-weight="bold" fill="#333">② 같은 1페이지, 주문이 늘어날 때</text>
+
+  <text x="140" y="230" text-anchor="end" font-size="10" fill="#2E6B2E">DB 페이징, 10만 건</text>
+  <rect x="150" y="218" width="3" height="16" fill="#2E6B2E"/>
+  <text x="160" y="230" font-size="9.5" fill="#2E6B2E">약 60행</text>
+  <text x="140" y="256" text-anchor="end" font-size="10" fill="#2E6B2E">DB 페이징, 20만 건</text>
+  <rect x="150" y="244" width="3" height="16" fill="#2E6B2E"/>
+  <text x="160" y="256" font-size="9.5" fill="#2E6B2E">약 60행</text>
+
+  <text x="140" y="282" text-anchor="end" font-size="10" fill="#9E3A57">메모리 페이징, 10만 건</text>
+  <rect x="150" y="270" width="135" height="16" fill="#FBDCE4" stroke="#E0A8BC"/>
+  <rect x="150" y="270" width="3" height="16" fill="#2E6B2E"/>
+  <text x="292" y="282" font-size="9.5" fill="#9E3A57">약 30만 행</text>
+  <text x="140" y="308" text-anchor="end" font-size="10" fill="#9E3A57">메모리 페이징, 20만 건</text>
+  <rect x="150" y="296" width="270" height="16" fill="#FBDCE4" stroke="#E0A8BC"/>
+  <rect x="150" y="296" width="3" height="16" fill="#2E6B2E"/>
+  <text x="414" y="308" text-anchor="end" font-size="9.5" fill="#9E3A57">약 60만 행</text>
+
+  <rect x="20" y="328" width="400" height="32" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <rect x="34" y="337" width="3" height="14" fill="#2E6B2E"/>
+  <text x="44" y="348" font-size="9.5" fill="#333">실제로 반환하는 행(주문 20건)</text>
+  <rect x="186" y="337" width="20" height="14" fill="#FBDCE4" stroke="#E0A8BC"/>
+  <text x="212" y="348" font-size="9.5" fill="#333">가져온 뒤 버리는 행(메모리 페이징)</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/fetch-join-paging-cost.svg" alt="주문 10만 건에서 DB 페이징은 1페이지와 100페이지 모두 약 60행을 가져오고 메모리 페이징은 둘 다 약 30만 행을 가져오며, 주문이 20만 건으로 늘면 메모리 페이징만 약 60만 행으로 두 배가 되는 막대 비교" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+- **페이지 번호와 상관없습니다**: SQL에 `LIMIT`가 없으므로 1페이지든 100페이지든 약 30만 행을 모두 가져온 뒤, 그중 주문 20건만 남기고 나머지는 버립니다. DB 페이징은 어느 페이지든 주문 20건(상품 포함 약 60행)만 가져옵니다.
+- **데이터가 늘면 함께 늘어납니다**: 주문이 20만 건이 되면 같은 1페이지를 보는데도 가져오는 행이 약 60만 행으로 두 배가 됩니다. Hibernate는 가져온 행마다 엔티티를 만들어 영속성 컨텍스트에 올리므로, 응답 시간과 힙 사용량도 같은 비율로 늘어납니다.
+
+그렇다고 DB 페이징에 비용이 들지 않는 것은 아닙니다. 뒤 페이지로 갈수록 DB가 건너뛰어야 하는 행이 늘어나므로, 100페이지는 1페이지보다 DB 안에서 더 많은 행을 읽습니다. 다만 두 방식은 건너뛰는 위치가 다릅니다.
+
+- **DB 페이징**: 100페이지를 조회하면 DB가 앞의 주문 1,980건(`OFFSET 1980`)을 건너뛰려고 그만큼 행을 읽습니다. 건너뛴 행은 DB 안에서 버려지고, 애플리케이션으로는 주문 20건만 전송됩니다.
+- **메모리 페이징**: SQL에 `LIMIT`와 `OFFSET`이 모두 없습니다. DB는 조건에 맞는 행을 전부 읽어 그대로 애플리케이션으로 전송하고, 앞의 1,980건을 건너뛰는 일은 애플리케이션이 메모리에서 합니다.
+
+뒤 페이지의 `OFFSET` 비용이 문제라면, `OFFSET` 대신 마지막으로 조회한 ID 다음부터 읽는 키셋 페이징(`where o.id < :lastId order by o.id desc limit 20`)으로 줄일 수 있습니다.
+
+## 메모리 페이징이 생기는 연관관계
+
+**다대일(`@ManyToOne`)이나 일대일(`@OneToOne`)을 fetch join할 때는 생기지 않습니다.** 컬렉션 속성을 fetch할 때만 생깁니다. Hibernate가 판정하는 코드는 다음과 같습니다.
+
+[`SqmQuerySpec`](https://github.com/hibernate/hibernate-orm/blob/6.6.36/hibernate-core/src/main/java/org/hibernate/query/sqm/tree/select/SqmQuerySpec.java)(Hibernate 6.6.36)
+
+```java
+public boolean containsCollectionFetches() {
+    final List<SqmFrom<?, ?>> fromNodes = new ArrayList<>( fromClause.getRoots() );
+    while ( !fromNodes.isEmpty() ) {
+        final SqmFrom<?, ?> fromNode = fromNodes.remove( fromNodes.size() - 1 );
+        for ( SqmJoin<?, ?> sqmJoin : fromNode.getSqmJoins() ) {
+            if ( sqmJoin instanceof SqmAttributeJoin<?, ?> ) {
+                final SqmAttributeJoin<?, ?> join = (SqmAttributeJoin<?, ?>) sqmJoin;
+                if ( join.isFetched() && join.getAttribute().isCollection() ) {
+                    return true;
+                }
+            }
+            fromNodes.add( sqmJoin );   // 하위 조인까지 따라감
+        }
+        ...
+    }
+    return false;
+}
+```
+
+→ 조인이 fetch이고(`isFetched()`) 그 속성이 컬렉션일 때(`isCollection()`)만 참입니다. 또 `fromNodes.add( sqmJoin )`으로 조인한 대상에 이어진 조인까지 차례로 확인하므로, 주문에 바로 연결된 연관이 아니어도 쿼리 안 어디에든 컬렉션 fetch가 있으면 해당합니다.
+
+예를 들어 주문에서 회원을 fetch join하고, 이어서 그 회원의 주소 목록까지 fetch join하는 경우를 보겠습니다.
+
+```sql
+select o from Order o
+join fetch o.member m
+join fetch m.addresses a
+```
+
+- **주문 → 회원(`@ManyToOne`)**: 주문 한 건에 회원은 하나이므로 이 단계에서는 행이 늘지 않습니다.
+- **회원 → 주소 목록(`@OneToMany`)**: 회원 한 명에 주소가 여러 개이므로 이 단계에서 행이 늘어납니다. 회원 1의 주소가 2개라면 주문 A는 2행이 됩니다.
+
+주문에 바로 연결된 연관은 다대일뿐이지만, 행이 늘어나는 컬렉션이 한 단계 아래에 있습니다. 그래서 Hibernate는 이 쿼리도 컬렉션 fetch로 판단하고 메모리 페이징을 적용합니다.
+
+다대일, 일대일 fetch join에 문제가 없는 이유는 조인해도 **행 수가 늘지 않기** 때문입니다. 주문에서 회원(`@ManyToOne`)을 fetch join하는 경우를 보겠습니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="260" viewBox="0 0 440 260" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="260" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">다대일 fetch join은 주문 행 수가 그대로입니다</text>
+
+  <text x="85" y="50" text-anchor="middle" font-size="11" font-weight="bold" fill="#26508F">주문 테이블(3건)</text>
+  <rect x="20" y="60" width="130" height="30" rx="4" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="85" y="79" text-anchor="middle" font-size="10.5" fill="#26508F">주문 A, 회원 1</text>
+  <rect x="20" y="96" width="130" height="30" rx="4" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="85" y="115" text-anchor="middle" font-size="10.5" fill="#26508F">주문 B, 회원 2</text>
+  <rect x="20" y="132" width="130" height="30" rx="4" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="85" y="151" text-anchor="middle" font-size="10.5" fill="#26508F">주문 C, 회원 1</text>
+
+  <line x1="156" y1="111" x2="222" y2="111" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="189" y="104" text-anchor="middle" font-size="9.5" fill="#888">join fetch</text>
+
+  <text x="325" y="50" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">SQL 결과(3행)</text>
+  <rect x="230" y="60" width="190" height="30" rx="3" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="325" y="79" text-anchor="middle" font-size="10" fill="#2E6B2E">주문 A + 회원 1</text>
+  <rect x="230" y="96" width="190" height="30" rx="3" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="325" y="115" text-anchor="middle" font-size="10" fill="#2E6B2E">주문 B + 회원 2</text>
+  <rect x="230" y="140" width="190" height="30" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="325" y="159" text-anchor="middle" font-size="10" fill="#888">주문 C + 회원 1</text>
+
+  <line x1="222" y1="133" x2="428" y2="133" stroke="#E0A000" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="196" y="137" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#B07800">LIMIT 2</text>
+
+  <rect x="20" y="188" width="400" height="58" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="210" text-anchor="middle" font-size="11" fill="#333">주문 한 건에 회원은 하나라서 행이 늘지 않습니다</text>
+  <text x="220" y="230" text-anchor="middle" font-size="11" fill="#2E6B2E">LIMIT 2로 주문 A, B가 정확히 반환됩니다</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/fetch-join-paging-to-one.svg" alt="주문 A, B, C에서 회원을 fetch join해도 주문마다 회원이 하나라 결과가 3행 그대로이고, LIMIT 2로 주문 A와 B가 정확히 반환되는 모습" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+- **주문 한 건에 회원은 하나입니다**: 조인 결과는 주문 행마다 회원 열이 옆에 붙을 뿐이고, 행 수는 주문 수(3행)와 같습니다.
+- **같은 회원이 여러 주문에 나와도 주문 행은 늘지 않습니다**: 회원 1은 주문 A와 C에 모두 나오지만, 반복되는 것은 회원 열의 값이고 주문은 여전히 한 행씩입니다.
+- **그래서 `LIMIT`가 주문 수와 일치합니다**: `LIMIT 2`는 주문 2건과 같으므로, Hibernate는 `LIMIT`를 SQL에 그대로 적용하고 DB에서 페이징합니다.
+- **일대일(`@OneToOne`)도 같습니다**: 주문 한 건에 연결된 대상이 최대 하나라서 행이 늘지 않습니다.
+
+반대로 컬렉션은 부모 한 건에 자식이 여러 개라 [앞의 그림](#메모리-페이징이란)처럼 행이 늘어나고, 이때만 `LIMIT`와 부모 건수가 맞지 않아 메모리 페이징이 필요해집니다.
+
+| 조회 형태 | 메모리 페이징 |
+|---|---|
+| `@OneToMany` 컬렉션 `join fetch` | 생김 |
+| `@ManyToMany` 컬렉션 `join fetch` | 생김 |
+| `@ElementCollection` `join fetch` | 생김 |
+| `@ManyToOne`, `@OneToOne` `join fetch` | 생기지 않음 |
+| 다대일 다음에 컬렉션 fetch(주문 → 회원 → 주소 목록) | 생김 |
+| `@EntityGraph`에 컬렉션 속성 포함 | 생김 |
+| 컬렉션을 fetch 없이 `join`만 함 | 생기지 않음(대신 결과에 같은 주문이 중복될 수 있음) |
+
+엔티티 그래프도 같은 판정을 거칩니다. `@EntityGraph(attributePaths = "items")`처럼 컬렉션을 그래프에 넣고 페이징하면, 쿼리에 `join fetch`가 없어도 메모리 페이징이 됩니다.
+
+[`AppliedGraphs`](https://github.com/hibernate/hibernate-orm/blob/6.6.36/hibernate-core/src/main/java/org/hibernate/query/sqm/internal/AppliedGraphs.java)(Hibernate 6.6.36)
+
+```java
+private static boolean containsCollectionFetches(GraphImplementor<?> graph) {
+    for ( AttributeNodeImplementor<?> attributeNodeImplementor : graph.getAttributeNodeImplementors() ) {
+        if ( attributeNodeImplementor.getAttributeDescriptor().isCollection() ) {
+            return true;
+        }
+        ...   // 하위 그래프도 확인
+    }
+    return false;
+}
+```
+
+→ 그래프의 속성 중 하나라도 컬렉션이면 컬렉션 fetch로 봅니다.
+
+여기서 "페이징"은 `Pageable`을 사용하는 목록 조회만 뜻하지 않습니다. Hibernate는 쿼리에 **가져올 최대 개수나 시작 위치가 지정돼 있으면** 모두 페이징으로 봅니다. 코드에서 이 값이 지정되는 경로는 세 가지입니다.
+
+| 작성한 코드 | Hibernate가 받는 값 |
+|---|---|
+| JPA `Query`에서 `setMaxResults(20)`, `setFirstResult(40)` 호출 | 최대 20건, 41번째 결과부터 |
+| HQL 문자열에 `limit 20`, `offset 40` 작성 | 최대 20건, 41번째 결과부터 |
+| HQL 문자열에 `fetch first 20 rows only` 작성(SQL 표준 문법) | 최대 20건 |
+| 스프링 데이터 JPA 리포지토리 메서드에 `Pageable` 전달, 또는 메서드 이름을 `findFirstBy...`, `findTop10By...`로 작성 | 스프링 데이터가 내부에서 `setMaxResults()`, `setFirstResult()`를 호출 |
+
+- `setMaxResults()`, `setFirstResult()`: JPA 표준 `Query` 인터페이스의 메서드입니다. 각각 결과의 최대 개수와 몇 번째 결과부터 가져올지를 정합니다.
+- `findFirstBy...`, `findTop10By...`: 메서드 이름으로 쿼리를 만드는 스프링 데이터 기능(쿼리 메서드)에서, 결과를 앞에서부터 1건 또는 10건만 가져오라는 뜻입니다.
+
+그래서 회원의 최근 주문 1건을 가져오려고 `findFirstByMemberIdOrderByIdDesc` 메서드를 만들고 `@EntityGraph`에 상품 컬렉션을 넣으면, Hibernate는 1건을 얻으려고 그 회원의 주문과 상품 행을 모두 가져온 뒤 메모리에서 1건만 남깁니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="420" viewBox="0 0 440 420" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="420" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">메모리 페이징이 발생하는 조건</text>
+
+  <rect x="20" y="38" width="270" height="46" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="155" y="57" text-anchor="middle" font-size="11" font-weight="bold" fill="#26508F">페이징을 하나요?</text>
+  <text x="155" y="74" text-anchor="middle" font-size="9.5" fill="#26508F">Pageable, setMaxResults, limit, findFirst</text>
+  <line x1="290" y1="61" x2="320" y2="61" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="305" y="55" text-anchor="middle" font-size="10" fill="#666">N</text>
+  <rect x="322" y="42" width="100" height="38" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="372" y="65" text-anchor="middle" font-size="10.5" fill="#2E6B2E">해당 없음</text>
+  <line x1="155" y1="84" x2="155" y2="112" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="165" y="102" font-size="10" fill="#666">Y</text>
+
+  <rect x="20" y="114" width="270" height="62" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="155" y="133" text-anchor="middle" font-size="11" font-weight="bold" fill="#26508F">컬렉션을 fetch로 가져오나요?</text>
+  <text x="155" y="150" text-anchor="middle" font-size="9.5" fill="#26508F">@OneToMany, @ManyToMany, @ElementCollection</text>
+  <text x="155" y="166" text-anchor="middle" font-size="9.5" fill="#26508F">하위 fetch, 엔티티 그래프 포함</text>
+  <line x1="290" y1="145" x2="320" y2="145" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="305" y="139" text-anchor="middle" font-size="10" fill="#666">N</text>
+  <rect x="322" y="122" width="100" height="46" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="372" y="141" text-anchor="middle" font-size="10.5" fill="#2E6B2E">DB에서 페이징</text>
+  <text x="372" y="157" text-anchor="middle" font-size="9" fill="#2E6B2E">다대일, 일대일 fetch</text>
+  <line x1="155" y1="176" x2="155" y2="204" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="165" y="194" font-size="10" fill="#666">Y</text>
+
+  <rect x="20" y="206" width="270" height="54" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="155" y="226" text-anchor="middle" font-size="11" font-weight="bold" fill="#26508F">Hibernate 7.4 이상이고</text>
+  <text x="155" y="244" text-anchor="middle" font-size="11" font-weight="bold" fill="#26508F">서브쿼리 LIMIT를 쓸 수 있나요?</text>
+  <line x1="290" y1="233" x2="320" y2="233" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="305" y="227" text-anchor="middle" font-size="10" fill="#666">Y</text>
+  <rect x="322" y="210" width="100" height="46" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="372" y="229" text-anchor="middle" font-size="10.5" fill="#2E6B2E">DB에서 페이징</text>
+  <text x="372" y="245" text-anchor="middle" font-size="9" fill="#2E6B2E">파생 테이블 사용</text>
+  <line x1="155" y1="260" x2="155" y2="288" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="165" y="278" font-size="10" fill="#666">N</text>
+
+  <rect x="20" y="290" width="270" height="40" rx="6" fill="#FCE4EC" stroke="#D06A86"/>
+  <text x="155" y="309" text-anchor="middle" font-size="11" font-weight="bold" fill="#9E3A57">메모리 페이징</text>
+  <text x="155" y="323" text-anchor="middle" font-size="9.5" fill="#9E3A57">SQL에서 LIMIT를 빼고 전체 행 조회</text>
+  <line x1="90" y1="330" x2="90" y2="356" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <line x1="220" y1="330" x2="220" y2="356" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="358" width="140" height="46" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="90" y="377" text-anchor="middle" font-size="10" font-weight="bold" fill="#222">옵션 false(기본값)</text>
+  <text x="90" y="394" text-anchor="middle" font-size="9.5" fill="#222">경고 로그 후 실행</text>
+  <rect x="170" y="358" width="120" height="46" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="230" y="377" text-anchor="middle" font-size="10" font-weight="bold" fill="#222">옵션 true</text>
+  <text x="230" y="394" text-anchor="middle" font-size="9.5" fill="#222">예외로 실행 중단</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/fetch-join-paging-decision.svg" alt="페이징 여부, 컬렉션 fetch 여부, Hibernate 7.4와 서브쿼리 LIMIT 지원 여부에 따라 DB 페이징, 파생 테이블 페이징, 메모리 페이징으로 나뉘고 메모리 페이징은 옵션에 따라 경고 또는 예외가 되는 판단 흐름" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+<mark>메모리 페이징은 "페이징"과 "컬렉션 fetch"가 한 쿼리에 함께 있을 때만 생깁니다. 다대일, 일대일 fetch join은 페이징과 함께 사용해도 됩니다.</mark>
+
+## fail_on_pagination_over_collection_fetch 옵션
+
+메모리 페이징이 생겨도 기본 동작은 경고 로그 한 줄뿐입니다. 결과는 정상이라 테스트도 통과하고, 데이터가 적은 개발 환경에서는 느려지지도 않습니다. 그래서 운영 데이터가 쌓인 뒤에야 발견되곤 합니다. `hibernate.query.fail_on_pagination_over_collection_fetch`는 이 경고를 예외로 전환하는 옵션입니다(Hibernate 5.2부터).
+
+[`AbstractSqmSelectionQuery`](https://github.com/hibernate/hibernate-orm/blob/6.6.36/hibernate-core/src/main/java/org/hibernate/query/sqm/internal/AbstractSqmSelectionQuery.java)(Hibernate 6.6.36)
+
+```java
+protected void errorOrLogForPaginationWithCollectionFetch() {
+    if ( getSessionFactory().getSessionFactoryOptions().isFailOnPaginationOverCollectionFetchEnabled() ) {
+        throw new HibernateException(
+                "setFirstResult() or setMaxResults() specified with collection fetch join "
+                        + "(in-memory pagination was about to be applied, but '"
+                        + FAIL_ON_PAGINATION_OVER_COLLECTION_FETCH
+                        + "' is enabled)"
+        );
+    }
+    else {
+        QueryLogging.QUERY_MESSAGE_LOGGER.firstOrMaxResultsSpecifiedWithCollectionFetch();
+    }
+}
+```
+
+→ 옵션이 활성화돼 있으면 쿼리를 실행하기 전에 `HibernateException`을 던지고, 비활성화 상태면(기본값 `false`) 경고만 남기고 메모리 페이징으로 실행합니다.
+
+| 옵션 값 | 동작 | 로그, 예외 |
+|---|---|---|
+| `false`(기본값) | 메모리 페이징으로 실행 | Hibernate 6 이상 `HHH90003004`, 5.x `HHH000104` 경고 |
+| `true` | 실행하지 않음 | `HibernateException` |
+
+스프링 부트에서는 `spring.jpa.properties` 아래에 설정합니다.
+
+```yaml
+spring:
+  jpa:
+    properties:
+      hibernate:
+        query:
+          fail_on_pagination_over_collection_fetch: true
+```
+
+이 옵션은 메모리 페이징을 고쳐 주지 않습니다. 생기는 순간 테스트나 로컬 실행에서 바로 실패하게 만들어, 운영에 배포하기 전에 발견하게 하는 장치입니다. 새 프로젝트라면 처음부터 활성화해 두는 편이 좋습니다.
+
+이미 운영 중인 서비스에 활성화할 때는 순서가 중요합니다. 지금까지 경고만 남기고 동작하던 쿼리가 예외로 바뀌므로, 먼저 운영 로그에서 `HHH90003004`(5.x는 `HHH000104`)를 검색해 해당 쿼리를 모두 고친 뒤 활성화합니다. 테스트 프로필에만 먼저 활성화해 테스트로 찾아내는 방법도 있습니다.
+
+<mark>옵션은 메모리 페이징을 막는 것이 아니라 드러내는 장치입니다. 활성화한 뒤 예외가 발생하는 쿼리는 아래 [해결 방법](#해결-방법)으로 수정합니다.</mark>
+
+## Hibernate 7.4부터 달라진 점
+
+Hibernate 7.4.0([HHH-19933](https://hibernate.atlassian.net/browse/HHH-19933))부터는 DB가 서브쿼리 안의 `LIMIT`를 지원하면 페이징을 DB로 내려 보냅니다. 주문만 먼저 파생 테이블(서브쿼리)에서 페이징하고, 그 결과에 컬렉션을 조인하는 방식입니다. 변환기 주석에 있는 예시는 다음과 같습니다.
+
+[`CollectionFetchPaginationQueryTransformer`](https://github.com/hibernate/hibernate-orm/blob/7.4.9/hibernate-core/src/main/java/org/hibernate/query/sqm/sql/internal/CollectionFetchPaginationQueryTransformer.java)(Hibernate 7.4.9)
+
+```sql
+-- HQL: from Book b left join fetch b.authors where b.year = :y order by b.isbn
+--      + setMaxResults(n)
+select ... from (select b.* from Book b
+                     where b.year = ? order by b.isbn limit ?) b
+            left join Author a on a.book_isbn = b.isbn
+            order by b.isbn
+```
+
+→ 안쪽 서브쿼리가 책(부모)에만 `limit`을 적용하고, 외부 쿼리에서 그 결과에 저자 컬렉션을 조인합니다. `LIMIT`가 부모 행에 걸리므로 결과가 정확하고, 메모리에서 다시 처리할 필요가 없습니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="330" viewBox="0 0 440 330" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="330" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">주문 20건 페이지를 요청했을 때</text>
+
+  <rect x="14" y="36" width="200" height="280" rx="8" fill="#FFFFFF" stroke="#D06A86" stroke-dasharray="5 4"/>
+  <text x="114" y="56" text-anchor="middle" font-size="11" font-weight="bold" fill="#9E3A57">메모리 페이징</text>
+  <text x="114" y="71" text-anchor="middle" font-size="9.5" fill="#9E3A57">Hibernate 7.3 이하</text>
+
+  <rect x="28" y="84" width="172" height="40" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="114" y="101" text-anchor="middle" font-size="10" fill="#9E3A57">① SQL에서 LIMIT를 뺌</text>
+  <text x="114" y="116" text-anchor="middle" font-size="9" fill="#9E3A57">경고 로그 또는 예외</text>
+  <line x1="114" y1="124" x2="114" y2="142" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="28" y="144" width="172" height="40" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="114" y="161" text-anchor="middle" font-size="10" fill="#9E3A57">② 조건에 맞는 주문의</text>
+  <text x="114" y="176" text-anchor="middle" font-size="10" fill="#9E3A57">모든 주문, 상품 행을 조회</text>
+  <line x1="114" y1="184" x2="114" y2="202" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="28" y="204" width="172" height="40" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="114" y="221" text-anchor="middle" font-size="10" fill="#9E3A57">③ 메모리에서</text>
+  <text x="114" y="236" text-anchor="middle" font-size="10" fill="#9E3A57">중복 주문 제거</text>
+  <line x1="114" y1="244" x2="114" y2="262" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="28" y="264" width="172" height="40" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="114" y="281" text-anchor="middle" font-size="10" fill="#9E3A57">④ 앞의 20건만</text>
+  <text x="114" y="296" text-anchor="middle" font-size="10" fill="#9E3A57">남겨서 반환</text>
+
+  <rect x="226" y="36" width="200" height="280" rx="8" fill="#FFFFFF" stroke="#8FBF8F" stroke-dasharray="5 4"/>
+  <text x="326" y="56" text-anchor="middle" font-size="11" font-weight="bold" fill="#2E6B2E">파생 테이블 페이징</text>
+  <text x="326" y="71" text-anchor="middle" font-size="9.5" fill="#2E6B2E">Hibernate 7.4 이상</text>
+
+  <rect x="240" y="84" width="172" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="326" y="101" text-anchor="middle" font-size="10" fill="#2E6B2E">① 서브쿼리에서 주문만</text>
+  <text x="326" y="116" text-anchor="middle" font-size="10" fill="#2E6B2E">LIMIT 20으로 조회</text>
+  <line x1="326" y1="124" x2="326" y2="142" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="240" y="144" width="172" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="326" y="161" text-anchor="middle" font-size="10" fill="#2E6B2E">② 그 20건에만</text>
+  <text x="326" y="176" text-anchor="middle" font-size="10" fill="#2E6B2E">상품을 조인</text>
+  <line x1="326" y1="184" x2="326" y2="202" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="240" y="204" width="172" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="326" y="221" text-anchor="middle" font-size="10" fill="#2E6B2E">③ 주문 20건과</text>
+  <text x="326" y="236" text-anchor="middle" font-size="10" fill="#2E6B2E">그 상품만 반환</text>
+  <text x="326" y="276" text-anchor="middle" font-size="9.5" fill="#888">경고와 예외 없음</text>
+  <text x="326" y="292" text-anchor="middle" font-size="9.5" fill="#888">MySQL, PostgreSQL 등 지원</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/fetch-join-paging-memory-vs-derived.svg" alt="메모리 페이징은 LIMIT를 빼고 전체 행을 읽은 뒤 메모리에서 20건만 남기고, 파생 테이블 페이징은 서브쿼리에서 주문 20건만 조회한 뒤 상품을 조인하는 비교" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+이 경우에는 경고도 남기지 않고 옵션도 예외를 던지지 않습니다. 옵션은 "메모리 페이징이 실제로 발생할 때"만 동작하기 때문입니다. 7.4.9의 옵션 설명에도 "DB가 서브쿼리 안의 `LIMIT`를 지원하지 않을 때" 메모리 페이징이 된다고 적혀 있습니다.
+
+[`SqmQueryImpl`](https://github.com/hibernate/hibernate-orm/blob/7.4.9/hibernate-core/src/main/java/org/hibernate/query/sqm/internal/SqmQueryImpl.java)(Hibernate 7.4.9)
+
+```java
+else if ( hasLimit && containsCollectionFetches ) {
+    if ( !isPaginationPushedToDerivedTable() ) {
+        errorOrLogForPaginationWithCollectionFetch();
+    }
+    ...
+}
+```
+
+→ 파생 테이블로 내려 보낼 수 없을 때만 경고 로그를 남기거나 예외를 던집니다.
+
+다만 모든 쿼리가 바뀌는 것은 아닙니다. [`AbstractSqmSelectionQuery.isPaginationPushedToDerivedTable()`](https://github.com/hibernate/hibernate-orm/blob/7.4.9/hibernate-core/src/main/java/org/hibernate/query/sqm/internal/AbstractSqmSelectionQuery.java)에서 확인한 주요 조건은 다음과 같습니다.
+
+- DB 방언이 서브쿼리 안의 `LIMIT`, `OFFSET`를 지원해야 합니다(`supportsOffsetInSubquery()`). MySQL, PostgreSQL, Oracle, H2 방언은 지원합니다.
+- 정렬 조건에 컬렉션 요소가 부모보다 먼저 오면(`order by i.price, o.id`처럼) 바꾸지 않습니다. 페이징 순서가 컬렉션 요소에 따라 달라지기 때문입니다.
+- 조회 루트가 엔티티가 아니거나, 쿼리 힌트로 메모리 페이징을 직접 지정한 경우에도 바꾸지 않습니다.
+
+이 조건에 해당하면 7.4에서도 예전처럼 [메모리 페이징](#메모리-페이징이란)이 되므로, 옵션은 계속 활성화해 둘 가치가 있습니다.
+
+스프링 부트 기본 버전으로 보면 다음과 같습니다(각 버전의 `spring-boot-dependencies` 기준).
+
+| 스프링 부트 | 기본 Hibernate | 컬렉션 fetch + 페이징 |
+|---|---|---|
+| 3.5.x | 6.6 | 메모리 페이징 |
+| 4.0.x | 7.1, 7.2 | 메모리 페이징 |
+| 4.1.0 이상 | 7.4 | 조건이 맞으면 파생 테이블, 아니면 메모리 페이징 |
+
+<mark>Hibernate 7.4부터는 MySQL처럼 서브쿼리 `LIMIT`를 지원하는 DB에서 컬렉션 fetch join과 페이징을 함께 사용해도 DB에서 페이징합니다. 그 이전 버전이나 조건에 맞지 않는 쿼리는 여전히 메모리 페이징입니다.</mark>
+
+## 해결 방법
+
+7.3 이하를 사용하거나, 7.4에서도 조건에 맞지 않는 쿼리는 다음 방법으로 수정합니다.
+
+### 1. 컬렉션은 fetch join에서 빼고 배치 로딩
+
+페이징 쿼리에서는 부모(주문)와 다대일, 일대일 연관만 fetch join하고, 컬렉션은 지연 로딩으로 유지합니다. 대신 배치 크기를 정해 두면, 컬렉션에 처음 접근할 때 주문 여러 건의 컬렉션을 `IN` 조건 하나로 모아 가져옵니다.
+
+```yaml
+spring:
+  jpa:
+    properties:
+      hibernate:
+        default_batch_fetch_size: 100
+```
+
+```java
+@Query(value = "select o from Order o join fetch o.member",   // 다대일만 fetch
+       countQuery = "select count(o) from Order o")
+Page<Order> findPage(Pageable pageable);
+```
+
+```sql
+-- ① 주문 20건 페이징(LIMIT가 SQL에 그대로 들어감)
+select o.*, m.* from orders o join member m on m.id = o.member_id order by o.id desc limit 20
+-- ② 전체 개수
+select count(o.id) from orders o
+-- ③ 처음 o.getItems()에 접근할 때, 20건의 상품을 한 번에
+select i.* from order_item i where i.order_id in (?, ?, ..., ?)
+```
+
+쿼리는 3번이지만 각 쿼리가 페이지 크기만큼만 읽습니다. 특정 컬렉션에만 적용하려면 필드에 `@BatchSize(size = 100)`를 붙입니다. 개수를 셀 때는 회원 조인이 필요 없으므로, `countQuery`로 조인 없는 개수 쿼리를 직접 지정합니다.
+
+### 2. ID를 먼저 페이징하고 fetch join으로 다시 조회
+
+컬렉션까지 fetch join으로 꼭 가져와야 한다면, 페이징과 컬렉션 조회를 두 쿼리로 나눕니다.
+
+```java
+@Query(value = "select o.id from Order o",
+       countQuery = "select count(o) from Order o")
+Page<Long> findIdPage(Pageable pageable);
+
+@Query("select distinct o from Order o join fetch o.items where o.id in :ids")
+List<Order> findWithItemsByIdIn(@Param("ids") List<Long> ids);
+```
+
+```java
+Page<Long> ids = orderRepository.findIdPage(pageable);
+List<Order> fetched = orderRepository.findWithItemsByIdIn(ids.getContent());
+Map<Long, Order> byId = fetched.stream()
+                               .collect(toMap(Order::getId, identity()));
+List<Order> orders = ids.getContent()
+                        .stream()
+                        .map(byId::get)
+                        .toList();   // 첫 쿼리의 정렬 순서를 그대로 유지
+```
+
+두 번째 쿼리에는 페이징이 없으므로 메모리 페이징이 아니고, `IN` 조건으로 20건만 읽습니다. `IN` 조회는 정렬 순서를 보장하지 않으므로 첫 쿼리의 ID 순서대로 다시 맞춥니다.
+
+### 3. 화면에 필요한 값만 DTO로 조회
+
+목록 화면에 상품 전체가 아니라 "대표 상품명, 상품 수"만 필요하다면 엔티티 대신 DTO로 조회합니다. 컬렉션을 fetch하지 않으므로 이 문제가 생기지 않고, 필요한 열만 읽습니다.
+
+| 방법 | 쿼리 수(페이지당) | 맞는 경우 | 주의 |
+|---|---|---|---|
+| 배치 로딩 | 페이지 1 + 개수 1 + 컬렉션 1(`IN` 조회) | 대부분의 목록 | 컬렉션에 처음 접근할 때 쿼리가 추가로 실행됨 |
+| ID 먼저 페이징 | 페이지 1 + 개수 1 + 조회 1 | 컬렉션까지 한 번에 필요한 경우 | 순서를 다시 맞춰야 함 |
+| DTO 조회 | 페이지 1 + 개수 1 | 목록에 일부 값만 필요한 경우 | 엔티티 변경 감지를 사용할 수 없음 |
+| Hibernate 7.4 이상 | 페이지 1 + 개수 1 | 서브쿼리 `LIMIT`를 지원하는 DB | 조건에 맞지 않으면 메모리 페이징 |
+
+<mark>페이징 쿼리에서는 다대일, 일대일까지만 fetch join하고, 컬렉션은 배치 로딩이나 별도 조회로 가져오는 것이 기본입니다.</mark>
+
+## 실무 적용 예시
+
+**상황**: 스프링 부트 3.5(Hibernate 6.6), MySQL을 사용하는 주문 목록 API입니다. 주문이 10만 건이고 주문당 상품이 평균 3개라고 가정합니다. 목록 쿼리는 `select o from Order o join fetch o.items`에 `Pageable`(20건)을 받습니다.
+
+**문제**: 메모리 페이징이므로 1페이지를 볼 때마다 약 30만 행(10만 건 × 3)을 읽어 주문 엔티티 10만 개와 상품 엔티티 30만 개를 만든 뒤, 20건만 남기고 버립니다. 요청이 몰리면 힙 사용량이 크게 늘고 GC가 자주 발생합니다.
+
+**진행**:
+
+1. 운영 로그에서 `HHH90003004`를 검색해 경고가 발생하는 쿼리를 찾습니다.
+2. 테스트 프로필에 `fail_on_pagination_over_collection_fetch: true`를 설정하고 테스트를 실행해, 로그에 드러나지 않은 쿼리까지 예외로 찾습니다.
+3. 찾은 쿼리에서 `join fetch o.items`를 빼고 `default_batch_fetch_size: 100`을 설정합니다([해결 방법 1](#1-컬렉션은-fetch-join에서-빼고-배치-로딩)).
+4. 모든 쿼리를 고친 뒤 운영 설정에도 옵션을 활성화합니다.
+
+**결과**: 1페이지 조회가 주문 20행 + 개수 1번 + 상품 약 60행(20건 × 3)으로 바뀌고, 몇 페이지를 보든 읽는 양이 같습니다. 이후 누군가 페이징 쿼리에 컬렉션 fetch를 다시 넣으면 테스트에서 바로 실패합니다.
+
+## 정리
+
+- **메모리 페이징은 컬렉션 fetch와 페이징이 함께 있을 때만 생깁니다**: `@OneToMany`, `@ManyToMany`, `@ElementCollection`을 fetch join하거나 엔티티 그래프에 넣고 페이징하면 생기고, 다대일, 일대일 fetch join은 해당하지 않습니다.
+- **원인은 행 수 증가입니다**: 조인으로 부모 행이 늘어나 SQL `LIMIT`가 부모 건수와 맞지 않으므로, Hibernate는 `LIMIT`를 빼고 전체를 읽은 뒤 메모리에서 필요한 범위만 남깁니다.
+- **`fail_on_pagination_over_collection_fetch`는 경고를 예외로 전환합니다**: 기본값은 `false`이고, 활성화하면 메모리 페이징이 발생하기 직전에 `HibernateException`을 던집니다. 운영 중인 서비스는 로그로 해당 쿼리를 먼저 고친 뒤 활성화합니다.
+- **Hibernate 7.4(스프링 부트 4.1)부터는 서브쿼리 `LIMIT`를 지원하는 DB에서 DB가 페이징합니다**: 조건에 맞지 않는 쿼리는 여전히 메모리 페이징이므로 옵션은 계속 유효합니다.
+- **해결은 컬렉션을 페이징 쿼리에서 분리하는 것입니다**: 배치 로딩, ID 먼저 페이징, DTO 조회 중 상황에 맞는 것을 사용합니다.
+
+## 용어 한 줄 정리
+
+| 용어 | 뜻 |
+|---|---|
+| fetch join | 연관 엔티티를 같은 SQL로 함께 조회해 영속성 컨텍스트에 올리는 JPQL 조인(`join fetch`) |
+| 컬렉션 연관 | 부모 한 건에 여러 자식이 연결된 연관(`@OneToMany`, `@ManyToMany`, `@ElementCollection`) |
+| 메모리 페이징 | SQL에서 `LIMIT`를 빼고 전체 결과를 가져온 뒤 애플리케이션 메모리에서 요청 범위만 잘라 내는 것 |
+| 파생 테이블 | `from` 절 안의 서브쿼리. 그 결과를 테이블처럼 조인할 수 있음 |
+| 배치 로딩 | 지연 로딩 대상 여러 건을 `IN` 조건 하나로 모아 가져오는 것(`default_batch_fetch_size`, `@BatchSize`) |
+| 엔티티 그래프 | 쿼리 문자열 없이 함께 로딩할 연관을 속성 경로로 지정하는 JPA 기능(`@EntityGraph`) |

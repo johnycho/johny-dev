@@ -418,7 +418,7 @@ Fargate 요금은 [Fargate 요금 페이지](https://aws.amazon.com/fargate/pric
 즉 Argo CD는 클러스터 안에서 실행되면서 Git에 적힌 상태와 클러스터의 실제 상태를 계속 비교합니다. 둘이 다르면 `OutOfSync`로 표시하고, 동기화(sync)하면 Git의 내용을 클러스터에 반영합니다.
 
 - **Application**: "어느 Git 저장소의 어느 경로를 어느 클러스터, 네임스페이스에 반영할지"를 선언하는 리소스입니다.
-- **자동 동기화**: `syncPolicy.automated`를 설정하면 Git이 바뀔 때 자동으로 반영합니다. 기본값에서는 클러스터를 직접 고친 변경을 되돌리지 않고, Git에서 삭제한 리소스도 클러스터에서 삭제하지 않습니다. 되돌리려면 `selfHeal: true`, 삭제하려면 `prune: true`를 켭니다.
+- **자동 동기화**: `syncPolicy.automated`를 설정하면 Git이 바뀔 때 자동으로 반영합니다. 기본값에서는 클러스터를 직접 고친 변경을 되돌리지 않고, Git에서 삭제한 리소스도 클러스터에서 삭제하지 않습니다. 되돌리려면 `selfHeal: true`, 삭제하려면 `prune: true`를 설정합니다.
 - **카나리, 블루/그린**: Argo CD는 Git의 상태를 반영하는 도구이고, 트래픽을 단계적으로 전환하는 일은 **Argo Rollouts** 같은 별도 컨트롤러가 합니다.
 
 ```yaml

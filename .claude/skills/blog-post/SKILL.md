@@ -35,7 +35,7 @@ description: 마크다운 초안(예: ~/Downloads/*.md)이나 주제를 johny-de
 
 6-1. **표현 다듬기**: [`blog-polishing` 스킬](../blog-polishing/SKILL.md)(`/blog-polishing`)로 단어·문장·문체 규칙을 대조·수정한다(그 스킬이 규칙을 SSOT로 관리). 즉석에서 떠오르는 일부만 확인하지 말 것.
 
-7. **검증**: `npm run build` 로 MDX 컴파일 확인. 필요 시 `npm start` 로 렌더 확인.
+7. **검증**: `npm run build` 로 MDX 컴파일 확인. 필요 시 `npm start` 로 렌더 확인. **개발 서버가 떠 있으면 빌드하지 않고** 서버의 컴파일 결과로 확인한다(빌드가 `.docusaurus/`를 다시 만들어 서버가 멈출 수 있음, [blog-authoring](../../wiki/blog-authoring.md) 6절).
 
 8. **리뷰(필수)**: 작성·수정 후 반드시 [`blog-review` 스킬](../blog-review/SKILL.md)(`/blog-review`)로 규칙(단어 순화·작성·MDX·다이어그램·코드 정렬·인용) 검토 후 지적 사항을 반영한다.
 
