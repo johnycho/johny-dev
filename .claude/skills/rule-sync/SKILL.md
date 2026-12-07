@@ -16,7 +16,7 @@ description: 커밋 전에 이번 작업에서 받은 피드백(지양어, 표�
 > **피드백 원장으로 강제된다(빠짐 0).**
 > - **수집**: [`log-feedback.sh`](../../hooks/log-feedback.sh)(UserPromptSubmit)가 사용자 메시지를 받을 때마다 `.claude/feedback/ledger.jsonl`에 원문 그대로 남긴다. 기억이나 컨텍스트 압축과 무관하다. 커밋, 푸시 명령만 자동 처리된다.
 > - **처리**: 모든 메시지에 [`feedback.py`](feedback.py) `resolve`로 처리 결과를 붙여야 한다. 단어는 시험 문장(회귀 테스트로 쌓임), 문장, 그림구성, 작업방식은 반영 위치와 그 안의 문자열, 피드백아님은 이유가 필수이고, 스캐너가 못 잡거나 반영 위치에 내용이 없으면 기록이 거부된다.
-> - **승인**: 처리 결과 대응표(`feedback.py table`)를 보고 **사용자가 직접** `! bash .claude/skills/rule-sync/approve.sh`를 실행한다. Claude는 승인, 원장, 도장 파일을 건드릴 수 없다([`guard-approval.sh`](../../hooks/guard-approval.sh)).
+> - **승인**: 처리 결과 대응표(`feedback.py table`)를 보고 사용자가 **"승인" 메시지**를 보내면 Claude가 `python3 .claude/skills/rule-sync/feedback.py approve-by-message`를 단독 명령으로 실행한다. 이 명령은 원장의 마지막 사용자 메시지가 승인 명령이고, 그 메시지 이후 파일과 처리 결과가 바뀌지 않았을 때만 승인한다(메시지 하나당 한 번). 사용자가 직접 `! bash .claude/skills/rule-sync/approve.sh`를 실행해도 된다. Claude는 승인 스크립트, 원장, 도장 파일을 직접 실행하거나 건드릴 수 없다([`guard-approval.sh`](../../hooks/guard-approval.sh)).
 > - **차단**: 미처리 메시지, 미승인 처리 결과, 승인 뒤 파일 변경, 회귀 테스트 실패, 반영 위치 누락 중 하나라도 있으면 커밋이 막힌다. Claude 도구 호출은 [`require-rule-sync.sh`](../../hooks/require-rule-sync.sh), 그 밖의 모든 경로는 git [`pre-commit`](../../../.githooks/pre-commit)(`core.hooksPath=.githooks`)이 막는다. 블로그 전체 폴리싱 스캔도 함께 확인한다.
 > - **막히면 임의로 갱신하지 않는다.** 갱신안을 사용자에게 보여 주고 확인을 받은 뒤 반영하고, 커밋을 다시 시도한다.
 > - 새로 클론한 저장소는 `git config core.hooksPath .githooks`를 한 번 실행해야 pre-commit이 동작한다.
@@ -84,7 +84,7 @@ description: 커밋 전에 이번 작업에서 받은 피드백(지양어, 표�
    - `피드백아님`은 판단이 갈릴 수 있으니 이유를 구체적으로 적는다(사용자가 대응표에서 검토한다).
    - 고친 뒤 다시 `resolve`하면 덮어쓰고, 다시 승인이 필요하다.
 
-10. **보고 후 승인 요청**: 사용자에게 아래를 짧게 알리고 `feedback.py table` 대응표를 그대로 보여 준 뒤, `! bash .claude/skills/rule-sync/approve.sh` 실행을 요청한다. 승인 뒤에 커밋한다(커밋은 [git 계정 정책](../../wiki/git-account.md)대로 johnycho).
+10. **보고 후 승인 요청**: 사용자에게 아래를 짧게 알리고 `feedback.py table` 대응표를 그대로 보여 준 뒤 승인할지 묻는다. 사용자가 "승인"이라고 답하면 다른 파일을 고치지 않은 채 `python3 .claude/skills/rule-sync/feedback.py approve-by-message`를 실행하고, 승인 뒤에 커밋한다(커밋은 [git 계정 정책](../../wiki/git-account.md)대로 johnycho).
    - 추가, 수정한 규칙(파일별)
    - 스윕으로 고친 글 수와 대표 예시
    - 일부러 그대로 둔 문맥과 판단이 필요한 항목(예: 글의 핵심 용어라 바꾸면 제목까지 바뀌는 경우)
@@ -94,4 +94,4 @@ description: 커밋 전에 이번 작업에서 받은 피드백(지양어, 표�
 - 피드백을 그 자리에서 고치기만 하고 규칙에 남기지 않은 채 커밋하지 않는다.
 - 규칙 파일만 고치고 기존 글 스윕을 생략하지 않는다.
 - 사용자 확인 없이 규칙 파일이나 글을 바꾸지 않는다(판단이 갈리는 대량 변경은 특히).
-- 승인(approve.sh)을 직접 실행하거나, 원장, 처리 결과, 승인 도장 파일을 직접 고치지 않는다.
+- 사용자의 "승인" 메시지 없이 승인하지 않는다. "반영해", "좋아", "진행해"는 승인이 아니다. approve.sh를 실행하거나 원장, 처리 결과, 승인 도장 파일을 직접 고치지 않는다.

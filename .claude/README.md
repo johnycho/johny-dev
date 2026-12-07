@@ -59,7 +59,7 @@ johny-dev 기술 블로그 작업 규칙을 **wiki(참조) · skill(절차) · h
   - **블로그 전체** `blog/*.mdx`와 `static/diagrams/*.html`을 `scan-polishing.py --check`로 스캔해 처리되지 않은 지적이 0건인지. 지적은 고치거나, 문맥상 규칙 예외면 사유와 함께 `allowlist.tsv`에 등록(`--allow`)해야 사라진다(등록은 그 줄 내용에 묶여, 줄이 바뀌면 다시 검토 대상).
   - **피드백 원장**(`rule-sync/feedback.py check`): 사용자 메시지(자동 기록, `.claude/feedback/`, 로컬 전용) 모두에 처리 결과가 붙었는지, 사용자가 `approve.sh`로 승인했고 그 뒤 파일이 바뀌지 않았는지(`.claude/.rule-sync-stamp`), 단어 피드백 회귀 테스트(`blog-polishing/regression.tsv`)를 스캐너가 모두 잡는지
   - 같은 검사를 git `pre-commit`(`.githooks/`)도 해서 터미널, IDE 커밋도 막는다. 새 클론은 `git config core.hooksPath .githooks` 한 번 실행
-  - 순서: 글 수정 → `/blog-polishing`(지적 0건까지) → `/rule-sync`(메시지마다 `resolve`) → 사용자가 대응표 확인 후 `approve.sh` → 커밋
+  - 순서: 글 수정 → `/blog-polishing`(지적 0건까지) → `/rule-sync`(메시지마다 `resolve`) → 사용자가 대응표 확인 후 "승인" 메시지(Claude가 `approve-by-message` 실행) 또는 `approve.sh` → 커밋
   - **막히면 임의로 바꾸지 않는다.** 고칠 것, 예외로 둘 것(사유), 규칙 갱신안을 사용자에게 보여 주고 **확인을 받은 뒤** 반영하고, 커밋을 다시 시도한다.
 - **hook**: `git commit`/`git push` 시 gh 활성 계정이 johnycho가 아니면 차단·안내(PreToolUse). `git push`가 끝나면 기본 계정 johny-cho로 자동 원복(PostToolUse). (`settings.json`에 등록)
 
