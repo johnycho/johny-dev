@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="372" viewBox="0 0 440 372" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="372" fill="#FFFFFF"/>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">애플리케이션으로 가져오는 행 수</text>
+  <text x="220" y="40" text-anchor="middle" font-size="9.5" fill="#888">주문당 상품 평균 3개 가정, 페이지 크기 20건</text>
+
+  <text x="20" y="66" font-size="11" font-weight="bold" fill="#333">① 주문 10만 건, 페이지 번호만 다를 때</text>
+
+  <text x="140" y="90" text-anchor="end" font-size="10" fill="#2E6B2E">DB 페이징 1페이지</text>
+  <rect x="150" y="78" width="3" height="16" fill="#2E6B2E"/>
+  <text x="160" y="90" font-size="9.5" fill="#2E6B2E">약 60행</text>
+  <text x="140" y="116" text-anchor="end" font-size="10" fill="#2E6B2E">DB 페이징 100페이지</text>
+  <rect x="150" y="104" width="3" height="16" fill="#2E6B2E"/>
+  <text x="160" y="116" font-size="9.5" fill="#2E6B2E">약 60행</text>
+
+  <text x="140" y="142" text-anchor="end" font-size="10" fill="#9E3A57">메모리 페이징 1페이지</text>
+  <rect x="150" y="130" width="135" height="16" fill="#FBDCE4" stroke="#E0A8BC"/>
+  <rect x="150" y="130" width="3" height="16" fill="#2E6B2E"/>
+  <text x="292" y="142" font-size="9.5" fill="#9E3A57">약 30만 행</text>
+  <text x="140" y="168" text-anchor="end" font-size="10" fill="#9E3A57">메모리 페이징 100페이지</text>
+  <rect x="150" y="156" width="135" height="16" fill="#FBDCE4" stroke="#E0A8BC"/>
+  <rect x="153" y="156" width="3" height="16" fill="#2E6B2E"/>
+  <text x="292" y="168" font-size="9.5" fill="#9E3A57">약 30만 행</text>
+
+  <text x="20" y="206" font-size="11" font-weight="bold" fill="#333">② 같은 1페이지, 주문이 늘어날 때</text>
+
+  <text x="140" y="230" text-anchor="end" font-size="10" fill="#2E6B2E">DB 페이징, 10만 건</text>
+  <rect x="150" y="218" width="3" height="16" fill="#2E6B2E"/>
+  <text x="160" y="230" font-size="9.5" fill="#2E6B2E">약 60행</text>
+  <text x="140" y="256" text-anchor="end" font-size="10" fill="#2E6B2E">DB 페이징, 20만 건</text>
+  <rect x="150" y="244" width="3" height="16" fill="#2E6B2E"/>
+  <text x="160" y="256" font-size="9.5" fill="#2E6B2E">약 60행</text>
+
+  <text x="140" y="282" text-anchor="end" font-size="10" fill="#9E3A57">메모리 페이징, 10만 건</text>
+  <rect x="150" y="270" width="135" height="16" fill="#FBDCE4" stroke="#E0A8BC"/>
+  <rect x="150" y="270" width="3" height="16" fill="#2E6B2E"/>
+  <text x="292" y="282" font-size="9.5" fill="#9E3A57">약 30만 행</text>
+  <text x="140" y="308" text-anchor="end" font-size="10" fill="#9E3A57">메모리 페이징, 20만 건</text>
+  <rect x="150" y="296" width="270" height="16" fill="#FBDCE4" stroke="#E0A8BC"/>
+  <rect x="150" y="296" width="3" height="16" fill="#2E6B2E"/>
+  <text x="414" y="308" text-anchor="end" font-size="9.5" fill="#9E3A57">약 60만 행</text>
+
+  <rect x="20" y="328" width="400" height="32" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <rect x="34" y="337" width="3" height="14" fill="#2E6B2E"/>
+  <text x="44" y="348" font-size="9.5" fill="#333">실제로 반환하는 행(주문 20건)</text>
+  <rect x="186" y="337" width="20" height="14" fill="#FBDCE4" stroke="#E0A8BC"/>
+  <text x="212" y="348" font-size="9.5" fill="#333">가져온 뒤 버리는 행(메모리 페이징)</text>
+</svg>
