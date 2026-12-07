@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="340" viewBox="0 0 460 340" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="460" height="340" fill="#FFFFFF"/>
+  <text x="230" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">fetch: 주장 단위 3방향 비교</text>
+
+  <text x="40" y="50" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">주장</text>
+  <text x="98" y="50" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">B</text>
+  <text x="98" y="63" text-anchor="middle" font-size="8.5" fill="#888">마지막 동기화</text>
+  <text x="166" y="50" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#26508F">L</text>
+  <text x="166" y="63" text-anchor="middle" font-size="8.5" fill="#888">내 지식</text>
+  <text x="234" y="50" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#9E3A57">R</text>
+  <text x="234" y="63" text-anchor="middle" font-size="8.5" fill="#888">원격 커밋</text>
+  <text x="356" y="50" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">병합 결과</text>
+
+  <text x="40" y="92" text-anchor="middle" font-size="10.5" fill="#333">C01</text>
+  <rect x="70" y="74" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="98" y="92" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="138" y="74" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="166" y="92" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="206" y="74" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="234" y="92" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="274" y="74" width="166" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="356" y="92" text-anchor="middle" font-size="10" fill="#555">그대로(중복 생성 없음)</text>
+
+  <text x="40" y="132" text-anchor="middle" font-size="10.5" fill="#333">C02</text>
+  <rect x="70" y="114" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="98" y="132" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="138" y="114" width="56" height="28" rx="4" fill="#FFF3E0" stroke="#E8C98F"/><text x="166" y="132" text-anchor="middle" font-size="10" font-weight="bold" fill="#222222">v2</text>
+  <rect x="206" y="114" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="234" y="132" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="274" y="114" width="166" height="28" rx="4" fill="#E9F2E9" stroke="#8FBF8F"/><text x="356" y="132" text-anchor="middle" font-size="10" fill="#2E6B2E">내 변경 유지</text>
+
+  <text x="40" y="172" text-anchor="middle" font-size="10.5" fill="#333">C03</text>
+  <rect x="70" y="154" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="98" y="172" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="138" y="154" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="166" y="172" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="206" y="154" width="56" height="28" rx="4" fill="#FFF3E0" stroke="#E8C98F"/><text x="234" y="172" text-anchor="middle" font-size="10" font-weight="bold" fill="#222222">v2</text>
+  <rect x="274" y="154" width="166" height="28" rx="4" fill="#E9F2E9" stroke="#8FBF8F"/><text x="356" y="172" text-anchor="middle" font-size="10" fill="#2E6B2E">원격 반영, needs_recheck</text>
+
+  <text x="40" y="212" text-anchor="middle" font-size="10.5" fill="#333">C04</text>
+  <rect x="70" y="194" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="98" y="212" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="138" y="194" width="56" height="28" rx="4" fill="#FFF3E0" stroke="#E8C98F"/><text x="166" y="212" text-anchor="middle" font-size="10" font-weight="bold" fill="#222222">v2</text>
+  <rect x="206" y="194" width="56" height="28" rx="4" fill="#FFF3E0" stroke="#E8C98F"/><text x="234" y="212" text-anchor="middle" font-size="10" font-weight="bold" fill="#222222">v3</text>
+  <rect x="274" y="194" width="166" height="28" rx="4" fill="#FCE4EC" stroke="#E0A8BC"/><text x="356" y="212" text-anchor="middle" font-size="10" fill="#9E3A57">둘 다 보존, 충돌로 기록</text>
+
+  <text x="40" y="252" text-anchor="middle" font-size="10.5" fill="#333">C05</text>
+  <rect x="70" y="234" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="98" y="252" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="138" y="234" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="166" y="252" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="206" y="234" width="56" height="28" rx="4" fill="#FFFFFF" stroke="#CCCCCC" stroke-dasharray="3 3"/><text x="234" y="252" text-anchor="middle" font-size="10" fill="#888">없음</text>
+  <rect x="274" y="234" width="166" height="28" rx="4" fill="#E9F2E9" stroke="#8FBF8F"/><text x="356" y="252" text-anchor="middle" font-size="10" fill="#2E6B2E">지우지 않음(삭제 목록 없음)</text>
+
+  <rect x="20" y="280" width="420" height="48" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="230" y="300" text-anchor="middle" font-size="10.5" fill="#333">나중에 올렸거나 문장이 더 매끄럽다는 이유로</text>
+  <text x="230" y="318" text-anchor="middle" font-size="10.5" fill="#333">한쪽 설명을 택하지 않습니다</text>
+</svg>

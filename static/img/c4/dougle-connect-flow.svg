@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="420" viewBox="0 0 440 420" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="420" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">connect: 자료를 지식으로 정리하는 순서</text>
+
+  <rect x="20" y="40" width="260" height="42" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <circle cx="38" cy="61" r="9" fill="#4C7FE0"/><text x="38" y="65" text-anchor="middle" font-size="10" font-weight="bold" fill="#FFFFFF">1</text>
+  <text x="56" y="57" font-size="11" font-weight="bold" fill="#26508F">자료 식별</text>
+  <text x="56" y="73" font-size="9.5" fill="#555">이미 연결한 자료면 기존 기록 재사용</text>
+
+  <rect x="20" y="94" width="260" height="42" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <circle cx="38" cy="115" r="9" fill="#4C7FE0"/><text x="38" y="119" text-anchor="middle" font-size="10" font-weight="bold" fill="#FFFFFF">2</text>
+  <text x="56" y="111" font-size="11" font-weight="bold" fill="#26508F">범위 목록 먼저</text>
+  <text x="56" y="127" font-size="9.5" fill="#555">본문보다 파일, 페이지 목록을 먼저 확인</text>
+
+  <rect x="20" y="148" width="260" height="42" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <circle cx="38" cy="169" r="9" fill="#4C7FE0"/><text x="38" y="173" text-anchor="middle" font-size="10" font-weight="bold" fill="#FFFFFF">3</text>
+  <text x="56" y="165" font-size="11" font-weight="bold" fill="#26508F">나눠서 읽기</text>
+  <text x="56" y="181" font-size="9.5" fill="#555">README, 모듈 구조, API, 스키마부터</text>
+
+  <rect x="20" y="202" width="260" height="42" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <circle cx="38" cy="223" r="9" fill="#4C7FE0"/><text x="38" y="227" text-anchor="middle" font-size="10" font-weight="bold" fill="#FFFFFF">4</text>
+  <text x="56" y="219" font-size="11" font-weight="bold" fill="#26508F">용어, 규칙, 관계 추출</text>
+  <text x="56" y="235" font-size="9.5" fill="#555">동의어, 상태 변화, 코드와 테이블 관계</text>
+
+  <rect x="20" y="256" width="260" height="42" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <circle cx="38" cy="277" r="9" fill="#2E6B2E"/><text x="38" y="281" text-anchor="middle" font-size="10" font-weight="bold" fill="#FFFFFF">5</text>
+  <text x="56" y="273" font-size="11" font-weight="bold" fill="#2E6B2E">토픽과 주장 저장</text>
+  <text x="56" y="289" font-size="9.5" fill="#555">근거 위치, 확인 시점, 출처 종류 포함</text>
+
+  <rect x="20" y="310" width="260" height="42" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <circle cx="38" cy="331" r="9" fill="#2E6B2E"/><text x="38" y="335" text-anchor="middle" font-size="10" font-weight="bold" fill="#FFFFFF">6</text>
+  <text x="56" y="327" font-size="11" font-weight="bold" fill="#2E6B2E">소스 기록 갱신</text>
+  <text x="56" y="343" font-size="9.5" fill="#555">읽은 범위, 버전, 상태, 확인 시각</text>
+
+  <line x1="282" y1="61" x2="298" y2="61" stroke="#D06A86" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="300" y="40" width="120" height="58" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="360" y="58" text-anchor="middle" font-size="10" font-weight="bold" fill="#9E3A57">접근 실패</text>
+  <text x="360" y="74" text-anchor="middle" font-size="9.5" fill="#9E3A57">pending_access로</text>
+  <text x="360" y="88" text-anchor="middle" font-size="9.5" fill="#9E3A57">남기고 다음에 이어 읽음</text>
+
+  <line x1="282" y1="331" x2="298" y2="331" stroke="#D06A86" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="300" y="302" width="120" height="58" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="360" y="320" text-anchor="middle" font-size="10" font-weight="bold" fill="#9E3A57">일부만 읽음</text>
+  <text x="360" y="336" text-anchor="middle" font-size="9.5" fill="#9E3A57">partial로 기록</text>
+  <text x="360" y="350" text-anchor="middle" font-size="9.5" fill="#9E3A57">읽지 않은 범위도 적음</text>
+
+  <rect x="20" y="370" width="400" height="38" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="394" text-anchor="middle" font-size="10.5" fill="#333">폴더를 등록했다고 전체를 읽은 것으로 표시하지 않습니다</text>
+</svg>

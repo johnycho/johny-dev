@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="430" viewBox="0 0 440 430" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="430" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">더글 지식 모델과 온톨로지 용어</text>
+
+  <rect x="20" y="40" width="220" height="46" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="130" y="59" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">목차(index.md)</text>
+  <text x="130" y="76" text-anchor="middle" font-size="9.5" fill="#555">주제, 동의어, 코드 식별자 → 위치</text>
+  <line x1="242" y1="63" x2="256" y2="63" stroke="#BBBBBB" stroke-dasharray="3 3"/>
+  <text x="262" y="59" font-size="11" font-weight="bold" fill="#26508F">용어 색인</text>
+  <text x="262" y="76" font-size="9.5" fill="#888">찾는 길이며 근거가 아님</text>
+
+  <line x1="130" y1="88" x2="130" y2="106" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="108" width="220" height="46" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="130" y="127" text-anchor="middle" font-size="11" font-weight="bold" fill="#26508F">토픽 T01 입하 확정</text>
+  <text x="130" y="144" text-anchor="middle" font-size="9.5" fill="#26508F">업무 개념 하나 + 섹션 지도</text>
+  <line x1="242" y1="131" x2="256" y2="131" stroke="#BBBBBB" stroke-dasharray="3 3"/>
+  <text x="262" y="127" font-size="11" font-weight="bold" fill="#26508F">개념(클래스)</text>
+  <text x="262" y="144" font-size="9.5" fill="#888">동의어는 토픽 안에 범위와 함께</text>
+
+  <line x1="130" y1="156" x2="130" y2="174" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="176" width="220" height="100" rx="6" fill="#FFFFFF" stroke="#4C7FE0" stroke-dasharray="5 4"/>
+  <text x="130" y="194" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">주장(claim)</text>
+  <rect x="32" y="204" width="86" height="46" rx="5" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="75" y="223" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">C01 저장 위치</text>
+  <text x="75" y="239" text-anchor="middle" font-size="9" fill="#26508F">Fact-v1, 근거</text>
+  <rect x="142" y="204" width="86" height="46" rx="5" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="185" y="223" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">C02 취소 조건</text>
+  <text x="185" y="239" text-anchor="middle" font-size="9" fill="#26508F">Fact-v1, 근거</text>
+  <line x1="119" y1="227" x2="140" y2="227" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="130" y="267" text-anchor="middle" font-size="9" fill="#888">C01은 C02를 전제(Requires)</text>
+  <line x1="242" y1="226" x2="256" y2="226" stroke="#BBBBBB" stroke-dasharray="3 3"/>
+  <text x="262" y="214" font-size="11" font-weight="bold" fill="#26508F">관계(트리플)</text>
+  <text x="262" y="231" font-size="9.5" fill="#888">주체, 관계, 대상 + 조건, 예외</text>
+  <text x="262" y="246" font-size="9.5" fill="#888">주장 사이 의존 관계</text>
+
+  <line x1="130" y1="278" x2="130" y2="296" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="298" width="220" height="46" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="130" y="317" text-anchor="middle" font-size="11" font-weight="bold" fill="#9E3A57">소스 S001</text>
+  <text x="130" y="334" text-anchor="middle" font-size="9.5" fill="#9E3A57">원본 위치, 읽은 범위, 버전, 확인 시각</text>
+  <line x1="242" y1="321" x2="256" y2="321" stroke="#BBBBBB" stroke-dasharray="3 3"/>
+  <text x="262" y="317" font-size="11" font-weight="bold" fill="#26508F">출처(provenance)</text>
+  <text x="262" y="334" font-size="9.5" fill="#888">observed, reported, inferred</text>
+
+  <line x1="130" y1="346" x2="130" y2="364" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="366" width="220" height="46" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="130" y="385" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">원본 코드, 문서, DB</text>
+  <text x="130" y="402" text-anchor="middle" font-size="9.5" fill="#555">답하기 전에 필요한 범위를 다시 확인</text>
+  <line x1="242" y1="389" x2="256" y2="389" stroke="#BBBBBB" stroke-dasharray="3 3"/>
+  <text x="262" y="385" font-size="11" font-weight="bold" fill="#26508F">근거의 원천</text>
+  <text x="262" y="402" font-size="9.5" fill="#888">더글은 수정하지 않음</text>
+</svg>

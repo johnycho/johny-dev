@@ -1,0 +1,956 @@
+---
+slug: dougle-knowledge-internals
+title: "업무 지식 도구 더글(dougle) — AI가 읽은 지식을 Markdown 온톨로지로 쌓는 방법"
+authors: [ johnycho ]
+tags: [ ai, opensource, architecture ]
+date: 2026-12-07T09:40:00+09:00
+description: "업무 지식 도구 더글(dougle)의 저장소를 분석해, AI가 코드, 문서, DB를 읽고 정리하는 지식 모델(목차, 토픽, 주장, 소스), Fact-v1 기록, 질문할 때의 검색과 최신성 확인, 팀 공유 병합, Slack 봇의 읽기 영수증 검증이 어떻게 구현됐는지 그림으로 정리합니다."
+---
+
+<!-- truncate -->
+
+사내 코드와 문서를 AI에게 물어보면 매번 같은 자료를 처음부터 다시 읽게 해야 합니다. 세션이 끝나면 AI가 정리한 내용도 사라지고, 동료가 같은 질문을 하면 같은 조사를 반복합니다. [더글(dougle)](https://github.com/thisisnew/dougle)은 이 문제를 **AI가 읽은 업무 지식을 PC에 남겨 두고, 다음 질문에서 다시 활용하고, 팀과 나누는** 방식으로 해결합니다. 더글은 이 과정을 "내재화"라고 합니다.
+
+더글의 지식은 업무 개념, 동의어, 개념 사이의 관계, 각 관계의 출처를 나눠 기록합니다. 온톨로지(ontology, 어떤 분야의 개념과 개념 사이의 관계를 정해 둔 지식 체계)와 같은 구조입니다. 다만 그래프 DB나 OWL 같은 온톨로지 언어는 쓰지 않고 **Markdown 파일 몇 종류와 AI가 따르는 절차서**로 구현했습니다. 이 글은 저장소를 읽고 다음 순서로 정리합니다.
+
+1. 더글을 이루는 구성 요소
+2. 지식 모델: 온톨로지로 읽기
+3. 저장 구조
+4. 연결(connect): 자료를 지식으로 정리하는 과정
+5. 질문(ask): 찾고 확인하는 순서
+6. 최신성: 질문할 때만 원본 변경을 확인
+7. 공유(publish, fetch): 주장 단위 병합
+8. Slack 봇: 코드로 검증하는 부분
+9. 설계의 장점과 한계
+10. 실무 적용 예시
+
+LLM, 도구 호출, RAG 같은 용어는 [요즘 AI 용어 글](/blog/ai-concepts-llm-agent-mcp)에서 설명했습니다.
+
+## 더글을 이루는 구성 요소
+
+더글을 설치하면 Claude Code나 Codex에 **스킬**이 추가됩니다. 스킬은 AI가 특정 작업을 할 때 읽는 지침 문서입니다. 더글 스킬은 실행 프로그램이 아니라 "자료를 이렇게 읽고, 이 형식으로 저장하고, 질문이 오면 이 순서로 찾아라"를 적은 절차서이고, 실제 읽기와 쓰기는 사용자가 이미 사용하는 AI(호스트 AI)가 자기 도구로 합니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="380" viewBox="0 0 440 380" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="380" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">더글의 구성 요소</text>
+
+  <rect x="20" y="40" width="170" height="56" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="105" y="62" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">원본 자료</text>
+  <text x="105" y="80" text-anchor="middle" font-size="10" fill="#555">코드, 문서, DB(읽기 전용)</text>
+
+  <line x1="105" y1="98" x2="105" y2="128" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="113" y="117" font-size="9.5" fill="#888">읽기</text>
+
+  <rect x="20" y="130" width="170" height="72" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="105" y="150" text-anchor="middle" font-size="11" font-weight="bold" fill="#26508F">호스트 AI</text>
+  <text x="105" y="166" text-anchor="middle" font-size="10" fill="#26508F">Claude Code, Codex</text>
+  <rect x="38" y="174" width="134" height="20" rx="10" fill="#FFFFFF" stroke="#4C7FE0"/>
+  <text x="105" y="188" text-anchor="middle" font-size="9.5" fill="#26508F">더글 스킬(절차서)</text>
+
+  <rect x="250" y="130" width="170" height="72" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="335" y="150" text-anchor="middle" font-size="11" font-weight="bold" fill="#9E3A57">Slack 봇(선택)</text>
+  <text x="335" y="168" text-anchor="middle" font-size="10" fill="#9E3A57">Python 런타임</text>
+  <text x="335" y="186" text-anchor="middle" font-size="9.5" fill="#9E3A57">문의 접수, 검증, 게시</text>
+
+  <line x1="248" y1="166" x2="192" y2="166" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="220" y="159" text-anchor="middle" font-size="9.5" fill="#888">claude -p</text>
+
+  <line x1="105" y1="204" x2="105" y2="232" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="113" y="222" font-size="9.5" fill="#888">쓰기(지식 폴더만)</text>
+
+  <rect x="20" y="234" width="170" height="60" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="105" y="258" text-anchor="middle" font-size="11" font-weight="bold" fill="#2E6B2E">~/.dougle/</text>
+  <text x="105" y="276" text-anchor="middle" font-size="10" fill="#2E6B2E">Markdown 지식</text>
+
+  <rect x="250" y="234" width="170" height="60" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="335" y="258" text-anchor="middle" font-size="11" font-weight="bold" fill="#222222">팀 GitHub 저장소</text>
+  <text x="335" y="276" text-anchor="middle" font-size="10" fill="#555">공유 패키지(Markdown)</text>
+
+  <line x1="192" y1="252" x2="248" y2="252" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="220" y="246" text-anchor="middle" font-size="9.5" fill="#888">publish</text>
+  <line x1="248" y1="278" x2="192" y2="278" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="220" y="292" text-anchor="middle" font-size="9.5" fill="#888">fetch</text>
+
+  <rect x="20" y="312" width="400" height="54" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="334" text-anchor="middle" font-size="11" fill="#333">지식 DB, 임베딩, 별도 서버 없이</text>
+  <text x="220" y="352" text-anchor="middle" font-size="11" fill="#333">Markdown 파일과 이미 사용하는 AI 도구로 동작합니다</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/dougle-overview.svg" alt="원본 자료를 호스트 AI가 더글 스킬에 따라 읽고 ~/.dougle/ Markdown 지식에 쓰며, Slack 봇은 claude -p로 같은 호스트 AI를 실행하고, 지식은 publish와 fetch로 팀 GitHub 저장소와 주고받는 구성" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+| 구성 요소 | 하는 일 | 구현 |
+|---|---|---|
+| `dougle-connect` | 자료를 읽고 업무 지식으로 정리 | 스킬(절차서) |
+| `dougle-ask` | 지식과 원본으로 질문에 답 | 스킬(절차서) |
+| `dougle-publish`, `dougle-fetch` | 팀 GitHub 저장소로 보내기, 가져와 합치기 | 스킬 + 민감정보 검사 스크립트 |
+| `dougle-remove` | 연결 해제, 기록 삭제 | 스킬(절차서) |
+| `dougle-bot` | Slack 멘션에 답하는 로컬 봇 | Python 런타임(선택) |
+| `dougle-gui` | 브라우저에서 지식을 둘러보는 화면 | Python + React(선택) |
+
+스킬 문서 첫머리에 이 설계가 그대로 적혀 있습니다.
+
+```markdown
+Use the already-running AI and its available read/search/file tools.
+No separate runtime, database, embedding model or AI subprocess is required.
+```
+
+> 출처: [skills/dougle-ask/SKILL.md](https://github.com/thisisnew/dougle/blob/1f2d207/skills/dougle-ask/SKILL.md)
+
+→ 지식을 저장하고 찾는 데 별도 서버, DB, 임베딩 모델을 쓰지 않는다는 뜻입니다.
+
+<mark>더글의 핵심 구현은 코드가 아니라, 호스트 AI가 따르는 절차서와 그 절차서가 정한 Markdown 형식입니다.</mark> 코드로 동작을 강제하는 부분은 선택 설치인 Slack 봇과 공유 직전의 민감정보 검사 정도입니다. 이 차이가 이후 모든 설계를 설명하므로, 아래 섹션마다 "절차서가 정한 규칙"인지 "코드가 검사하는 규칙"인지 구분해 적겠습니다.
+
+## 지식 모델: 온톨로지로 읽기
+
+더글의 지식은 네 가지 기록으로 이루어집니다.
+
+- **목차(index)**: 주제 이름, 동의어, 코드 식별자(예: `confirmReceipt`)로 토픽 파일을 찾는 색인입니다.
+- **토픽(topic)**: 업무 개념 하나(예: 입하 확정)를 기록하는 파일입니다. 원본 파일마다 토픽을 만들지 않고 **업무 개념마다** 토픽을 만듭니다.
+- **주장(claim)**: 토픽 안의 사실 한 건입니다(예: "입하 확정은 어느 테이블에 기록한다"). 조건, 예외, 근거 위치, 다른 주장과의 의존 관계를 함께 적습니다.
+- **소스(source)**: 원본 자료 한 건의 기록입니다. 어디에 있는지, 어디까지 읽었는지, 어떤 버전을 언제 확인했는지를 적습니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="430" viewBox="0 0 440 430" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="430" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">더글 지식 모델과 온톨로지 용어</text>
+
+  <rect x="20" y="40" width="220" height="46" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="130" y="59" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">목차(index.md)</text>
+  <text x="130" y="76" text-anchor="middle" font-size="9.5" fill="#555">주제, 동의어, 코드 식별자 → 위치</text>
+  <line x1="242" y1="63" x2="256" y2="63" stroke="#BBBBBB" stroke-dasharray="3 3"/>
+  <text x="262" y="59" font-size="11" font-weight="bold" fill="#26508F">용어 색인</text>
+  <text x="262" y="76" font-size="9.5" fill="#888">찾는 길이며 근거가 아님</text>
+
+  <line x1="130" y1="88" x2="130" y2="106" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="108" width="220" height="46" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="130" y="127" text-anchor="middle" font-size="11" font-weight="bold" fill="#26508F">토픽 T01 입하 확정</text>
+  <text x="130" y="144" text-anchor="middle" font-size="9.5" fill="#26508F">업무 개념 하나 + 섹션 지도</text>
+  <line x1="242" y1="131" x2="256" y2="131" stroke="#BBBBBB" stroke-dasharray="3 3"/>
+  <text x="262" y="127" font-size="11" font-weight="bold" fill="#26508F">개념(클래스)</text>
+  <text x="262" y="144" font-size="9.5" fill="#888">동의어는 토픽 안에 범위와 함께</text>
+
+  <line x1="130" y1="156" x2="130" y2="174" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="176" width="220" height="100" rx="6" fill="#FFFFFF" stroke="#4C7FE0" stroke-dasharray="5 4"/>
+  <text x="130" y="194" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">주장(claim)</text>
+  <rect x="32" y="204" width="86" height="46" rx="5" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="75" y="223" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">C01 저장 위치</text>
+  <text x="75" y="239" text-anchor="middle" font-size="9" fill="#26508F">Fact-v1, 근거</text>
+  <rect x="142" y="204" width="86" height="46" rx="5" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="185" y="223" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">C02 취소 조건</text>
+  <text x="185" y="239" text-anchor="middle" font-size="9" fill="#26508F">Fact-v1, 근거</text>
+  <line x1="119" y1="227" x2="140" y2="227" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="130" y="267" text-anchor="middle" font-size="9" fill="#888">C01은 C02를 전제(Requires)</text>
+  <line x1="242" y1="226" x2="256" y2="226" stroke="#BBBBBB" stroke-dasharray="3 3"/>
+  <text x="262" y="214" font-size="11" font-weight="bold" fill="#26508F">관계(트리플)</text>
+  <text x="262" y="231" font-size="9.5" fill="#888">주체, 관계, 대상 + 조건, 예외</text>
+  <text x="262" y="246" font-size="9.5" fill="#888">주장 사이 의존 관계</text>
+
+  <line x1="130" y1="278" x2="130" y2="296" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="298" width="220" height="46" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="130" y="317" text-anchor="middle" font-size="11" font-weight="bold" fill="#9E3A57">소스 S001</text>
+  <text x="130" y="334" text-anchor="middle" font-size="9.5" fill="#9E3A57">원본 위치, 읽은 범위, 버전, 확인 시각</text>
+  <line x1="242" y1="321" x2="256" y2="321" stroke="#BBBBBB" stroke-dasharray="3 3"/>
+  <text x="262" y="317" font-size="11" font-weight="bold" fill="#26508F">출처(provenance)</text>
+  <text x="262" y="334" font-size="9.5" fill="#888">observed, reported, inferred</text>
+
+  <line x1="130" y1="346" x2="130" y2="364" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="366" width="220" height="46" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="130" y="385" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">원본 코드, 문서, DB</text>
+  <text x="130" y="402" text-anchor="middle" font-size="9.5" fill="#555">답하기 전에 필요한 범위를 다시 확인</text>
+  <line x1="242" y1="389" x2="256" y2="389" stroke="#BBBBBB" stroke-dasharray="3 3"/>
+  <text x="262" y="385" font-size="11" font-weight="bold" fill="#26508F">근거의 원천</text>
+  <text x="262" y="402" font-size="9.5" fill="#888">더글은 수정하지 않음</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/dougle-knowledge-model.svg" alt="목차에서 토픽, 주장 C01과 C02, 소스 S001, 원본으로 이어지는 지식 모델과 각각이 대응하는 온톨로지 용어(용어 색인, 개념, 관계, 출처, 근거의 원천)" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+온톨로지 용어로 옮기면 토픽은 개념(클래스), 목차와 토픽의 `Aliases`는 동의어 사전, 주장은 개념 사이의 관계, 소스는 관계의 출처에 해당합니다. 차이는 **관계마다 근거가 붙는다**는 점입니다. 기록 규칙 문서는 "API가 함수를 호출하고 그 함수가 테이블에 기록한다"는 설명에 **각 연결의 근거가 따로 필요하다**고 정합니다. 함수 이름과 테이블 이름이 한 파일에 함께 나온다는 이유로 "이 함수가 이 테이블에 기록한다"고 기록하지 않습니다.
+
+```markdown
+Each relationship edge needs its own evidence. Preserve exact identifiers;
+a function and table co-occurring is not proof of a write.
+```
+
+> 출처: [skills/dougle-ask/references/records.md](https://github.com/thisisnew/dougle/blob/1f2d207/skills/dougle-ask/references/records.md)
+
+→ 그래프의 간선(관계) 하나하나에 출처를 요구합니다. 일반 온톨로지가 "무엇과 무엇이 어떤 관계인가"를 정한다면, 더글은 "그 관계를 어디서 확인했는가"까지 정합니다.
+
+실제 토픽 파일은 다음 모양입니다(저장소의 합성 예시를 줄였습니다).
+
+```markdown
+# T01 — 입하 확정
+Navigation: needs_rebuild
+Scope: receiving
+Aliases: 입고 확정; confirmReceipt
+Sections: 저장 위치 -> C01; 취소 조건 -> C02
+Cautions: C01 requires C02; unresolved items -> 확인할 점
+
+## C01 — 저장 위치
+Statement: <원본에서 확인한 동작>
+Provenance: observed
+Evidence: S001, src/ReceiptService.java, confirmReceipt(), <확인한 리비전>
+Observed: <실제로 읽은 시각>
+Freshness: current_at_observation
+Requires: C02 — 취소 조건
+
+## 확인할 점
+<실제로 남은 공백과 충돌. 추측하지 않음>
+```
+
+위쪽 몇 줄(`Navigation`부터 `Cautions`까지)은 **내비게이션 카드**입니다. "취소 조건이 궁금하면 C02를 읽어라"처럼 질문에서 섹션으로 가는 지도 역할을 합니다. 그 아래가 주장이고, 주장마다 세 가지 분류를 붙입니다.
+
+| 필드 | 값 | 뜻 |
+|---|---|---|
+| `Provenance` | `observed` | 실제로 읽은 원본이 직접 뒷받침 |
+| | `reported` | 사용자가 말한 내용(정정 포함) |
+| | `inferred` | 단서를 바탕으로 한 해석 |
+| `Freshness` | `current_at_observation` | 읽은 시점에는 맞았음(지금도 맞다는 보장은 아님) |
+| | `needs_recheck` | 근거가 바뀌었거나 확인이 필요 |
+| | `unavailable`, `superseded` | 원본 접근 불가, 다른 주장으로 대체됨 |
+
+### Fact-v1: 주장을 칸으로 나눈 기록
+
+같은 사실을 사람마다 다른 문장으로 작성하면 "두 설명이 같은 말인가"를 판단하기 어렵습니다. 그래서 새로 쓰거나 갱신하는 주장에는 선택적으로 `Fact-v1` 한 줄을 붙입니다. 주체(`subject`), 관계(`relation`), 대상(`object`)에 시점, 조건, 예외, 긍정과 부정, 의무와 가능 같은 한정어 칸을 더한 구조입니다. 온톨로지의 트리플(주체, 관계, 대상)에 업무 규칙에서 빠지면 안 되는 조건을 붙인 형태입니다.
+
+```text
+Fact-v1: subject=회송 안내 메일; relation=예약; trigger=승인; time=다음 날 09:00;
+         exceptions=수신 이메일 없음 → 발송하지 않음; polarity=affirmed; modality=fact;
+         scope=<서비스>
+```
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="340" viewBox="0 0 440 340" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="340" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">Fact-v1: 주장 하나를 칸으로 나눈 기록</text>
+
+  <text x="90" y="46" text-anchor="middle" font-size="9.5" fill="#888">subject</text>
+  <rect x="20" y="52" width="140" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="90" y="76" text-anchor="middle" font-size="11" font-weight="bold" fill="#26508F">회송 안내 메일</text>
+
+  <line x1="162" y1="72" x2="278" y2="72" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="194" y="61" width="52" height="22" rx="11" fill="#FFFFFF" stroke="#4C7FE0"/>
+  <text x="220" y="76" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#26508F">예약</text>
+  <text x="220" y="46" text-anchor="middle" font-size="9.5" fill="#888">relation</text>
+
+  <text x="350" y="46" text-anchor="middle" font-size="9.5" fill="#888">time</text>
+  <rect x="280" y="52" width="140" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="350" y="76" text-anchor="middle" font-size="11" font-weight="bold" fill="#26508F">다음 날 09:00</text>
+
+  <text x="20" y="120" font-size="10.5" font-weight="bold" fill="#333">한정어 칸</text>
+  <rect x="20" y="128" width="195" height="26" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="30" y="145" font-size="10" fill="#333">trigger = 승인</text>
+  <rect x="225" y="128" width="195" height="26" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="235" y="145" font-size="10" fill="#333">scope = 해당 서비스</text>
+  <rect x="20" y="160" width="400" height="26" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="30" y="177" font-size="10" fill="#333">exceptions = 수신 이메일 없음 → 발송하지 않음</text>
+  <rect x="20" y="192" width="195" height="26" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="30" y="209" font-size="10" fill="#333">polarity = affirmed</text>
+  <rect x="225" y="192" width="195" height="26" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="235" y="209" font-size="10" fill="#333">modality = fact</text>
+  <rect x="20" y="224" width="400" height="26" rx="4" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="30" y="241" font-size="10" fill="#9E3A57">Provenance = observed (Fact-v1과 별도 필드)</text>
+
+  <rect x="20" y="266" width="400" height="60" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="289" text-anchor="middle" font-size="11" fill="#333">예약과 발송은 다른 relation입니다</text>
+  <text x="220" y="309" text-anchor="middle" font-size="10.5" fill="#9E3A57">칸 하나라도 다르거나 unknown이면 같은 주장으로 보지 않음</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/dougle-fact-v1.svg" alt="회송 안내 메일을 subject, 예약을 relation, 다음 날 09:00을 time으로 지정하고 trigger, scope, exceptions, polarity, modality 칸과 별도 Provenance 필드를 붙인 Fact-v1 예시" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+칸은 비교와 검색을 돕는 용도이고, 원문 문장(`Statement`)을 대신하지 않습니다. 규칙 문서는 칸을 채우는 기준을 엄격하게 정합니다.
+
+- 원본이 그 한정어가 없다고 확인해 주면 `none`, 확인할 수 없으면 `unknown`을 기록합니다.
+- `unknown`이 하나라도 있거나, 문장에 있는 조건을 칸으로 옮기지 못했으면 그 블록은 미완성입니다. 미완성 블록으로는 "두 주장이 같다"고 판단하지 않습니다.
+- `예약`과 `발송`처럼 다른 동작을 한 단어로 합치지 않습니다. "다음 날"과 "익일"도 그 토픽의 용어 대응표에 근거가 있을 때만 같은 말로 봅니다.
+
+<mark>더글의 온톨로지는 개념과 관계를 정하는 데서 멈추지 않고, 관계마다 근거와 조건을 붙여 "어디까지 확인된 사실인가"를 함께 기록합니다.</mark>
+
+### 그래프 DB를 쓰지 않는 이유
+
+저장소 문서는 "그래프 방식인가요?"라는 질문에 직접 답합니다. 관계는 Markdown의 ID와 링크로 기록하고, 지식용 SQLite, 그래프 DB, 벡터 DB, GraphRAG, 자동 임베딩은 쓰지 않는다고 밝힙니다. 그 결과 다음이 달라집니다.
+
+- **장점**: 지식이 사람이 읽을 수 있는 텍스트라서 Git으로 비교하고 병합할 수 있습니다. Claude와 Codex가 같은 파일을 그대로 읽습니다.
+- **한계**: 관계의 정확성을 DB 제약(외래 키 등)으로 강제할 수 없습니다. 문서도 "모든 근거를 찾는다고 보장하지 않는다"고 적고 있습니다. 검색 정확도는 AI와 기존 검색 도구에 달려 있습니다.
+
+## 저장 구조
+
+모든 지식은 실행한 폴더와 관계없이 사용자 홈의 `~/.dougle/` 한 곳에 저장합니다. 어느 프로젝트에서 AI를 실행해도 같은 목차에서 시작하고, 프로젝트 구분은 폴더가 아니라 소스와 토픽에 붙은 범위(`Scope`) 정보로 합니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="300" viewBox="0 0 440 300" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="300" fill="#FFFFFF"/>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">지식과 운영 기록의 저장 위치</text>
+
+  <path d="M20,42 h7 l2,3 h9 v11 h-18 z" fill="#E8C98F"/>
+  <text x="46" y="55" font-size="11" font-weight="bold" fill="#2E6B2E">~/.dougle/</text>
+  <text x="190" y="55" font-size="9.5" fill="#888">업무 지식(Markdown)</text>
+
+  <line x1="29" y1="60" x2="29" y2="230" stroke="#CCCCCC"/>
+
+  <line x1="29" y1="80" x2="44" y2="80" stroke="#CCCCCC"/>
+  <path d="M48,72 h10 l4,4 v12 h-14 z" fill="#FFFFFF" stroke="#999999"/>
+  <text x="70" y="84" font-size="10.5" fill="#333">index.md</text>
+  <text x="190" y="84" font-size="9.5" fill="#888">공통 목차, 기본 확인 주기</text>
+
+  <line x1="29" y1="110" x2="44" y2="110" stroke="#CCCCCC"/>
+  <path d="M46,103 h7 l2,3 h9 v11 h-18 z" fill="#E0A8BC"/>
+  <text x="70" y="114" font-size="10.5" fill="#9E3A57">sources/</text>
+  <text x="190" y="114" font-size="9.5" fill="#888">자료 식별, 읽은 범위, 확인 이력</text>
+
+  <line x1="29" y1="140" x2="44" y2="140" stroke="#CCCCCC"/>
+  <path d="M46,133 h7 l2,3 h9 v11 h-18 z" fill="#B9CBE8"/>
+  <text x="70" y="144" font-size="10.5" fill="#26508F">knowledge/</text>
+  <text x="190" y="144" font-size="9.5" fill="#888">업무 토픽과 주장</text>
+
+  <line x1="29" y1="170" x2="44" y2="170" stroke="#CCCCCC"/>
+  <path d="M46,163 h7 l2,3 h9 v11 h-18 z" fill="#E8C98F"/>
+  <text x="70" y="174" font-size="10.5" fill="#333">sharing/</text>
+  <text x="190" y="174" font-size="9.5" fill="#888">공유 대상, 병합 기준점, 삭제 메모</text>
+
+  <line x1="29" y1="200" x2="44" y2="200" stroke="#CCCCCC"/>
+  <path d="M46,193 h7 l2,3 h9 v11 h-18 z" fill="#CCCCCC"/>
+  <text x="70" y="204" font-size="10.5" fill="#333">contexts/</text>
+  <text x="190" y="204" font-size="9.5" fill="#888">업무 인계 맥락(필요할 때만)</text>
+
+  <line x1="29" y1="230" x2="44" y2="230" stroke="#CCCCCC"/>
+  <path d="M46,223 h7 l2,3 h9 v11 h-18 z" fill="#CCCCCC"/>
+  <text x="70" y="234" font-size="10.5" fill="#333">workspaces/</text>
+  <text x="190" y="234" font-size="9.5" fill="#888">이전 형식 기록 보존</text>
+
+  <line x1="20" y1="252" x2="420" y2="252" stroke="#EEEEEE"/>
+
+  <path d="M20,266 h7 l2,3 h9 v11 h-18 z" fill="#E0A8BC"/>
+  <text x="46" y="279" font-size="11" font-weight="bold" fill="#9E3A57">~/.dougle-bot/</text>
+  <text x="190" y="279" font-size="9.5" fill="#888">봇 문의, 작업, 게시 기록(SQLite)</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/dougle-store-tree.svg" alt="~/.dougle/ 아래 index.md, sources, knowledge, sharing, contexts, workspaces와 각 역할, 그리고 봇 운영 기록을 저장하는 ~/.dougle-bot/" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+소스 기록에는 **실제로 읽은 범위와 읽지 않은 범위**를 함께 적습니다.
+
+```markdown
+# S001 — Receiving service
+Location: /work/example-receiving
+Scope: receiving module
+State: partial
+Observed: <실제 확인 시각>
+Read: README.md; src/ReceiptService.java; migrations/001_receipt.sql
+Not read: other modules; generated build output
+Related topics: ../knowledge/receiving-confirmation.md
+```
+
+`State`는 `pending_access`, `read`, `partial`, `unavailable`, `disconnected` 중 하나입니다. 폴더를 등록하고 일부 파일만 읽었다면 `partial`이고, 어떤 토픽이 이 소스에 기대는지(`Related topics`)도 적어 둡니다. 이 역방향 링크 덕분에 원본이 바뀌었을 때 다시 확인할 토픽만 선별할 수 있습니다.
+
+<mark>저장 위치를 홈 폴더 한 곳으로 고정하고 프로젝트는 범위 정보로 구분하기 때문에, 어느 폴더에서 AI를 실행해도 같은 지식을 찾습니다.</mark> 봇의 문의, 작업, 게시 기록은 `~/.dougle-bot/`의 SQLite에 따로 저장합니다. 이것은 운영 기록이고 업무 지식이 아니어서 공유 대상에서 빠집니다.
+
+## 연결(connect): 자료를 지식으로 정리하는 과정
+
+사용자가 `/dougle:dougle-connect <자료 위치>`를 요청하면 호스트 AI가 아래 순서를 따릅니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="420" viewBox="0 0 440 420" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="420" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">connect: 자료를 지식으로 정리하는 순서</text>
+
+  <rect x="20" y="40" width="260" height="42" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <circle cx="38" cy="61" r="9" fill="#4C7FE0"/><text x="38" y="65" text-anchor="middle" font-size="10" font-weight="bold" fill="#FFFFFF">1</text>
+  <text x="56" y="57" font-size="11" font-weight="bold" fill="#26508F">자료 식별</text>
+  <text x="56" y="73" font-size="9.5" fill="#555">이미 연결한 자료면 기존 기록 재사용</text>
+
+  <rect x="20" y="94" width="260" height="42" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <circle cx="38" cy="115" r="9" fill="#4C7FE0"/><text x="38" y="119" text-anchor="middle" font-size="10" font-weight="bold" fill="#FFFFFF">2</text>
+  <text x="56" y="111" font-size="11" font-weight="bold" fill="#26508F">범위 목록 먼저</text>
+  <text x="56" y="127" font-size="9.5" fill="#555">본문보다 파일, 페이지 목록을 먼저 확인</text>
+
+  <rect x="20" y="148" width="260" height="42" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <circle cx="38" cy="169" r="9" fill="#4C7FE0"/><text x="38" y="173" text-anchor="middle" font-size="10" font-weight="bold" fill="#FFFFFF">3</text>
+  <text x="56" y="165" font-size="11" font-weight="bold" fill="#26508F">나눠서 읽기</text>
+  <text x="56" y="181" font-size="9.5" fill="#555">README, 모듈 구조, API, 스키마부터</text>
+
+  <rect x="20" y="202" width="260" height="42" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <circle cx="38" cy="223" r="9" fill="#4C7FE0"/><text x="38" y="227" text-anchor="middle" font-size="10" font-weight="bold" fill="#FFFFFF">4</text>
+  <text x="56" y="219" font-size="11" font-weight="bold" fill="#26508F">용어, 규칙, 관계 추출</text>
+  <text x="56" y="235" font-size="9.5" fill="#555">동의어, 상태 변화, 코드와 테이블 관계</text>
+
+  <rect x="20" y="256" width="260" height="42" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <circle cx="38" cy="277" r="9" fill="#2E6B2E"/><text x="38" y="281" text-anchor="middle" font-size="10" font-weight="bold" fill="#FFFFFF">5</text>
+  <text x="56" y="273" font-size="11" font-weight="bold" fill="#2E6B2E">토픽과 주장 저장</text>
+  <text x="56" y="289" font-size="9.5" fill="#555">근거 위치, 확인 시점, 출처 종류 포함</text>
+
+  <rect x="20" y="310" width="260" height="42" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <circle cx="38" cy="331" r="9" fill="#2E6B2E"/><text x="38" y="335" text-anchor="middle" font-size="10" font-weight="bold" fill="#FFFFFF">6</text>
+  <text x="56" y="327" font-size="11" font-weight="bold" fill="#2E6B2E">소스 기록 갱신</text>
+  <text x="56" y="343" font-size="9.5" fill="#555">읽은 범위, 버전, 상태, 확인 시각</text>
+
+  <line x1="282" y1="61" x2="298" y2="61" stroke="#D06A86" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="300" y="40" width="120" height="58" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="360" y="58" text-anchor="middle" font-size="10" font-weight="bold" fill="#9E3A57">접근 실패</text>
+  <text x="360" y="74" text-anchor="middle" font-size="9.5" fill="#9E3A57">pending_access로</text>
+  <text x="360" y="88" text-anchor="middle" font-size="9.5" fill="#9E3A57">남기고 다음에 이어 읽음</text>
+
+  <line x1="282" y1="331" x2="298" y2="331" stroke="#D06A86" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="300" y="302" width="120" height="58" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="360" y="320" text-anchor="middle" font-size="10" font-weight="bold" fill="#9E3A57">일부만 읽음</text>
+  <text x="360" y="336" text-anchor="middle" font-size="9.5" fill="#9E3A57">partial로 기록</text>
+  <text x="360" y="350" text-anchor="middle" font-size="9.5" fill="#9E3A57">읽지 않은 범위도 적음</text>
+
+  <rect x="20" y="370" width="400" height="38" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="394" text-anchor="middle" font-size="10.5" fill="#333">폴더를 등록했다고 전체를 읽은 것으로 표시하지 않습니다</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/dougle-connect-flow.svg" alt="자료 식별, 범위 목록 확인, 나눠서 읽기, 용어와 규칙과 관계 추출, 토픽과 주장 저장, 소스 기록 갱신의 6단계와 접근 실패, 일부만 읽은 경우의 기록" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+1단계 **자료 식별**이 의외로 깁니다. 같은 자료를 두 번 등록하면 근거가 두 기록으로 나뉘기 때문입니다. 자료 종류마다 "같은 자료"의 기준이 다릅니다.
+
+| 자료 | 같은 자료로 보는 기준 | 같은 자료로 보지 않는 경우 |
+|---|---|---|
+| 로컬 코드, 문서 | 정규화한 절대 경로 | 파일 이름만 같은 경우 |
+| Confluence | 테넌트(사이트) + 페이지 ID | 제목이 같거나 페이지 번호만 같고 사이트가 다른 경우 |
+| Notion | 워크스페이스 + 페이지 ID | URL의 제목 부분만 다른 경우는 같은 자료로 봄 |
+| 웹 문서 | 읽기 도구가 확인한 정식 URL | 비슷한 제목, 임의의 쿼리 파라미터 제거 |
+| DB | 서버, DB, 스키마 | 접속 프로필 이름만 같은 경우 |
+
+2단계와 3단계는 큰 자료를 한 번에 프롬프트에 넣지 않기 위한 규칙입니다. 파일과 페이지 목록을 먼저 확인하고, README, 모듈 구조, API 정의, 스키마와 마이그레이션부터 문맥에 들어가는 크기로 나눠 읽습니다. 나눈 단위마다 완료한 범위와 남은 범위를 저장하므로 중간에 중단돼도 이어서 읽을 수 있습니다.
+
+4단계와 5단계에서 실제 온톨로지가 만들어집니다. 용어와 동의어, 책임, 업무 규칙, 상태 변화, 문서와 코드와 API와 테이블 사이의 연결을 뽑아 **업무 개념 단위의 토픽**에 주장으로 저장합니다. 이미 같은 개념의 토픽이 있으면 새로 만들지 않고 그 토픽을 갱신합니다. 원본 코드와 문서가 서로 다르면 어느 쪽이 맞는지 고르지 않고 양쪽 근거를 충돌로 남깁니다.
+
+<mark>연결 단계의 규칙은 "읽은 것만 읽었다고 기록한다"로 요약됩니다.</mark> 접근이 막히면 `pending_access`로 남기고 다음에 같은 위치를 요청하면 그 기록을 재사용합니다. 로그인 실패, 권한 거부, 자료 없음, 일시 오류를 구분해 기록하고, 읽기 실패를 "내용이 없다"로 처리하지 않습니다.
+
+## 질문(ask): 찾고 확인하는 순서
+
+질문을 받으면 지식 전체를 읽지 않고 필요한 부분으로 좁힙니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="470" viewBox="0 0 440 470" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="470" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+    <marker id="ahr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#D06A86"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">ask: 질문에서 원본까지 좁혀 가는 순서</text>
+
+  <rect x="20" y="40" width="340" height="40" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="34" y="64" font-size="11" fill="#333"><tspan font-weight="bold">질문</tspan> + 현재 대화의 주제</text>
+  <line x1="60" y1="82" x2="60" y2="92" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="94" width="340" height="40" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="34" y="118" font-size="11" fill="#333"><tspan font-weight="bold">목차</tspan>: 동의어, 코드 식별자로 후보 찾기</text>
+  <line x1="60" y1="136" x2="60" y2="146" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="148" width="320" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="34" y="172" font-size="11" fill="#26508F"><tspan font-weight="bold">토픽 카드</tspan>: 섹션 지도로 위치 찾기</text>
+  <line x1="60" y1="190" x2="60" y2="200" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="202" width="300" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="34" y="226" font-size="11" fill="#26508F"><tspan font-weight="bold">주장 전체</tspan>: 조건, 예외, 의존, 충돌</text>
+  <line x1="60" y1="244" x2="60" y2="254" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="256" width="280" height="40" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="34" y="280" font-size="11" fill="#9E3A57"><tspan font-weight="bold">소스 기록</tspan>: 위치, 버전, 확인 시각</text>
+  <line x1="60" y1="298" x2="60" y2="308" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="310" width="260" height="40" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="34" y="334" font-size="11" fill="#9E3A57"><tspan font-weight="bold">원본 확인</tspan>: 최신성 규칙대로</text>
+  <line x1="60" y1="352" x2="60" y2="362" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="364" width="240" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="34" y="388" font-size="11" fill="#2E6B2E"><tspan font-weight="bold">답변</tspan> + 원본 출처 [1]</text>
+
+  <path d="M282,330 H410 V114 H364" fill="none" stroke="#D06A86" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#ahr)"/>
+  <text x="404" y="196" text-anchor="end" font-size="9.5" fill="#9E3A57">근거 부족,</text>
+  <text x="404" y="210" text-anchor="end" font-size="9.5" fill="#9E3A57">충돌이면</text>
+  <text x="404" y="224" text-anchor="end" font-size="9.5" fill="#9E3A57">범위 확장</text>
+
+  <rect x="20" y="420" width="400" height="38" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="444" text-anchor="middle" font-size="10.5" fill="#333">목차와 카드는 길 안내이고, 근거는 주장과 원본입니다</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/dougle-ask-retrieval.svg" alt="질문에서 목차, 토픽 카드, 주장 전체, 소스 기록, 원본 확인을 거쳐 출처가 붙은 답변까지 좁혀 가고, 근거가 부족하면 목차 단계로 돌아가 범위를 넓히는 흐름" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+1. 질문과 현재 대화의 주제를 확인합니다. "어느 코드를 중점적으로 보면 돼?" 같은 후속 질문은 앞 질문의 주제를 이어받습니다.
+2. 목차에서 사용자가 쓴 단어와 등록된 동의어, 코드 식별자로 후보 토픽을 찾습니다. 보통 1개에서 3개를 찾지만 이것은 시작점이고 상한이 아닙니다.
+3. 토픽 전체를 바로 열지 않고, 파일 검색이나 일부 읽기로 내비게이션 카드와 섹션 제목을 먼저 찾습니다.
+4. 관련 주장을 **조건, 예외, 의존 주장, 충돌까지 포함해 끝까지** 읽습니다. 검색에 나온 한 줄이나 카드 요약만으로 답하지 않습니다.
+5. 소스 기록을 따라 원본 위치를 확인하고, 다음 섹션의 최신성 규칙에 따라 원본을 다시 읽을지 정합니다.
+6. 근거가 부족하거나 충돌하면 동의어와 다른 후보로 범위를 넓혀 2단계부터 다시 찾습니다.
+7. 확인한 사실, 해석, 사용자 진술을 구분해 답하고 원본 출처를 `[1]` 형식으로 붙입니다. 출처는 토픽 파일이나 `S001` 같은 내부 ID가 아니라 원본 문서 URL이나 코드 경로입니다.
+
+질문 종류에 따라 필요한 근거도 다릅니다.
+
+| 질문 종류 | 예 | 반드시 확인하는 근거 |
+|---|---|---|
+| 업무 개념 | "회송과 폐기는 어떻게 달라?" | 근거가 충분한 토픽 지식(최신성 규칙 적용) |
+| 실제 구현 | "입하 확정할 때 어느 테이블에 기록해?" | 원본 코드의 해당 조건과 호출 경로 |
+| 현재 상태 | "어제 회송 메일이 실제로 나갔어?" | 해당 시스템을 새로 조회한 결과 |
+| 오류 원인 | "왜 이 건만 확정이 안 돼?" | 원본 코드(필요하면 설정과 운영 데이터) |
+
+"짧게 답해 줘"라는 요청은 답의 길이만 줄이고 조사 범위는 줄이지 않습니다. 코드 확인이 필요한 질문에 코드를 읽지 않고 답한 뒤 "코드는 확인하지 않았습니다"를 덧붙이는 방식도 금지합니다.
+
+<mark>목차와 내비게이션 카드는 길을 찾는 데만 사용하고, 답의 근거는 주장과 원본에서 가져옵니다.</mark> 절차서 곳곳에 "The index is navigation, not evidence"라는 문장이 반복됩니다. 요약본을 근거로 삼으면 원본이 바뀐 뒤에도 옛 요약으로 답하게 되기 때문입니다.
+
+## 최신성: 질문할 때만 원본 변경을 확인
+
+더글에는 원본을 감시하는 백그라운드 작업이 없습니다. 대신 **관련 질문이 들어올 때 그 질문에 필요한 범위만** 확인합니다. 기본 확인 주기는 0초, 즉 관련 질문마다 확인입니다. 사용자가 "이 문서는 일주일에 한 번만 확인해"라고 하면 그 소스에 `refresh_interval_seconds: 604800`을 저장합니다. 적용 순서는 소스별 설정, 이전 형식 모음의 설정, 공통 설정, 기본값(0초) 순입니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="480" viewBox="0 0 440 480" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="480" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">질문할 때 원본 변경을 확인하는 흐름</text>
+
+  <rect x="20" y="40" width="250" height="40" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="145" y="64" text-anchor="middle" font-size="10.5" fill="#222222">현재 상태나 실제 구현을 묻는가?</text>
+  <line x1="272" y1="60" x2="298" y2="60" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="285" y="54" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#666">Y</text>
+  <rect x="300" y="40" width="120" height="40" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="360" y="57" text-anchor="middle" font-size="9.5" fill="#9E3A57">코드나 시스템을</text>
+  <text x="360" y="71" text-anchor="middle" font-size="9.5" fill="#9E3A57">항상 새로 조회</text>
+  <line x1="145" y1="82" x2="145" y2="102" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="152" y="96" font-size="9.5" font-weight="bold" fill="#666">N</text>
+
+  <rect x="20" y="104" width="250" height="46" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="145" y="123" text-anchor="middle" font-size="10.5" fill="#222222">확인 주기가 지났는가?</text>
+  <text x="145" y="140" text-anchor="middle" font-size="9.5" fill="#888">기본 0초 = 관련 질문마다 확인</text>
+  <line x1="272" y1="127" x2="298" y2="127" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="285" y="121" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#666">N</text>
+  <rect x="300" y="107" width="120" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="360" y="124" text-anchor="middle" font-size="9.5" fill="#2E6B2E">저장된 근거로</text>
+  <text x="360" y="138" text-anchor="middle" font-size="9.5" fill="#2E6B2E">답변</text>
+  <line x1="145" y1="152" x2="145" y2="172" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="152" y="166" font-size="9.5" font-weight="bold" fill="#666">Y</text>
+
+  <rect x="20" y="174" width="250" height="46" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="145" y="193" text-anchor="middle" font-size="10.5" fill="#222222">원본 버전이 기록과 같고</text>
+  <text x="145" y="210" text-anchor="middle" font-size="10.5" fill="#222222">저장된 근거가 충분한가?</text>
+  <line x1="272" y1="197" x2="298" y2="197" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="285" y="191" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#666">Y</text>
+  <rect x="300" y="177" width="120" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="360" y="194" text-anchor="middle" font-size="9.5" fill="#2E6B2E">재사용하고</text>
+  <text x="360" y="208" text-anchor="middle" font-size="9.5" fill="#2E6B2E">확인 기록만 저장</text>
+  <line x1="145" y1="222" x2="145" y2="242" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="152" y="236" font-size="9.5" font-weight="bold" fill="#666">N</text>
+
+  <rect x="20" y="244" width="250" height="36" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="145" y="266" text-anchor="middle" font-size="10.5" fill="#26508F">바뀐 부분과 의존 관계만 다시 읽기</text>
+  <line x1="145" y1="282" x2="145" y2="298" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="300" width="250" height="46" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="145" y="319" text-anchor="middle" font-size="10.5" fill="#26508F">영향받은 주장만 수정</text>
+  <text x="145" y="336" text-anchor="middle" font-size="9.5" fill="#26508F">확인 못 한 의존 주장은 needs_recheck</text>
+  <line x1="145" y1="348" x2="145" y2="364" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="366" width="250" height="40" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="145" y="390" text-anchor="middle" font-size="10.5" fill="#222222">읽기와 저장이 모두 성공했는가?</text>
+  <line x1="272" y1="386" x2="298" y2="386" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="285" y="380" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#666">Y</text>
+  <rect x="300" y="366" width="120" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="360" y="383" text-anchor="middle" font-size="9.5" fill="#2E6B2E">last_verified_at</text>
+  <text x="360" y="397" text-anchor="middle" font-size="9.5" fill="#2E6B2E">갱신</text>
+  <line x1="145" y1="408" x2="145" y2="424" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="152" y="420" font-size="9.5" font-weight="bold" fill="#666">N</text>
+
+  <rect x="20" y="426" width="250" height="40" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="145" y="443" text-anchor="middle" font-size="9.5" fill="#9E3A57">성공 시각을 앞당기지 않고</text>
+  <text x="145" y="457" text-anchor="middle" font-size="9.5" fill="#9E3A57">답변에 미확인 범위를 밝힘</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/dougle-freshness.svg" alt="현재 상태나 구현 질문은 항상 새로 조회하고, 확인 주기와 원본 버전을 비교해 재사용하거나 바뀐 부분만 다시 읽으며, 읽기와 저장이 모두 성공했을 때만 last_verified_at을 갱신하는 판단 흐름" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+원본이 바뀌었는지는 시각이 아니라 **버전이나 내용**으로 비교합니다.
+
+| 자료 | 비교 기준 | 기준으로 쓰지 않는 것 |
+|---|---|---|
+| 원격 GitHub 코드 | 원격 브랜치의 현재 커밋에 고정해 관련 파일 내용, blob 해시 비교 | 로컬 작업 폴더의 커밋 |
+| 로컬 코드 | 관련 파일 내용 + 커밋하지 않은 수정, 새 파일, 삭제 | `HEAD`가 같다는 사실만 |
+| 문서, 웹 | 읽기 도구가 주는 리비전이나 내용 | 제목, 크기, 수정 시각, HTTP 성공 응답 |
+| DB, 운영 상태 | 허용된 범위의 새 조회 | 문서나 스키마 버전 |
+
+소스 기록에는 확인 결과를 다섯 필드로 남깁니다.
+
+- `last_attempt_at`: 마지막으로 확인을 시도한 시각
+- `last_verified_at`: 확인과 관련 지식 저장이 **모두 성공한** 시각
+- `verified_revision`: 그때 확인한 버전
+- `coverage`: 확인한 파일, 문서, 스키마 범위
+- `last_check_result`: changed, unchanged, partial, failed 등
+
+두 시각을 나눈 이유는 실패한 확인이 "최근에 확인했다"로 기록되지 않게 하려는 것입니다. 읽기에 실패하거나 저장에 실패하면 `last_verified_at`을 앞당기지 않습니다. 404, 권한 거부, 시간 초과도 "자료가 삭제됐다"는 증거로 쓰지 않습니다.
+
+<mark>원본이 바뀌어도 이 질문에 필요한 주장과 그 의존 관계만 다시 읽고, 나머지는 확인하지 못한 상태로 남깁니다.</mark> 문서 100개가 바뀌었어도 질문에 필요한 것이 3개면 3개와 그 의존 주장만 갱신하고, 전체가 최신이라고 표시하지 않습니다. 주장 사이의 `Requires` 링크가 여기서 쓰입니다. C02(취소 조건)의 근거가 바뀌면 C02를 전제로 하는 C01도 `needs_recheck`가 됩니다.
+
+## 공유(publish, fetch): 주장 단위 병합
+
+팀원마다 자기 PC에 지식을 쌓으면 같은 업무에 대해 서로 다른 설명이 생깁니다. 더글은 팀 GitHub 저장소를 중간 지점으로 사용합니다.
+
+- **publish**: 내가 선택한 범위의 지식을 팀 저장소의 `knowledge/<project-id>/`에 올립니다. 기본 브랜치는 `dougle-knowledge`입니다.
+- **fetch**: 팀 저장소의 지식을 가져와 내 지식과 합칩니다.
+
+공유 패키지에는 `manifest.md`, `sources/*.md`, `topics/*.md`와 삭제 목록(`removed.md`)만 들어갑니다. 개인 PC의 절대 경로, 접속 정보, DB 조회 결과, 대화 기록, 로컬 확인 주기는 빠집니다.
+
+### 3방향 비교
+
+fetch는 파일을 덮어쓰지 않고 **주장 단위로** 세 가지를 비교합니다. Git의 3방향 병합과 같은 원리입니다.
+
+- **B**: 이 저장소와 마지막으로 완전히 동기화한 시점의 지식(공통 기준점)
+- **L**: 지금 내 PC의 지식
+- **R**: 이번에 고정한 원격 커밋의 지식
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="340" viewBox="0 0 460 340" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="460" height="340" fill="#FFFFFF"/>
+  <text x="230" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">fetch: 주장 단위 3방향 비교</text>
+
+  <text x="40" y="50" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">주장</text>
+  <text x="98" y="50" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">B</text>
+  <text x="98" y="63" text-anchor="middle" font-size="8.5" fill="#888">마지막 동기화</text>
+  <text x="166" y="50" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#26508F">L</text>
+  <text x="166" y="63" text-anchor="middle" font-size="8.5" fill="#888">내 지식</text>
+  <text x="234" y="50" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#9E3A57">R</text>
+  <text x="234" y="63" text-anchor="middle" font-size="8.5" fill="#888">원격 커밋</text>
+  <text x="356" y="50" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">병합 결과</text>
+
+  <text x="40" y="92" text-anchor="middle" font-size="10.5" fill="#333">C01</text>
+  <rect x="70" y="74" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="98" y="92" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="138" y="74" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="166" y="92" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="206" y="74" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="234" y="92" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="274" y="74" width="166" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="356" y="92" text-anchor="middle" font-size="10" fill="#555">그대로(중복 생성 없음)</text>
+
+  <text x="40" y="132" text-anchor="middle" font-size="10.5" fill="#333">C02</text>
+  <rect x="70" y="114" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="98" y="132" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="138" y="114" width="56" height="28" rx="4" fill="#FFF3E0" stroke="#E8C98F"/><text x="166" y="132" text-anchor="middle" font-size="10" font-weight="bold" fill="#222222">v2</text>
+  <rect x="206" y="114" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="234" y="132" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="274" y="114" width="166" height="28" rx="4" fill="#E9F2E9" stroke="#8FBF8F"/><text x="356" y="132" text-anchor="middle" font-size="10" fill="#2E6B2E">내 변경 유지</text>
+
+  <text x="40" y="172" text-anchor="middle" font-size="10.5" fill="#333">C03</text>
+  <rect x="70" y="154" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="98" y="172" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="138" y="154" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="166" y="172" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="206" y="154" width="56" height="28" rx="4" fill="#FFF3E0" stroke="#E8C98F"/><text x="234" y="172" text-anchor="middle" font-size="10" font-weight="bold" fill="#222222">v2</text>
+  <rect x="274" y="154" width="166" height="28" rx="4" fill="#E9F2E9" stroke="#8FBF8F"/><text x="356" y="172" text-anchor="middle" font-size="10" fill="#2E6B2E">원격 반영, needs_recheck</text>
+
+  <text x="40" y="212" text-anchor="middle" font-size="10.5" fill="#333">C04</text>
+  <rect x="70" y="194" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="98" y="212" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="138" y="194" width="56" height="28" rx="4" fill="#FFF3E0" stroke="#E8C98F"/><text x="166" y="212" text-anchor="middle" font-size="10" font-weight="bold" fill="#222222">v2</text>
+  <rect x="206" y="194" width="56" height="28" rx="4" fill="#FFF3E0" stroke="#E8C98F"/><text x="234" y="212" text-anchor="middle" font-size="10" font-weight="bold" fill="#222222">v3</text>
+  <rect x="274" y="194" width="166" height="28" rx="4" fill="#FCE4EC" stroke="#E0A8BC"/><text x="356" y="212" text-anchor="middle" font-size="10" fill="#9E3A57">둘 다 보존, 충돌로 기록</text>
+
+  <text x="40" y="252" text-anchor="middle" font-size="10.5" fill="#333">C05</text>
+  <rect x="70" y="234" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="98" y="252" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="138" y="234" width="56" height="28" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/><text x="166" y="252" text-anchor="middle" font-size="10" fill="#555">v1</text>
+  <rect x="206" y="234" width="56" height="28" rx="4" fill="#FFFFFF" stroke="#CCCCCC" stroke-dasharray="3 3"/><text x="234" y="252" text-anchor="middle" font-size="10" fill="#888">없음</text>
+  <rect x="274" y="234" width="166" height="28" rx="4" fill="#E9F2E9" stroke="#8FBF8F"/><text x="356" y="252" text-anchor="middle" font-size="10" fill="#2E6B2E">지우지 않음(삭제 목록 없음)</text>
+
+  <rect x="20" y="280" width="420" height="48" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="230" y="300" text-anchor="middle" font-size="10.5" fill="#333">나중에 올렸거나 문장이 더 매끄럽다는 이유로</text>
+  <text x="230" y="318" text-anchor="middle" font-size="10.5" fill="#333">한쪽 설명을 택하지 않습니다</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/dougle-merge-blr.svg" alt="주장 C01부터 C05까지 기준점 B, 내 지식 L, 원격 R의 버전을 비교해 그대로, 내 변경 유지, 원격 반영, 충돌 기록, 지우지 않음으로 나뉘는 표" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+판단은 정해진 결정표를 따릅니다.
+
+| 상황 | 결과 |
+|---|---|
+| 이미 가져온 것과 같음 | 아무것도 하지 않음(중복 생성, 시각 갱신 없음) |
+| 내 쪽만 바뀜 | 내 변경 유지 |
+| 원격만 바뀜 | 원격 내용으로 갱신하고 `needs_recheck` 표시 |
+| 양쪽이 같은 내용으로 바뀜 | 추가 근거를 합침 |
+| 양쪽이 다르게 바뀌었거나 의미가 불확실 | 두 설명과 기준점을 모두 남기고 충돌로 기록 |
+| 내 정정과 원격이 충돌 | 내 정정과 원격 근거를 따로 보존 |
+| 원격에서 빠졌지만 삭제 목록에 없음 | 지우지 않음 |
+
+"같은 내용"인지는 문장 비교가 아니라 **핵심(core)** 비교로 정합니다. 핵심은 적용 범위, 조건, 예외, 의존 주장, 출처 종류, 대체 여부와 `Fact-v1` 칸(양쪽 모두 완전할 때) 또는 원문 문장입니다. 표현만 다르고 핵심이 같으면 기존 문장을 유지합니다. 표현 차이가 조건이나 예외를 하나라도 더하면 다른 주장입니다.
+
+<mark>fetch는 원격을 정답으로 보지 않고, 바뀐 쪽과 근거를 따져 주장마다 결과를 정하며, 판단할 수 없으면 두 설명을 모두 남깁니다.</mark> 가져온 주장은 내가 원본을 확인한 것이 아니므로, 원격 작성자가 `observed`로 기록했더라도 내 PC에서는 다시 확인하기 전까지 `needs_recheck`입니다.
+
+### 삭제는 명시적으로만
+
+"패키지에 없는 주장"은 삭제 신호가 아닙니다. 범위를 좁혀 publish하면 일부가 빠질 수 있기 때문입니다. 삭제는 패키지의 `removed.md` 목록에 ID가 있을 때만 일어나고, 그 경우에도 받는 사람이 직접 확인한 근거나 정정은 남깁니다. 동료가 기준점 이후 고친 주장은 삭제하지 않습니다.
+
+### 민감정보 검사는 코드로
+
+publish 직전에는 저장소에 들어 있는 `check-sensitive.sh`를 최종 패키지 전체에 실행합니다. 검사에서 하나라도 걸리거나 검사를 끝까지 하지 못하면 **publish 전체를 막습니다.** 비공개 저장소여도 마찬가지이고, 자동으로 가린 뒤 계속 진행하는 경로도 없습니다. 패키지가 검사 뒤에 바뀌면 그 검사 결과는 무효입니다.
+
+## Slack 봇: 코드로 검증하는 부분
+
+지금까지의 규칙은 대부분 AI가 절차서를 따른다는 전제 위에 있습니다. 사람이 대화창에서 쓸 때는 사용자가 답을 보고 판단하지만, Slack 봇은 답을 **자동으로 게시**합니다. 그래서 봇에는 "AI가 정말 원본을 읽었는가"를 코드로 확인하는 장치가 있습니다.
+
+봇은 Python 런타임이 Slack 멘션을 받아 SQLite에 저장하고, `claude -p`(Claude Code를 대화 없이 한 번 실행하는 모드)로 `dougle-ask`를 실행합니다. 답변은 정해진 JSON 스키마로 받고, 그 안에 `verification` 필드가 있습니다.
+
+### 읽기 영수증
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="430" viewBox="0 0 440 430" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="430" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">봇이 "실제로 읽었는지" 확인하는 방법</text>
+
+  <rect x="12" y="38" width="96" height="34" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="60" y="59" text-anchor="middle" font-size="10" font-weight="bold" fill="#9E3A57">봇 런타임</text>
+  <rect x="122" y="38" width="96" height="34" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="170" y="59" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">claude -p</text>
+  <rect x="232" y="38" width="96" height="34" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="280" y="59" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">읽기 도구</text>
+  <rect x="332" y="38" width="96" height="34" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="380" y="59" text-anchor="middle" font-size="10" font-weight="bold" fill="#222222">영수증 hook</text>
+
+  <line x1="60" y1="74" x2="60" y2="320" stroke="#CCCCCC" stroke-dasharray="4 4"/>
+  <line x1="170" y1="74" x2="170" y2="320" stroke="#CCCCCC" stroke-dasharray="4 4"/>
+  <line x1="280" y1="74" x2="280" y2="320" stroke="#CCCCCC" stroke-dasharray="4 4"/>
+  <line x1="380" y1="74" x2="380" y2="320" stroke="#CCCCCC" stroke-dasharray="4 4"/>
+
+  <circle cx="72" cy="98" r="8" fill="#4C7FE0"/><text x="72" y="102" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#FFFFFF">1</text>
+  <text x="115" y="96" text-anchor="middle" font-size="9.5" fill="#333">질문</text>
+  <line x1="62" y1="108" x2="168" y2="108" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <circle cx="182" cy="134" r="8" fill="#4C7FE0"/><text x="182" y="138" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#FFFFFF">2</text>
+  <text x="232" y="132" text-anchor="middle" font-size="9.5" fill="#333">원본 코드 Read</text>
+  <line x1="172" y1="144" x2="278" y2="144" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <circle cx="292" cy="170" r="8" fill="#4C7FE0"/><text x="292" y="174" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#FFFFFF">3</text>
+  <text x="338" y="168" text-anchor="middle" font-size="9.5" fill="#333">성공한 읽기</text>
+  <line x1="282" y1="180" x2="378" y2="180" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <circle cx="368" cy="206" r="8" fill="#4C7FE0"/><text x="368" y="210" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#FFFFFF">4</text>
+  <text x="270" y="204" text-anchor="middle" font-size="9.5" fill="#333">영수증 ID + 종류(code)</text>
+  <line x1="378" y1="216" x2="172" y2="216" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <circle cx="158" cy="242" r="8" fill="#4C7FE0"/><text x="158" y="246" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#FFFFFF">5</text>
+  <text x="108" y="240" text-anchor="middle" font-size="9.5" fill="#333">답변 + checks</text>
+  <line x1="168" y1="252" x2="62" y2="252" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <circle cx="72" cy="280" r="8" fill="#4C7FE0"/><text x="72" y="284" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#FFFFFF">6</text>
+  <rect x="86" y="268" width="250" height="26" rx="4" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="211" y="285" text-anchor="middle" font-size="9.5" fill="#9E3A57">checks의 영수증을 실행 기록(stream)과 대조</text>
+
+  <rect x="20" y="334" width="190" height="80" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="115" y="356" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#2E6B2E">일치</text>
+  <text x="115" y="376" text-anchor="middle" font-size="9.5" fill="#2E6B2E">필요한 종류가 모두 확인되면</text>
+  <text x="115" y="392" text-anchor="middle" font-size="9.5" fill="#2E6B2E">원래 스레드에 게시</text>
+
+  <rect x="230" y="334" width="190" height="80" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="325" y="356" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#B07800">불일치, 누락</text>
+  <text x="325" y="376" text-anchor="middle" font-size="9.5" fill="#333">보완 1회 후에도 안 되면</text>
+  <text x="325" y="392" text-anchor="middle" font-size="9.5" fill="#333">담당 개발자에게 DM</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/dougle-bot-receipt.svg" alt="봇 런타임이 claude -p에 질문을 보내고, 원본 코드를 읽으면 hook이 영수증 ID를 알려 주며, 답변의 checks를 실행 기록과 대조해 일치하면 게시하고 아니면 보완 후 개발자에게 DM하는 순서" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+1. 런타임이 질문을 `claude -p`에 전달합니다.
+2. AI가 원본 코드를 `Read` 도구로 읽습니다.
+3. 읽기가 성공하면 Claude Code의 `PostToolUse` hook(도구 실행 직후 호출되는 스크립트)이 그 결과를 받습니다.
+4. hook은 이 도구 호출의 ID(`toolu_...`)와 읽은 종류(`code`, `live`, `knowledge`)를 **영수증**으로 AI에게 알려 줍니다.
+5. AI는 답변의 `verification.checks`에 "이 출처는 이 영수증으로 확인했다"고 적습니다.
+6. 런타임은 실행 기록(stream)에 실제로 있는 도구 호출과 영수증을 대조합니다.
+
+hook 코드는 원본 내용을 복사하지 않고 영수증만 전달합니다.
+
+```python
+kinds = read_kinds(str(event.get("tool_name", "")), event.get("tool_input"))
+...
+# No source content, paths, query rows or secrets are copied into the reminder.
+receipt = json.dumps({"receipt": ident, "kinds": sorted(kinds)})
+```
+
+> 출처: [dougle-bot/src/dougle_bot/receipt_hook.py](https://github.com/thisisnew/dougle/blob/1f2d207/dougle-bot/src/dougle_bot/receipt_hook.py)
+
+→ 성공한 읽기에만 영수증을 발급하고, 그 읽기가 어떤 종류의 근거가 될 수 있는지(`kinds`)를 함께 알려 줍니다.
+
+런타임의 검증 함수는 질문 종류마다 **최소로 필요한 근거 종류**를 정해 두고, 모든 종류가 영수증으로 확인됐을 때만 `answered`를 허용합니다.
+
+```python
+QUESTION_KINDS = {
+    "visual": {"image"},
+    "domain": {"knowledge"},
+    "implementation": {"code"},
+    "current_state": {"live"},
+    "incident": {"code"},
+    "clarification": set(),
+}
+...
+if not (QUESTION_KINDS[category] | floor) <= required or not missing <= required:
+    raise BotError("verification_requirements_missing")
+...
+if output["status"] == "answered" and (missing or not required or category == "clarification"):
+    _read_failure("verification.missing", "unresolved_answer")
+```
+
+> 출처: [dougle-bot/src/dougle_bot/evidence.py](https://github.com/thisisnew/dougle/blob/1f2d207/dougle-bot/src/dougle_bot/evidence.py)
+
+→ AI가 질문을 "구현 질문"으로 분류했다면 필요한 근거에 `code`가 반드시 들어가야 합니다. 필요한 근거가 하나라도 확인되지 않았으면 `answered`로 게시할 수 없습니다.
+
+어떤 읽기가 어떤 근거가 되는지도 코드로 제한합니다. `Glob`(파일 이름 검색), 파일 이름만 반환하는 검색, 토픽 요약, 스키마 정보 조회는 `code`나 `live` 근거가 될 수 없습니다. DB에서는 `SELECT 1`이나 `INFORMATION_SCHEMA` 조회도 `live` 근거로 인정하지 않습니다.
+
+<mark>봇은 "읽었다"는 AI의 말을 믿지 않고, 실제 도구 실행 기록에 남은 영수증으로 읽기를 확인한 뒤에만 자동 게시합니다.</mark> 다만 문서도 밝히듯 영수증은 "그 파일을 읽었다"는 것만 증명하고, AI가 내용을 바르게 해석했는지는 증명하지 않습니다.
+
+### 그 밖에 코드로 막는 것
+
+| 장치 | 구현 | 막는 것 |
+|---|---|---|
+| 도구 제한 | `PreToolUse` hook(`guard.py`) | `Bash`, `Agent`, `Task` 실행. `Write`, `Edit`는 `~/.dougle` 안에서만 허용(심볼릭 링크로 빠져나가는 경로 포함) |
+| 후보 색인 | `claim_index.py` | 섹션 위치를 파일 sha256과 함께 저장하고, 파일이 바뀌었으면 그 후보를 버림. 결과에 `complete: False`를 붙여 후보가 전부가 아님을 표시 |
+| 재시도 예산 | 런타임 | 스키마, 말투, 스킬, 근거 검증 실패를 합쳐 보완은 한 번만 |
+| 중복 게시 방지 | SQLite 트랜잭션 + 전달 ID 기록 | 재시작 후 같은 답을 다시 게시. 전송 여부가 불확실하면 `post_unknown`으로 남기고 자동 재전송하지 않음 |
+| 개발자 요청 | 내부 DM | 직접 확인할 수 없는 조회는 담당자에게 요청하고, 결과를 받아 같은 스레드에 이어서 답함 |
+
+코드 소스에는 선택 기능으로 Graphify(코드의 호출 관계를 그래프로 만드는 도구)를 붙일 수 있습니다. 이 그래프도 **원격 저장소, 브랜치, 커밋이 정확히 같을 때만** 후보를 찾는 데 사용하고, 답하기 전에는 그 커밋의 원본 코드를 읽어야 합니다.
+
+## 설계의 장점과 한계
+
+### 다른 방식과 비교
+
+| 기준 | 벡터 검색 RAG | 그래프 DB 기반 온톨로지 | 더글 |
+|---|---|---|---|
+| 지식 단위 | 문서 일부(청크) | 노드와 간선 | 토픽 안의 주장 |
+| 찾는 방법 | 임베딩 유사도 | 그래프 질의 | 목차, 동의어, 텍스트 검색 + AI 판단 |
+| 관계의 근거 | 없음(청크가 비슷할 뿐) | 모델 설계에 따라 다름 | 관계마다 원본 위치와 버전 |
+| 최신성 | 다시 색인 | 다시 적재 | 질문할 때 필요한 범위만 비교 |
+| 추가 인프라 | 임베딩 모델, 벡터 DB | 그래프 DB | 없음(Markdown 파일) |
+| 팀 공유 | 같은 색인을 함께 사용 | 같은 DB를 함께 사용 | Git 저장소로 보내고 주장 단위 병합 |
+| 정확성 강제 | 검색 점수 | DB 제약 | 절차서 + (봇만) 읽기 영수증 |
+
+### 장점
+
+- **설치 비용이 거의 없습니다.** 플러그인을 설치하면 이미 사용하는 AI와 이미 연결된 도구(파일, Confluence, DB 읽기 도구)로 동작합니다.
+- **지식을 사람이 읽고 고칠 수 있습니다.** Markdown이라 잘못된 주장을 직접 확인하고, Git으로 변경 이력을 볼 수 있습니다.
+- **"모른다"를 기록합니다.** `partial`, `unknown`, `needs_recheck`, `확인할 점`처럼 확인하지 못한 범위를 지식의 일부로 남겨, 답변에서 단정하지 않을 근거가 됩니다.
+
+### 한계
+
+- **대화창 사용에서는 규칙 준수를 AI에 맡깁니다.** 문서도 "스킬은 강제 샌드박스가 아니다"라고 적습니다. 원본을 실제로 읽기 전용으로 두려면 DB 계정과 도구 권한을 따로 읽기 전용으로 설정해야 합니다.
+- **지식이 커지면 검색 비용도 늘어납니다.** 검색 규칙 문서는 범위를 좁혀 결과를 줄여도 목차 검색 자체가 전체 파일 수에 비례하는 작업이라고 밝힙니다.
+- **동시에 여러 곳에서 수정하면 조정이 필요합니다.** 같은 기록을 여러 프로세스가 고치는 경우 조건부 쓰기, 잠금, 단일 작성자 중 하나가 없으면 공유 편집을 시작하지 않도록 정했지만, 여러 파일을 한 번에 원자적으로 바꾸지는 못합니다.
+
+## 실무 적용 예시
+
+입하 서비스 저장소를 가진 팀이 더글을 사용한다고 가정하겠습니다.
+
+1. **개발자 A가 코드를 연결합니다.** `/dougle:dougle-connect` 로 입하 모듈을 연결하면 `S001`(입하 서비스, `partial`, 읽은 파일 목록)과 토픽 `T01 입하 확정`(C01 저장 위치, C02 취소 조건)이 생깁니다.
+2. **A가 팀 저장소에 publish합니다.** 민감정보 검사를 통과한 토픽과 소스만 `dougle-knowledge` 브랜치의 `knowledge/receiving/`에 올라갑니다. A의 로컬 경로는 프로젝트 상대 경로로 바뀝니다.
+3. **봇을 실행하는 PC에서 fetch합니다.** 가져온 주장은 모두 `needs_recheck` 상태로 합쳐집니다.
+4. **운영 담당자가 Slack에서 묻습니다.** "@dougle 입하 확정하면 어느 테이블에 기록돼요?"
+   - 봇은 이 질문을 `implementation`으로 분류하므로 `code` 근거가 필요합니다.
+   - 목차에서 "입하 확정"과 동의어 `confirmReceipt`로 T01을 찾고, 카드의 섹션 지도를 따라 C01과 그 전제인 C02를 읽습니다.
+   - `S001`의 원격 브랜치 커밋을 확인해 고정하고 `ReceiptService.java`를 읽습니다. 이 읽기에 대한 영수증이 발급됩니다.
+   - 영수증과 출처가 맞으면 원래 스레드에 답을 게시합니다. 코드가 바뀌어 C01을 갱신했다면 봇 PC의 지식도 함께 갱신됩니다.
+5. **같은 담당자가 이어서 묻습니다.** "그럼 어제 확정된 건이 실제로 몇 건이에요?" 이 질문은 `current_state`라 `live` 근거가 필요합니다. 봇 PC에 읽기 전용 DB 도구가 없으면 답을 게시하지 않고 담당 개발자에게 DM으로 조회를 요청합니다.
+
+<mark>같은 Slack 스레드에서도 개념 질문은 저장된 지식으로, 구현 질문은 코드로, 현재 상태 질문은 시스템 조회로 근거를 바꿔 확인합니다.</mark> 이 구분이 질문 종류 표와 영수증 검증으로 구현돼 있다는 점이 더글을 단순한 "노트 검색"과 나누는 부분입니다.
+
+## 정리
+
+- 더글은 AI가 읽은 업무 지식을 `~/.dougle/`의 Markdown에 남겨 다시 활용하고 팀과 나누는 도구입니다. 지식 저장과 검색에 DB, 임베딩, 서버를 쓰지 않습니다.
+- 지식 모델은 목차, 토픽(개념), 주장(관계), 소스(출처)로 이루어진 가벼운 온톨로지입니다. 관계마다 근거, 조건, 예외, 출처 종류, 최신성을 붙이고, `Fact-v1`로 주장을 칸으로 나눠 비교합니다.
+- 질문하면 목차에서 원본까지 좁혀 가고, 목차와 카드는 길 안내로만 사용합니다. 원본 변경은 질문할 때 필요한 범위만 버전으로 비교합니다.
+- 공유는 Git 저장소를 거치고, fetch는 B, L, R을 주장 단위로 비교해 판단할 수 없으면 두 설명을 모두 남깁니다.
+- 대부분의 규칙은 AI가 따르는 절차서로 구현됐고, 자동 게시하는 Slack 봇만 읽기 영수증과 도구 제한으로 근거 확인을 코드로 검사합니다.
+
+## 용어 한 줄 정리
+
+| 용어 | 뜻 |
+|---|---|
+| 온톨로지 | 어떤 분야의 개념과 개념 사이의 관계를 정해 둔 지식 체계 |
+| 트리플 | 주체, 관계, 대상 세 칸으로 사실 하나를 표현하는 형식 |
+| 내재화 | 더글에서 원본 자료를 읽고 업무 지식으로 정리해 저장하는 과정 |
+| 호스트 AI | 더글 스킬을 실행하는 AI 도구(Claude Code, Codex) |
+| 스킬 | AI가 특정 작업에서 읽고 따르는 지침 문서 |
+| 토픽 | 업무 개념 하나를 기록한 지식 파일 |
+| 주장(claim) | 토픽 안의 사실 한 건. 근거, 조건, 예외, 의존 관계를 함께 기록 |
+| 소스 | 원본 자료 한 건의 위치, 읽은 범위, 버전, 확인 시각 기록 |
+| 내비게이션 카드 | 토픽 맨 위에서 질문과 섹션을 이어 주는 지도. 근거는 아님 |
+| Fact-v1 | 주장을 주체, 관계, 대상, 조건, 예외 등의 칸으로 나눠 적은 한 줄 |
+| provenance | 주장의 출처 종류(observed, reported, inferred) |
+| 3방향 병합 | 공통 기준점(B)과 양쪽(L, R)을 비교해 바뀐 쪽을 찾는 병합 방식 |
+| 읽기 영수증 | 봇에서 성공한 도구 호출 ID로 실제 읽기를 증명하는 기록 |
+| PostToolUse hook | Claude Code에서 도구 실행 직후 호출되는 스크립트 |
