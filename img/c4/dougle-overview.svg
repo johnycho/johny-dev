@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="380" viewBox="0 0 440 380" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="380" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">더글의 구성 요소</text>
+
+  <rect x="20" y="40" width="170" height="56" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="105" y="62" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">원본 자료</text>
+  <text x="105" y="80" text-anchor="middle" font-size="10" fill="#555">코드, 문서, DB(읽기 전용)</text>
+
+  <line x1="105" y1="98" x2="105" y2="128" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="113" y="117" font-size="9.5" fill="#888">읽기</text>
+
+  <rect x="20" y="130" width="170" height="72" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="105" y="150" text-anchor="middle" font-size="11" font-weight="bold" fill="#26508F">호스트 AI</text>
+  <text x="105" y="166" text-anchor="middle" font-size="10" fill="#26508F">Claude Code, Codex</text>
+  <rect x="38" y="174" width="134" height="20" rx="10" fill="#FFFFFF" stroke="#4C7FE0"/>
+  <text x="105" y="188" text-anchor="middle" font-size="9.5" fill="#26508F">더글 스킬(절차서)</text>
+
+  <rect x="250" y="130" width="170" height="72" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="335" y="150" text-anchor="middle" font-size="11" font-weight="bold" fill="#9E3A57">Slack 봇(선택)</text>
+  <text x="335" y="168" text-anchor="middle" font-size="10" fill="#9E3A57">Python 런타임</text>
+  <text x="335" y="186" text-anchor="middle" font-size="9.5" fill="#9E3A57">문의 접수, 검증, 게시</text>
+
+  <line x1="248" y1="166" x2="192" y2="166" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="220" y="159" text-anchor="middle" font-size="9.5" fill="#888">claude -p</text>
+
+  <line x1="105" y1="204" x2="105" y2="232" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="113" y="222" font-size="9.5" fill="#888">쓰기(지식 폴더만)</text>
+
+  <rect x="20" y="234" width="170" height="60" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="105" y="258" text-anchor="middle" font-size="11" font-weight="bold" fill="#2E6B2E">~/.dougle/</text>
+  <text x="105" y="276" text-anchor="middle" font-size="10" fill="#2E6B2E">Markdown 지식</text>
+
+  <rect x="250" y="234" width="170" height="60" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="335" y="258" text-anchor="middle" font-size="11" font-weight="bold" fill="#222222">팀 GitHub 저장소</text>
+  <text x="335" y="276" text-anchor="middle" font-size="10" fill="#555">공유 패키지(Markdown)</text>
+
+  <line x1="192" y1="252" x2="248" y2="252" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="220" y="246" text-anchor="middle" font-size="9.5" fill="#888">publish</text>
+  <line x1="248" y1="278" x2="192" y2="278" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="220" y="292" text-anchor="middle" font-size="9.5" fill="#888">fetch</text>
+
+  <rect x="20" y="312" width="400" height="54" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="334" text-anchor="middle" font-size="11" fill="#333">지식 DB, 임베딩, 별도 서버 없이</text>
+  <text x="220" y="352" text-anchor="middle" font-size="11" fill="#333">Markdown 파일과 이미 사용하는 AI 도구로 동작합니다</text>
+</svg>

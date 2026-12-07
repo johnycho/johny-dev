@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="470" viewBox="0 0 440 470" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="470" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+    <marker id="ahr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#D06A86"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">ask: 질문에서 원본까지 좁혀 가는 순서</text>
+
+  <rect x="20" y="40" width="340" height="40" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="34" y="64" font-size="11" fill="#333"><tspan font-weight="bold">질문</tspan> + 현재 대화의 주제</text>
+  <line x1="60" y1="82" x2="60" y2="92" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="94" width="340" height="40" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="34" y="118" font-size="11" fill="#333"><tspan font-weight="bold">목차</tspan>: 동의어, 코드 식별자로 후보 찾기</text>
+  <line x1="60" y1="136" x2="60" y2="146" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="148" width="320" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="34" y="172" font-size="11" fill="#26508F"><tspan font-weight="bold">토픽 카드</tspan>: 섹션 지도로 위치 찾기</text>
+  <line x1="60" y1="190" x2="60" y2="200" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="202" width="300" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="34" y="226" font-size="11" fill="#26508F"><tspan font-weight="bold">주장 전체</tspan>: 조건, 예외, 의존, 충돌</text>
+  <line x1="60" y1="244" x2="60" y2="254" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="256" width="280" height="40" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="34" y="280" font-size="11" fill="#9E3A57"><tspan font-weight="bold">소스 기록</tspan>: 위치, 버전, 확인 시각</text>
+  <line x1="60" y1="298" x2="60" y2="308" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="310" width="260" height="40" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="34" y="334" font-size="11" fill="#9E3A57"><tspan font-weight="bold">원본 확인</tspan>: 최신성 규칙대로</text>
+  <line x1="60" y1="352" x2="60" y2="362" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="20" y="364" width="240" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="34" y="388" font-size="11" fill="#2E6B2E"><tspan font-weight="bold">답변</tspan> + 원본 출처 [1]</text>
+
+  <path d="M282,330 H410 V114 H364" fill="none" stroke="#D06A86" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#ahr)"/>
+  <text x="404" y="196" text-anchor="end" font-size="9.5" fill="#9E3A57">근거 부족,</text>
+  <text x="404" y="210" text-anchor="end" font-size="9.5" fill="#9E3A57">충돌이면</text>
+  <text x="404" y="224" text-anchor="end" font-size="9.5" fill="#9E3A57">범위 확장</text>
+
+  <rect x="20" y="420" width="400" height="38" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="444" text-anchor="middle" font-size="10.5" fill="#333">목차와 카드는 길 안내이고, 근거는 주장과 원본입니다</text>
+</svg>
