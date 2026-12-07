@@ -13,7 +13,7 @@ johny-dev 기술 블로그 (Docusaurus). 게시글은 `blog/*.mdx`로 작성하�
   - 핵심: 공식 소스(release-calendar·spring.io/blog·GitHub releases)로 사실 검증 → **주제별**로 작성 → 형식은 blog-authoring 규칙 준수
 - **커밋 전 규칙 동기화(필수)** → [`.claude/skills/rule-sync/SKILL.md`](.claude/skills/rule-sync/SKILL.md) (또는 `/rule-sync`)
   - 커밋 요청을 받으면 커밋 전에, 마지막 커밋 이후 받은 피드백(지양어, 표현, 그림, 구조)이 규칙 파일에 반영됐는지 확인하고 빠진 것을 추가한 뒤 블로그 전체에 적용한다.
-  - hook이 강제: 사용자 메시지는 피드백 원장에 자동 기록되고, 모든 메시지에 처리 결과(`feedback.py resolve`)가 붙고 사용자가 승인해야 커밋된다. 승인은 대응표를 본 사용자가 "승인" 메시지를 보내면 Claude가 `python3 .claude/skills/rule-sync/feedback.py approve-by-message`로 실행하거나, 사용자가 직접 `! bash .claude/skills/rule-sync/approve.sh`를 실행한다. 블로그 전체 폴리싱 스캔 지적이 남아 있거나, 승인 뒤 파일이 바뀌어도 막힌다(git pre-commit도 같은 검사). Claude는 사용자의 "승인" 메시지 없이 승인하지 않는다(승인 메시지 뒤 파일이나 처리 결과가 바뀌면 거부된다).
+  - hook이 강제: 사용자 메시지는 피드백 원장에 자동 기록되고, 모든 메시지에 처리 결과(`feedback.py resolve`)가 붙고 사용자가 승인해야 커밋된다. 승인은 Claude가 대응표를 보여 준 뒤 `bash .claude/skills/rule-sync/approve.sh`를 단독으로 실행하면 hook이 권한 확인 창을 띄우고, 사용자가 허용할 때만 실행된다(사용자가 `! bash .claude/skills/rule-sync/approve.sh`로 직접 실행해도 된다). 블로그 전체 폴리싱 스캔 지적이 남아 있거나, 승인 뒤 파일이 바뀌어도 막힌다(git pre-commit도 같은 검사). Claude는 확인 창을 거치지 않고 승인하거나 원장, 도장 파일을 건드리지 않는다.
   - **막히면 임의로 바꾸지 않는다.** 글 수정안, 예외 등록안(사유), 규칙 갱신안을 사용자에게 보여 주고 확인을 받은 뒤 반영하고, 커밋을 다시 시도한다.
   - 핵심: 피드백 수집 → 반영 위치 분류 → 스캔으로 활용형까지 잡히는지 시험 → 규칙 추가 → 오탐 점검 → 전체 스윕 → 빌드 → 보고 후 커밋
 - **Git 계정 정책** → [`.claude/wiki/git-account.md`](.claude/wiki/git-account.md)
@@ -25,6 +25,9 @@ johny-dev 기술 블로그 (Docusaurus). 게시글은 `blog/*.mdx`로 작성하�
 - **소개 페이지(/about)·이력서 PDF 수정** → [`.claude/wiki/about-resume.md`](.claude/wiki/about-resume.md)
   - 절차/스킬 → [`.claude/skills/resume-verify/SKILL.md`](.claude/skills/resume-verify/SKILL.md) (또는 `/resume-verify`)
   - 핵심: 내용은 **단일 원천 `src/components/resume/data.ts`** 만 수정 → **Rezumi 피드백 반영** → **PDF 페이지 오버플로 최종 확인**(헤드리스 렌더로 항목이 다음 페이지로 어색하게 넘어가지 않는지)까지 하고 종료.
+
+## 사용자 확인 방식
+- 사용자 확인이 필요하면 **`AskUserQuestion` 선택지 창을 먼저 쓴다.** 텍스트로 "~할까요?"라고 묻고 답을 기다리는 방식은 선택지로 나타내기 어려운 자유 입력이 필요할 때만 쓴다. 명령 실행 자체를 사용자가 허용해야 하는 경우(rule-sync 승인)는 hook이 띄우는 권한 확인 창(ask)을 쓴다.
 
 ## 참고
 - 저자 설정: `blog/authors.yml` · 태그 설정: `blog/tags.yml`
