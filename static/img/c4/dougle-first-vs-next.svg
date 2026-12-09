@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="330" viewBox="0 0 440 330" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="330" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">같은 질문을 두 번 할 때</text>
+
+  <text x="80" y="48" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">더글 없이</text>
+  <text x="80" y="62" text-anchor="middle" font-size="9.5" fill="#888">매번 같은 조사</text>
+  <text x="220" y="48" text-anchor="middle" font-size="11" font-weight="bold" fill="#26508F">더글: 첫 질문</text>
+  <text x="220" y="62" text-anchor="middle" font-size="9.5" fill="#888">조사 + 기록</text>
+  <text x="360" y="48" text-anchor="middle" font-size="11" font-weight="bold" fill="#2E6B2E">더글: 다음 주</text>
+  <text x="360" y="62" text-anchor="middle" font-size="9.5" fill="#888">기록 + 원본 확인</text>
+
+  <rect x="15" y="74" width="130" height="34" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="80" y="95" text-anchor="middle" font-size="10" fill="#333">저장소 검색</text>
+  <line x1="80" y1="110" x2="80" y2="120" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="15" y="122" width="130" height="34" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="80" y="143" text-anchor="middle" font-size="10" fill="#333">관련 파일 찾기</text>
+  <line x1="80" y1="158" x2="80" y2="168" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="15" y="170" width="130" height="34" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="80" y="191" text-anchor="middle" font-size="10" fill="#333">함수 호출 따라가기</text>
+  <line x1="80" y1="206" x2="80" y2="216" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="15" y="218" width="130" height="34" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="80" y="239" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">답변</text>
+
+  <rect x="155" y="74" width="130" height="34" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="220" y="95" text-anchor="middle" font-size="10" fill="#26508F">저장소 검색</text>
+  <line x1="220" y1="110" x2="220" y2="120" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="155" y="122" width="130" height="34" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="220" y="143" text-anchor="middle" font-size="10" fill="#26508F">파일 읽고 확인</text>
+  <line x1="220" y1="158" x2="220" y2="168" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="155" y="170" width="130" height="34" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="220" y="191" text-anchor="middle" font-size="10" font-weight="bold" fill="#2E6B2E">근거와 함께 기록</text>
+  <line x1="220" y1="206" x2="220" y2="216" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="155" y="218" width="130" height="34" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="220" y="239" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">답변</text>
+
+  <rect x="295" y="74" width="130" height="34" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="360" y="95" text-anchor="middle" font-size="10" fill="#2E6B2E">기록에서 위치 찾기</text>
+  <line x1="360" y1="110" x2="360" y2="120" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="295" y="122" width="130" height="34" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="360" y="143" text-anchor="middle" font-size="10" fill="#2E6B2E">원본 변경 여부 확인</text>
+  <line x1="360" y1="158" x2="360" y2="168" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="295" y="170" width="130" height="34" rx="6" fill="#FFFFFF" stroke="#8FBF8F" stroke-dasharray="4 3"/>
+  <text x="360" y="191" text-anchor="middle" font-size="10" fill="#2E6B2E">바뀐 경우만 다시 읽기</text>
+  <line x1="360" y1="206" x2="360" y2="216" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="295" y="218" width="130" height="34" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="360" y="239" text-anchor="middle" font-size="10" font-weight="bold" fill="#2E6B2E">답변</text>
+
+  <text x="80" y="270" text-anchor="middle" font-size="9.5" fill="#888">다음 주에도 처음부터</text>
+  <text x="220" y="270" text-anchor="middle" font-size="9.5" fill="#888">~/.dougle/에 남음</text>
+  <text x="360" y="270" text-anchor="middle" font-size="9.5" fill="#888">필요한 파일만 확인</text>
+
+  <rect x="15" y="284" width="410" height="34" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="305" text-anchor="middle" font-size="10.5" fill="#333">기록으로 찾는 시간은 줄이고, 원본이 바뀌었는지는 매번 확인합니다</text>
+</svg>
