@@ -200,10 +200,14 @@ QueryDSL JPA는 JPQL로 변환돼 `EntityManager`에서 실행되므로 JPQL과 
 
 네이티브 SQL이라도 **결과 타입을 엔티티 클래스로 지정**하면 영속 상태가 됩니다.
 
+**`EntityManager`**: `createNativeQuery`의 두 번째 인자로 엔티티 클래스(`Order.class`)를 전달합니다.
+
 ```java
 List<Order> orders = em.createNativeQuery("select * from orders where status = 'PAID'", Order.class)
                        .getResultList();
 ```
+
+**Spring Data JPA**: `nativeQuery = true`인 메서드도 반환 타입이 엔티티면 같은 결과입니다.
 
 ```java
 // Spring Data JPA — 반환 타입이 엔티티면 동일
@@ -227,7 +231,7 @@ List<Order> orders = em.createNativeQuery(sql, Order.class).getResultList();
 List<Object[]> rows = em.createNativeQuery(sql).getResultList();
 ```
 
-④의 결과는 SELECT한 컬럼 순서대로 인덱스로 값을 읽습니다.
+**값 읽기(`EntityManager`)**: ④의 결과는 SELECT한 컬럼 순서대로 인덱스로 값을 읽습니다.
 
 ```java
 List<Object[]> rows = em.createNativeQuery("select id, status from orders where status = 'PAID'")
@@ -239,6 +243,8 @@ for (Object[] row : rows) {
     // row는 값이라 변경해도 UPDATE가 실행되지 않고, 연관관계도 없다
 }
 ```
+
+**Spring Data JPA**: 반환 타입이 엔티티가 아니면, 리포지토리 메서드도 같은 값 배열을 돌려줍니다.
 
 ```java
 // Spring Data JPA — 반환 타입이 엔티티가 아니면 동일하게 값

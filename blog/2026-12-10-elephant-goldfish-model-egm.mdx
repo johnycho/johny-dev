@@ -1,0 +1,695 @@
+---
+slug: elephant-goldfish-model-egm
+title: "대화를 모르는 리뷰어로 설계 문서를 검토하는 EGM"
+authors: [ johnycho ]
+tags: [ ai, opensource ]
+date: 2026-12-10T15:30:00+09:00
+description: "코딩 에이전트 플러그인 EGM(Elephant-Goldfish Model)이 설계를 쓴 세션(코끼리)과 대화 기록 없이 새로 시작한 리뷰어(금붕어)를 나눠 설계 문서의 빠진 가정을 찾는 방법을 리뷰 5단계, 리뷰 루프 종료 조건, 지적 처리 기준, 비용과 함께 그림으로 정리합니다."
+---
+
+<!-- truncate -->
+
+코딩 에이전트와 한참 대화하며 설계 문서를 쓴 뒤 같은 세션에 "이 설계 검토해 줘"라고 하면, 대부분 "잘 정리됐습니다"에 가까운 답을 받게 됩니다. 에이전트는 대화에서 합의한 내용을 기억하고 있어서, 문서에 빠진 내용도 기억으로 채워 읽기 때문입니다. 문서를 쓴 사람이 자기 글의 오타를 잘 못 찾는 것과 같습니다.
+
+[Elephant-Goldfish Model(EGM)](https://github.com/google/elephant-goldfish-model)은 이 문제를 **설계를 작성하는 에이전트와 검토하는 에이전트의 대화 기록을 분리**해서 해결합니다. 프로젝트 맥락을 모두 기억하는 코끼리(Elephant)가 설계 문서를 작성하고, 이전 대화를 전혀 모르는 금붕어(Goldfish)가 새 세션에서 문서와 코드만 읽고 검토합니다. EGM은 Google 저장소에 Apache 2.0으로 공개된 오픈소스 플러그인이고(README에 "공식 지원 Google 제품은 아니다"라고 밝힘), Claude Code, Codex, Antigravity 등 여러 코딩 에이전트에 설치할 수 있습니다. 이름과 발상은 Dave Rensin의 글 [Elephants, Goldfish, and the New Golden Age of Software Engineering](https://medium.com/@drensin/elephants-goldfish-and-the-new-golden-age-of-software-engineering-c33641a48874)에서 왔습니다.
+
+이 글은 다음 순서로 정리합니다.
+
+1. 설계한 세션이 검토하면 보이지 않는 것
+2. 코끼리, 금붕어, 사람의 역할
+3. 스킬 8개와 전체 흐름
+4. 리뷰 5단계
+5. 리뷰 루프가 끝나는 조건
+6. 지적 처리: 고칠지, 반박할지, 사람에게 넘길지
+7. 작은 작업용 egm-lite
+8. 비용
+9. 설치와 첫 실행
+10. 실무 적용 예시
+11. 장점과 한계
+
+서브에이전트, 컨텍스트 같은 용어는 [요즘 AI 용어 글](/blog/ai-concepts-llm-agent-mcp)에서 설명했고, 이 글에 나오는 용어는 [용어 한 줄 정리](#용어-한-줄-정리) 표에 모았습니다.
+
+## 설계한 세션이 검토하면 보이지 않는 것
+
+주문 상태가 바뀌면 외부 시스템에 HTTP로 알려 주는 웹훅 전송 기능을 설계한다고 가정하겠습니다. 에이전트와 대화하면서 "전송에 실패하면 3번까지 재시도하고, 같은 이벤트가 두 번 도착하면 무시한다"고 합의했습니다. 그런데 문서에는 "전송에 실패하면 재시도한다" 한 줄만 들어갔습니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="330" viewBox="0 0 440 330" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="330" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">같은 설계 문서를 누가 검토하나</text>
+
+  <text x="115" y="50" text-anchor="middle" font-size="11" font-weight="bold" fill="#9E3A57">설계한 세션이 검토</text>
+  <text x="325" y="50" text-anchor="middle" font-size="11" font-weight="bold" fill="#2E6B2E">금붕어가 검토(새 세션)</text>
+
+  <rect x="15" y="62" width="200" height="42" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="115" y="78" text-anchor="middle" font-size="9.5" fill="#888">대화 기억</text>
+  <text x="115" y="95" text-anchor="middle" font-size="10" fill="#333">재시도 3회, 중복 도착은 무시</text>
+  <rect x="225" y="62" width="200" height="42" rx="6" fill="#FFFFFF" stroke="#999999" stroke-dasharray="4 3"/>
+  <text x="325" y="78" text-anchor="middle" font-size="9.5" fill="#888">대화 기억</text>
+  <text x="325" y="95" text-anchor="middle" font-size="10" fill="#888">없음</text>
+  <line x1="115" y1="104" x2="115" y2="112" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <line x1="325" y1="104" x2="325" y2="112" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="114" width="200" height="42" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="115" y="130" text-anchor="middle" font-size="9.5" fill="#888">설계 문서</text>
+  <text x="115" y="147" text-anchor="middle" font-size="10" fill="#26508F">"전송에 실패하면 재시도한다"</text>
+  <rect x="225" y="114" width="200" height="42" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="325" y="130" text-anchor="middle" font-size="9.5" fill="#888">설계 문서 + 관련 코드</text>
+  <text x="325" y="147" text-anchor="middle" font-size="10" fill="#26508F">"전송에 실패하면 재시도한다"</text>
+  <line x1="115" y1="156" x2="115" y2="164" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <line x1="325" y1="156" x2="325" y2="164" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="166" width="200" height="42" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="115" y="191" text-anchor="middle" font-size="10" fill="#9E3A57">빈칸을 기억으로 채워 읽음</text>
+  <rect x="225" y="166" width="200" height="42" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="325" y="183" text-anchor="middle" font-size="10" fill="#2E6B2E">문서에 없는 내용을 질문</text>
+  <text x="325" y="199" text-anchor="middle" font-size="9.5" fill="#2E6B2E">몇 번 재시도? 중복 도착은?</text>
+  <line x1="115" y1="208" x2="115" y2="216" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <line x1="325" y1="208" x2="325" y2="216" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="218" width="200" height="34" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="115" y="239" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#9E3A57">누락이 보이지 않음</text>
+  <rect x="225" y="218" width="200" height="34" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="325" y="239" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#2E6B2E">누락을 지적으로 기록</text>
+
+  <rect x="15" y="268" width="410" height="48" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="288" text-anchor="middle" font-size="10.5" fill="#333">금붕어도 문서와 코드는 읽습니다</text>
+  <text x="220" y="305" text-anchor="middle" font-size="10.5" fill="#333">읽지 못하는 것은 설계하며 나눈 대화뿐입니다</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/egm-same-vs-fresh.svg" alt="웹훅 설계 문서의 '전송에 실패하면 재시도한다'를 설계한 세션은 대화에서 합의한 재시도 3회와 중복 무시를 기억으로 채워 읽어 누락을 보지 못하고, 대화 기억이 없는 금붕어는 몇 번 재시도하는지와 중복 도착 처리를 질문해 누락을 지적으로 기록하는 비교" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+앞의 그림 왼쪽처럼 설계한 세션은 문서를 읽을 때 대화에서 합의한 "3회, 중복은 무시"를 기억으로 채웁니다. 그래서 문서에서 빠진 부분이 보이지 않습니다. 오른쪽의 금붕어는 대화 기억이 없으니 문서에 적힌 것만으로 판단하고, "몇 번 재시도하나?", "같은 이벤트가 두 번 오면?"을 지적으로 남깁니다. <mark>금붕어 리뷰의 핵심은 리뷰어가 똑똑해서가 아니라, 문서에 쓰지 않은 내용을 기억으로 채울 수 없다는 데 있습니다.</mark>
+
+EGM 아키텍처 문서([architecture.md](https://github.com/google/elephant-goldfish-model/blob/449cda076143fca87b6696bab59ca2c65d9f309a/docs/designs/architecture.md))는 한 세션이 요구 사항 인터뷰, 설계, 코드 작성을 모두 맡을 때 생기는 문제를 이렇게 설명합니다.
+
+> The model validates its own faulty assumptions instead of detecting errors.
+
+→ 한 세션 안에 추측과 대화의 편향이 쌓이면, 모델이 오류를 찾는 대신 자기 가정을 맞다고 확인해 버린다는 뜻입니다.
+
+README에는 실제 사례도 있습니다. EGM 관리자가 저장소 별 증가량 대시보드 기능을 설계했고, 작성자와 초안을 쓴 에이전트 모두 준비됐다고 판단한 문서에서 금붕어들이 지적 11건을 찾았습니다([리뷰 보고서](https://github.com/n3wth/egm-dashboard/blob/6d60eceabafdaa96fbd2f8184eefac21375c51af/docs/ask-analyst/consolidated_review_report.md)). 그중 두 가지는 다음과 같습니다.
+
+- 계획은 `npm run build`로 변경을 확인한다고 했지만, 그 빌드는 이번에 수정하는 Cloudflare Worker를 묶지 않았습니다. 코드를 읽은 리뷰어가 찾았고, 병합 전 Worker 번들 확인 단계가 계획에 추가됐습니다.
+- 하루에 별 개수 샘플이 중복되거나 잘못 들어온 경우 어느 값을 쓸지 문서에 없었습니다. 문서만 읽은 리뷰어가 찾았고, 날마다 마지막 유효 샘플을 쓰도록 정해졌습니다.
+
+같은 README는 "EGM 리뷰가 코드 리뷰나 테스트를 대신하지는 않는다"고도 밝힙니다. 이 사례에서도 차트 동작이 빠진 문제는 나중에 PR 자동 리뷰가 찾았습니다.
+
+## 코끼리, 금붕어, 사람의 역할
+
+EGM은 일을 세 역할로 나눕니다. 코끼리는 모든 것을 기억하고, 금붕어는 바로 앞 대화도 기억하지 못한다는 비유입니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="300" viewBox="0 0 440 300" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="300" fill="#FFFFFF"/>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">EGM의 세 역할</text>
+
+  <text x="60" y="50" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">역할</text>
+  <text x="190" y="50" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">보는 것</text>
+  <text x="350" y="50" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">하는 일</text>
+
+  <rect x="15" y="60" width="90" height="52" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="60" y="82" text-anchor="middle" font-size="11" font-weight="bold" fill="#26508F">코끼리</text>
+  <text x="60" y="98" text-anchor="middle" font-size="9.5" fill="#26508F">Elephant</text>
+  <rect x="115" y="60" width="150" height="52" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="190" y="82" text-anchor="middle" font-size="10" fill="#333">프로젝트, 요구 사항,</text>
+  <text x="190" y="98" text-anchor="middle" font-size="10" fill="#333">지금까지의 대화</text>
+  <rect x="275" y="60" width="150" height="52" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="350" y="82" text-anchor="middle" font-size="10" fill="#333">문제를 함께 탐색하고</text>
+  <text x="350" y="98" text-anchor="middle" font-size="10" fill="#333">설계 문서 작성</text>
+
+  <rect x="15" y="122" width="90" height="52" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="60" y="144" text-anchor="middle" font-size="11" font-weight="bold" fill="#2E6B2E">금붕어</text>
+  <text x="60" y="160" text-anchor="middle" font-size="9.5" fill="#2E6B2E">Goldfish</text>
+  <rect x="115" y="122" width="150" height="52" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="190" y="144" text-anchor="middle" font-size="10" fill="#333">설계 문서, 관련 코드,</text>
+  <text x="190" y="160" text-anchor="middle" font-size="10" fill="#333">검토 기준(대화는 없음)</text>
+  <rect x="275" y="122" width="150" height="52" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="350" y="144" text-anchor="middle" font-size="10" fill="#333">빠진 가정, 모호한 요구,</text>
+  <text x="350" y="160" text-anchor="middle" font-size="10" fill="#333">구현 위험을 지적</text>
+
+  <rect x="15" y="184" width="90" height="52" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="60" y="214" text-anchor="middle" font-size="11" font-weight="bold" fill="#222222">사람</text>
+  <rect x="115" y="184" width="150" height="52" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="190" y="214" text-anchor="middle" font-size="10" fill="#333">목표와 제약</text>
+  <rect x="275" y="184" width="150" height="52" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="350" y="206" text-anchor="middle" font-size="10" fill="#333">절충안을 고르고</text>
+  <text x="350" y="222" text-anchor="middle" font-size="10" fill="#333">설계를 승인</text>
+
+  <rect x="15" y="250" width="410" height="36" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="273" text-anchor="middle" font-size="10.5" fill="#333">AI는 탐색과 검토를 맡고, 결정과 승인은 사람이 합니다</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/egm-roles.svg" alt="코끼리는 프로젝트와 대화를 보고 설계 문서를 작성하고, 금붕어는 대화 없이 설계 문서와 관련 코드와 검토 기준을 보고 빠진 가정과 위험을 지적하며, 사람은 목표와 제약을 바탕으로 절충안을 고르고 설계를 승인하는 세 역할" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+| 역할 | 보는 것 | 하는 일 |
+|---|---|---|
+| 코끼리(Elephant) | 프로젝트, 요구 사항, 지금까지의 대화 | 사람과 문제를 탐색하고 설계 문서를 작성합니다 |
+| 금붕어(Goldfish) | 설계 문서, 관련 코드, 검토 기준 문서. 이전 대화는 없음 | 빠진 가정, 모호한 요구, 구현 위험을 지적합니다 |
+| 사람 | 목표와 제약 | 절충안을 고르고 설계를 승인합니다 |
+
+금붕어가 "아무것도 모르는 리뷰어"라는 뜻은 아닙니다. 워크플로 문서는 "fresh"가 **대화 컨텍스트가 새것**이라는 뜻이고 근거 없이 검토하라는 뜻이 아니라고 밝힙니다. 금붕어는 설계 문서, 문서가 링크한 파일, 사람이 허용한 참고 자료, 관련 소스 코드를 읽습니다. 빠지는 것은 설계하며 나눈 대화뿐입니다.
+
+<mark>금붕어는 반드시 별도 서브에이전트로 실행됩니다.</mark> Claude Code에서는 `Agent` 도구, Codex에서는 `spawn_agent`로 새 세션을 만듭니다. 서브에이전트를 만들 수 없는 환경이면 EGM은 리뷰를 멈추고 "같은 컨텍스트에서 한 리뷰는 금붕어 리뷰가 아니다"라고 알립니다. 같은 세션에서 역할만 바꿔 검토하면 대화 기억이 그대로 남기 때문입니다.
+
+금붕어마다 어떤 사람으로 행동하고 무엇을 검토할지는 **페르소나 파일**(`agents/*.md`)에 정의돼 있습니다. 예를 들어 `comprehension.md`는 "프로젝트에 막 합류한 팀원", `zoom_out.md`는 "과한 설계를 싫어하는 아키텍트", `implementation_readiness.md`는 "이 문서로 실제 코드를 작성할 테크 리드"로 행동하라고 정합니다. EGM은 새 서브에이전트에게 이 파일을 읽게 해서, 같은 모델이라도 단계마다 다른 관점으로 검토하게 합니다.
+
+모든 페르소나 파일은 같은 공통 규칙으로 시작합니다([comprehension.md](https://github.com/google/elephant-goldfish-model/blob/449cda076143fca87b6696bab59ca2c65d9f309a/agents/comprehension.md)).
+
+> You are a strictly read-only agent. You have NO tools to modify the workspace, write files, or compile code.
+
+→ 금붕어는 읽기만 합니다. 지적을 직접 고치지 않고, 수정은 코끼리와 사람이 결정합니다.
+
+## 스킬 8개와 전체 흐름
+
+EGM은 스킬 8개와 리뷰어 페르소나 파일 10개로 구성됩니다. 아이디어부터 구현 뒤 점검까지 순서대로 사용하면 다음 그림과 같습니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="400" viewBox="0 0 440 400" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="400" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">아이디어에서 구현 뒤 점검까지</text>
+  <text x="125" y="42" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">스킬과 하는 일</text>
+  <text x="350" y="42" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">남는 파일</text>
+
+  <rect x="15" y="50" width="220" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="125" y="66" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F" font-family="Menlo, Consolas, monospace">/egm-brainstorm</text>
+  <text x="125" y="82" text-anchor="middle" font-size="9.5" fill="#333">아이디어 토론, 금붕어가 반론</text>
+  <line x1="237" y1="70" x2="268" y2="70" stroke="#999" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#ah)"/>
+  <rect x="270" y="55" width="160" height="30" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="350" y="74" text-anchor="middle" font-size="9.5" fill="#333" font-family="Menlo, Consolas, monospace">concepts_brief.md</text>
+  <line x1="125" y1="90" x2="125" y2="100" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="102" width="220" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="125" y="118" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F" font-family="Menlo, Consolas, monospace">/egm-draft</text>
+  <text x="125" y="134" text-anchor="middle" font-size="9.5" fill="#333">섹션마다 사람 확인 후 다음 섹션</text>
+  <line x1="237" y1="122" x2="268" y2="122" stroke="#999" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#ah)"/>
+  <rect x="270" y="107" width="160" height="30" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="350" y="126" text-anchor="middle" font-size="9.5" fill="#333" font-family="Menlo, Consolas, monospace">design_draft.md</text>
+  <line x1="125" y1="142" x2="125" y2="152" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="154" width="220" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="125" y="170" text-anchor="middle" font-size="10" font-weight="bold" fill="#2E6B2E" font-family="Menlo, Consolas, monospace">/egm-review</text>
+  <text x="125" y="186" text-anchor="middle" font-size="9.5" fill="#333">금붕어가 5단계로 검토</text>
+  <line x1="237" y1="174" x2="268" y2="174" stroke="#999" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#ah)"/>
+  <rect x="270" y="159" width="160" height="30" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="350" y="178" text-anchor="middle" font-size="9.5" fill="#333">단계별 보고서 5개</text>
+  <line x1="125" y1="194" x2="125" y2="204" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="206" width="220" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="125" y="222" text-anchor="middle" font-size="10" font-weight="bold" fill="#2E6B2E" font-family="Menlo, Consolas, monospace">/egm-resolve</text>
+  <text x="125" y="238" text-anchor="middle" font-size="9.5" fill="#333">지적 분류, 승인한 수정만 반영</text>
+  <line x1="237" y1="226" x2="268" y2="226" stroke="#999" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#ah)"/>
+  <rect x="270" y="211" width="160" height="30" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="350" y="230" text-anchor="middle" font-size="9" fill="#333" font-family="Menlo, Consolas, monospace">goldfish_review_report.md</text>
+  <line x1="125" y1="246" x2="125" y2="256" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="258" width="220" height="40" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="125" y="274" text-anchor="middle" font-size="10" font-weight="bold" fill="#222222">사람이 승인 후 구현</text>
+  <text x="125" y="290" text-anchor="middle" font-size="9.5" fill="#333">코딩 에이전트에게 구현 요청</text>
+  <line x1="237" y1="278" x2="268" y2="278" stroke="#999" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#ah)"/>
+  <rect x="270" y="263" width="160" height="30" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="350" y="282" text-anchor="middle" font-size="9.5" fill="#333">docs/designs/에 보관</text>
+  <line x1="125" y1="298" x2="125" y2="308" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="310" width="220" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="125" y="326" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F" font-family="Menlo, Consolas, monospace">/egm-drift-report</text>
+  <text x="125" y="342" text-anchor="middle" font-size="9.5" fill="#333">보관한 문서와 현재 코드 비교</text>
+  <line x1="237" y1="330" x2="268" y2="330" stroke="#999" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#ah)"/>
+  <rect x="270" y="315" width="160" height="30" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="350" y="334" text-anchor="middle" font-size="9" fill="#333" font-family="Menlo, Consolas, monospace">YYYY-MM-DD_DRIFT_REPORT.md</text>
+
+  <rect x="15" y="362" width="415" height="28" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="222" y="380" text-anchor="middle" font-size="10.5" fill="#333">아무 단계에서나 시작할 수 있습니다(기존 문서는 바로 리뷰)</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/egm-workflow.svg" alt="egm-brainstorm, egm-draft, egm-review, egm-resolve, 사람 승인 후 구현, egm-drift-report 순서와 각 단계가 남기는 concepts_brief.md, design_draft.md, 단계별 보고서, goldfish_review_report.md, docs/designs 보관, 날짜별 드리프트 보고서" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+1. **`/egm-brainstorm`**: 사람과 코끼리가 요구 사항과 절충안을 토론합니다. 방향이 잡히면 금붕어들이 반론을 내고, 합의한 방향을 `concepts_brief.md`에 정리합니다.
+2. **`/egm-draft`**: 브리프를 `design_draft.md`로 옮깁니다. 섹션 하나를 쓸 때마다 멈추고 사람의 확인을 받은 뒤 다음 섹션을 작성합니다.
+3. **`/egm-review`**: 금붕어들이 5단계로 검토합니다. 단계마다 보고서 파일을 작성합니다(자세한 내용은 [리뷰 5단계](#리뷰-5단계) 섹션).
+4. **`/egm-resolve`**: 코끼리가 지적을 하나씩 분류하고, 사람이 승인한 수정만 문서에 반영합니다.
+5. **사람이 승인한 뒤 구현**: 승인한 설계는 `docs/designs/`에 보관하고 코딩 에이전트에게 구현을 맡깁니다.
+6. **`/egm-drift-report`**: 시간이 지난 뒤 보관한 문서와 현재 코드를 비교해, 차이를 `YYYY-MM-DD_DRIFT_REPORT.md`에 씁니다. 차이마다 문서를 고칠지 코드를 고칠지 사람이 정합니다.
+
+나머지 스킬 두 개는 다음과 같습니다.
+
+| 스킬 | 사용하는 경우 |
+|---|---|
+| `/egm-bootstrap` | 문서가 없는 기존 코드베이스의 설계 문서를 만들거나 갱신할 때 |
+| `/egm-lite` | 리팩터링, 버그 수정, 명세 일부 수정처럼 정식 설계 문서까지는 필요 없는 작은 작업 |
+| `/egm-review-loop` | 리뷰어와 검토 기준을 직접 선택해 반복 검토할 때. 설계 문서가 아닌 문서에도 사용합니다 |
+
+<mark>모든 단계를 순서대로 밟을 필요는 없습니다.</mark> 이미 설계 문서나 PR 계획이 있으면 `/egm-review`부터 시작하면 됩니다. 또 EGM은 긴 초안이나 보고서를 대화창에 붙여 넣지 않고 항상 파일로 쓴 뒤 경로만 알려 줍니다. 대화창에 긴 문서를 쏟아내면 대화 기록이 길어지고 사람도 읽기 어렵기 때문입니다.
+
+## 리뷰 5단계
+
+`/egm-review`는 단계 5부터 9까지 다섯 단계를 차례로 실행합니다(번호가 5부터인 것은 앞의 브레인스토밍, 초안 단계에 이어 붙인 번호입니다). 단계마다 다른 관점의 금붕어를 새로 실행합니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="400" viewBox="0 0 440 400" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="400" fill="#FFFFFF"/>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">egm-review의 5단계</text>
+  <text x="60" y="48" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">단계</text>
+  <text x="215" y="48" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">금붕어와 보는 관점</text>
+  <text x="372" y="48" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">읽는 범위</text>
+
+  <rect x="15" y="58" width="90" height="50" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="60" y="79" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">5단계</text>
+  <text x="60" y="95" text-anchor="middle" font-size="9.5" fill="#26508F">처음 조망</text>
+  <rect x="112" y="58" width="206" height="50" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="215" y="79" text-anchor="middle" font-size="9.5" fill="#333" font-family="Menlo, Consolas, monospace">zoom-out, inventive-catalyst</text>
+  <text x="215" y="95" text-anchor="middle" font-size="9.5" fill="#555">과한 설계, 재사용, 숨은 모순</text>
+  <rect x="325" y="58" width="100" height="50" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="375" y="79" text-anchor="middle" font-size="9.5" fill="#333">문서 전체</text>
+  <text x="375" y="95" text-anchor="middle" font-size="9.5" fill="#333">+ 참고 자료</text>
+
+  <rect x="15" y="116" width="90" height="50" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="60" y="137" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">6단계</text>
+  <text x="60" y="153" text-anchor="middle" font-size="9.5" fill="#26508F">이해도</text>
+  <rect x="112" y="116" width="206" height="50" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="215" y="137" text-anchor="middle" font-size="9.5" fill="#333" font-family="Menlo, Consolas, monospace">comprehension</text>
+  <text x="215" y="153" text-anchor="middle" font-size="9.5" fill="#555">문서를 자기 말로 요약해 보기</text>
+  <rect x="325" y="116" width="100" height="50" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="375" y="137" text-anchor="middle" font-size="9.5" fill="#222222">문서만</text>
+  <text x="375" y="153" text-anchor="middle" font-size="9.5" fill="#222222">(참고 자료 없음)</text>
+
+  <rect x="15" y="174" width="90" height="50" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="60" y="195" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">7단계</text>
+  <text x="60" y="211" text-anchor="middle" font-size="9.5" fill="#26508F">비판</text>
+  <rect x="112" y="174" width="206" height="50" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="215" y="195" text-anchor="middle" font-size="9.5" fill="#333" font-family="Menlo, Consolas, monospace">design, structural, style</text>
+  <text x="215" y="211" text-anchor="middle" font-size="9.5" fill="#555">설계 위험, 문서 구조, 문장</text>
+  <rect x="325" y="174" width="100" height="50" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="375" y="195" text-anchor="middle" font-size="9.5" fill="#333">기능 명세 부분</text>
+  <text x="375" y="211" text-anchor="middle" font-size="9.5" fill="#333">+ 참고 자료</text>
+
+  <rect x="15" y="232" width="90" height="50" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="60" y="253" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">8단계</text>
+  <text x="60" y="269" text-anchor="middle" font-size="9.5" fill="#26508F">중간 조망</text>
+  <rect x="112" y="232" width="206" height="50" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="215" y="253" text-anchor="middle" font-size="9.5" fill="#333" font-family="Menlo, Consolas, monospace">zoom-out</text>
+  <text x="215" y="269" text-anchor="middle" font-size="9.5" fill="#555">6, 7단계 뒤 추가된 내용 점검</text>
+  <rect x="325" y="232" width="100" height="50" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="375" y="253" text-anchor="middle" font-size="9.5" fill="#333">문서 전체</text>
+  <text x="375" y="269" text-anchor="middle" font-size="9.5" fill="#333">+ 참고 자료</text>
+
+  <rect x="15" y="290" width="90" height="50" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="60" y="311" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">9단계</text>
+  <text x="60" y="327" text-anchor="middle" font-size="9.5" fill="#26508F">구현 준비</text>
+  <rect x="112" y="290" width="206" height="50" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="215" y="306" text-anchor="middle" font-size="9" fill="#333" font-family="Menlo, Consolas, monospace">implementation-readiness,</text>
+  <text x="215" y="319" text-anchor="middle" font-size="9" fill="#333" font-family="Menlo, Consolas, monospace">codebase-details, style</text>
+  <text x="215" y="334" text-anchor="middle" font-size="9.5" fill="#555">바로 구현 가능한지, 코드와 맞는지</text>
+  <rect x="325" y="290" width="100" height="50" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="375" y="311" text-anchor="middle" font-size="9.5" fill="#333">구현 계획 부분</text>
+  <text x="375" y="327" text-anchor="middle" font-size="9.5" fill="#333">+ 참고 자료</text>
+
+  <rect x="15" y="354" width="410" height="34" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="375" text-anchor="middle" font-size="10.5" fill="#333">단계마다 보고서 파일을 작성하고, 다음 진행은 사람이 정합니다</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/egm-review-stages.svg" alt="5단계 처음 조망, 6단계 이해도, 7단계 비판, 8단계 중간 조망, 9단계 구현 준비의 리뷰어와 보는 관점, 그리고 6단계만 참고 자료 없이 문서만 읽는다는 읽는 범위 비교" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+| 단계 | 금붕어 | 보는 관점 | 읽는 범위 |
+|---|---|---|---|
+| 5. 처음 조망 | `zoom-out`, `inventive-catalyst` | 지금 필요 없는 기능을 만들지 않는지(YAGNI), 기존 코드를 재사용할 수 있는지, "처리량을 올리려면 내구성을 포기해야 한다" 같은 섣부른 타협이 없는지 | 문서 전체 + 참고 자료 |
+| 6. 이해도 | `comprehension` | 새로 합류한 팀원이 문서만 읽고 이해할 수 있는지 | 문서만 |
+| 7. 비판 | `design`, `structural`, `style` | 설계 위험과 확장성, 문서 구조와 제목 체계, 문장의 간결함 | 기능 명세 부분 + 참고 자료 |
+| 8. 중간 조망 | `zoom-out` | 6, 7단계 지적을 반영하며 추가된 내용이 설계를 과하게 만들지 않았는지 | 문서 전체 + 참고 자료 |
+| 9. 구현 준비 | `implementation-readiness`, `codebase-details`, `style` | 구현자가 설계 결정을 따로 내리지 않고 바로 코드를 쓸 수 있는지, 문서가 실제 코드와 맞는지 | 구현 계획 부분 + 참고 자료 |
+
+리뷰를 시작하면 EGM은 문서에서 `## Detailed Implementation Plan`이나 `## Implementation Plan` 같은 제목을 찾아, 그 위를 **기능 명세 부분**, 그 아래를 **구현 계획 부분**으로 나눕니다. 7단계는 기능 명세만, 9단계는 구현 계획만 봅니다. 구현 계획이 없는 문서는 5단계부터 8단계까지만 실행합니다.
+
+<mark>6단계가 다른 단계와 다른 점은 **참고 자료 없이 문서만** 읽는다는 것입니다.</mark> 문서가 혼자서도 이해되는지 시험하기 위해서입니다. 이 리뷰어는 지적 목록보다 **문서를 자기 말로 요약한 내용**을 먼저 작성합니다([comprehension.md](https://github.com/google/elephant-goldfish-model/blob/449cda076143fca87b6696bab59ca2c65d9f309a/agents/comprehension.md)).
+
+> A list of undefined terms does not find a document whose terms are all defined but whose parts do not connect. The paraphrase does.
+
+→ 용어가 모두 정의돼 있어도 각 부분이 서로 이어지지 않는 문서는 "정의 안 된 용어 목록"으로는 찾을 수 없고, 요약을 작성해 봐야 나타난다는 뜻입니다. 작성자는 요약을 자기 의도와 비교하고, 요약이 틀렸으면 그 자체를 지적으로 봅니다. 요약을 쓸 수 없는 섹션은 가장 높은 등급인 Blocker로 보고합니다.
+
+리뷰를 시작할 때 실행 방식을 네 가지 중에서 선택합니다.
+
+| 실행 방식 | 동작 |
+|---|---|
+| 단계마다 멈추는 리뷰(기본값) | 5단계부터 9단계까지 실행하고, 단계가 끝날 때마다 다음 단계로 갈지, 문서를 먼저 고칠지, 멈출지 묻습니다 |
+| 통합 보고서 | 멈추지 않고 다섯 단계를 모두 실행한 뒤 `consolidated_review_report.md` 하나로 정리합니다 |
+| 기능 명세만 | 구현은 빼고 5단계부터 8단계까지만 실행합니다 |
+| 구현 계획만 | 9단계만 실행합니다 |
+
+통합 보고서는 지적을 Blocker(🔴), Major(🟡), Nit(🟢) 세 등급으로 묶고, 원래 지적과 정리된 작업 항목을 연결하는 대응표를 붙입니다. Blocker와 Major에는 문서 경로와 섹션 제목이나 짧은 인용을 근거로 달고, 근거를 못 찾으면 "unverified"라고 표시합니다.
+
+## 리뷰 루프가 끝나는 조건
+
+단계마다 멈추는 리뷰에서 7단계와 9단계는 한 번 검토하고 끝나지 않고, `egm-review-loop`로 같은 단계를 여러 라운드 반복합니다. 라운드마다 그 단계의 리뷰어 3명을 다시 새 세션으로 실행합니다. 지적이 0건이 될 때까지 반복하면 끝나지 않으므로, EGM은 종료 조건을 따로 정해 두었습니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="410" viewBox="0 0 440 410" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="410" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">리뷰 루프가 끝나는 조건</text>
+
+  <rect x="30" y="46" width="190" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="125" y="62" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">라운드 시작</text>
+  <text x="125" y="78" text-anchor="middle" font-size="9.5" fill="#26508F">리뷰어 3명을 새 세션으로 실행</text>
+  <line x1="125" y1="86" x2="125" y2="98" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="30" y="100" width="190" height="40" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="125" y="116" text-anchor="middle" font-size="10" fill="#333">처리되지 않은 Blocker나</text>
+  <text x="125" y="131" text-anchor="middle" font-size="10" fill="#333">Major 지적이 있나?</text>
+
+  <line x1="220" y1="120" x2="248" y2="120" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="232" y="114" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">N</text>
+  <rect x="250" y="100" width="175" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="337" y="124" text-anchor="middle" font-size="10" fill="#2E6B2E">깨끗한 라운드</text>
+  <line x1="337" y1="140" x2="337" y2="166" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="250" y="168" width="175" height="40" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="337" y="192" text-anchor="middle" font-size="10" fill="#333">연속 두 번째인가?</text>
+  <line x1="337" y1="208" x2="337" y2="236" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="345" y="226" text-anchor="start" font-size="10" font-weight="bold" fill="#333">Y</text>
+  <rect x="250" y="238" width="175" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="337" y="262" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#2E6B2E">수렴: 다음 단계로</text>
+  <polyline points="425,188 433,188 433,66 222,66" fill="none" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="421" y="160" text-anchor="end" font-size="10" font-weight="bold" fill="#333">N</text>
+
+  <line x1="125" y1="140" x2="125" y2="166" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="133" y="158" text-anchor="start" font-size="10" font-weight="bold" fill="#333">Y</text>
+  <rect x="30" y="168" width="190" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="125" y="184" text-anchor="middle" font-size="10" fill="#26508F">egm-resolve로 지적 처리,</text>
+  <text x="125" y="199" text-anchor="middle" font-size="10" fill="#26508F">승인한 수정 반영</text>
+  <line x1="125" y1="208" x2="125" y2="236" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="30" y="238" width="190" height="40" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="125" y="254" text-anchor="middle" font-size="10" fill="#333">5라운드에 도달했거나</text>
+  <text x="125" y="269" text-anchor="middle" font-size="10" fill="#333">수정이 새 지적을 낳았나?</text>
+  <polyline points="30,258 15,258 15,66 28,66" fill="none" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="21" y="248" text-anchor="start" font-size="10" font-weight="bold" fill="#333">N</text>
+
+  <line x1="125" y1="278" x2="125" y2="304" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="133" y="296" text-anchor="start" font-size="10" font-weight="bold" fill="#333">Y</text>
+  <rect x="30" y="306" width="395" height="44" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="227" y="324" text-anchor="middle" font-size="10" font-weight="bold" fill="#222222">남은 지적을 정리해 사람에게 질문</text>
+  <text x="227" y="340" text-anchor="middle" font-size="9.5" fill="#222222">그대로 진행, 라운드 계속, 초안 작성으로 되돌리기 중 선택</text>
+
+  <rect x="15" y="362" width="410" height="36" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="385" text-anchor="middle" font-size="10.5" fill="#333">새 리뷰어는 매번 다른 곳을 보므로 깨끗한 라운드가 두 번 필요합니다</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/egm-review-loop.svg" alt="라운드마다 리뷰어 3명을 새로 실행하고, 처리되지 않은 Blocker나 Major가 없는 깨끗한 라운드가 연속 두 번이면 수렴하며, 지적이 있으면 egm-resolve로 처리한 뒤 5라운드 도달이나 수정이 새 지적을 낳으면 사람에게 묻는 흐름" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+- **깨끗한 라운드**: 처리되지 않은 Blocker나 Major 지적이 하나도 없는 라운드입니다. Nit(사소한 지적)는 막지 않습니다. 리뷰어가 하나라도 실행에 실패하면 깨끗한 라운드가 아닙니다.
+- **수렴**: 깨끗한 라운드가 **연속 두 번** 나오면 다음 단계를 진행합니다.
+- **상한**: 5라운드에 도달하면 멈춥니다.
+- **churn**: 이번 라운드의 새 지적이 앞에서 반영한 수정 위치에 있고, 그 수정을 되돌리면 지적이 사라지는 경우입니다. 수정이 새 문제를 만들고 있다는 신호라 멈춥니다.
+
+상한이나 churn으로 멈추면 남은 지적을 등급별로 정리한 뒤, 그대로 진행할지, 라운드를 계속할지, 문서를 초안 작성 단계부터 다시 진행할지 사람에게 묻습니다.
+
+<mark>깨끗한 라운드가 한 번이 아니라 두 번 필요한 이유는, 새 리뷰어가 매번 문서의 다른 곳을 보기 때문입니다.</mark> 스킬 문서도 "다음 새 리뷰어가 같은 글에서 다른 누락을 찾을 수 있으므로 한 번으로는 부족하다"고 설명합니다. 반대로 지적이 0건인 라운드는 문서가 좋아져도 드물기 때문에, 0건을 종료 조건으로 삼지 않습니다.
+
+이미 결론이 난 지적이 반복되지 않게 하는 규칙도 있습니다. 반박했거나 위험을 감수하기로 기록한 지적은 "결론 남(settled)" 목록으로 관리하고, 새 리뷰어가 같은 위치에서 같은 문제를 다시 지적해도 다시 열지 않습니다. 반대로 **수정한 지적**은 결론 난 것으로 보지 않습니다. 같은 문제가 다시 지적되면 수정이 실패했거나 나중 수정이 문제를 되살린 것이라 다시 엽니다.
+
+## 지적 처리: 고칠지, 반박할지, 사람에게 넘길지
+
+금붕어의 지적이 모두 맞지는 않습니다. 대화 기록이 없으니, 문서 밖에서 이미 정한 사항을 모르고 지적하기도 합니다. `/egm-resolve`는 코끼리가 지적마다 네 분류 중 하나를 붙이게 합니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="320" viewBox="0 0 440 320" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="320" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">egm-resolve가 지적을 나누는 기준</text>
+
+  <rect x="130" y="40" width="180" height="34" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="220" y="61" text-anchor="middle" font-size="10.5" fill="#333">지적 내용이 맞나?</text>
+  <polyline points="170,74 170,88 115,88 115,104" fill="none" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="142" y="84" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">Y</text>
+  <polyline points="270,74 270,88 325,88 325,104" fill="none" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="298" y="84" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">N</text>
+
+  <rect x="20" y="106" width="190" height="40" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="115" y="130" text-anchor="middle" font-size="10" fill="#333">사소한 지적(Nit)인가?</text>
+  <rect x="230" y="106" width="190" height="40" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="325" y="122" text-anchor="middle" font-size="10" fill="#333">리뷰어도 읽을 수 있는</text>
+  <text x="325" y="137" text-anchor="middle" font-size="10" fill="#333">근거가 있나?</text>
+
+  <polyline points="80,146 80,158 61,158 61,174" fill="none" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="70" y="154" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">Y</text>
+  <polyline points="150,146 150,158 167,158 167,174" fill="none" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="158" y="154" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">N</text>
+  <polyline points="290,146 290,158 273,158 273,174" fill="none" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="281" y="154" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">Y</text>
+  <polyline points="360,146 360,158 377,158 377,174" fill="none" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="368" y="154" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">N</text>
+
+  <rect x="12" y="176" width="98" height="60" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="61" y="196" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">DECLINE</text>
+  <text x="61" y="212" text-anchor="middle" font-size="9.5" fill="#555">기록만 하고</text>
+  <text x="61" y="226" text-anchor="middle" font-size="9.5" fill="#555">고치지 않음</text>
+  <rect x="118" y="176" width="98" height="60" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="167" y="196" text-anchor="middle" font-size="10" font-weight="bold" fill="#2E6B2E">PROPOSE FIX</text>
+  <text x="167" y="212" text-anchor="middle" font-size="9.5" fill="#2E6B2E">수정안을 만들고</text>
+  <text x="167" y="226" text-anchor="middle" font-size="9.5" fill="#2E6B2E">승인 후 반영</text>
+  <rect x="224" y="176" width="98" height="60" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="273" y="196" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">CONTEST</text>
+  <text x="273" y="212" text-anchor="middle" font-size="9.5" fill="#26508F">파일, 심볼을</text>
+  <text x="273" y="226" text-anchor="middle" font-size="9.5" fill="#26508F">근거로 반박</text>
+  <rect x="330" y="176" width="98" height="60" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="379" y="196" text-anchor="middle" font-size="10" font-weight="bold" fill="#222222">ESCALATE</text>
+  <text x="379" y="212" text-anchor="middle" font-size="9.5" fill="#222222">고치지 않고</text>
+  <text x="379" y="226" text-anchor="middle" font-size="9.5" fill="#222222">사람에게 넘김</text>
+
+  <rect x="15" y="254" width="410" height="52" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="275" text-anchor="middle" font-size="10.5" fill="#333">"의도한 것"은 근거가 아닙니다</text>
+  <text x="220" y="293" text-anchor="middle" font-size="10.5" fill="#333">이해도 지적은 반박하지 않고 문서를 보완합니다</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/egm-resolve-categories.svg" alt="지적이 맞으면 Nit 여부에 따라 DECLINE과 PROPOSE FIX로, 틀리면 리뷰어도 읽을 수 있는 근거 여부에 따라 CONTEST와 ESCALATE로 나누는 판단 흐름" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+| 분류 | 조건 | 처리 |
+|---|---|---|
+| `PROPOSE FIX` | 지적이 맞음 | 문서 수정안을 만들고, 사람이 승인하면 반영합니다 |
+| `DECLINE` | 지적은 맞지만 Nit | 기록만 하고 고치지 않습니다. 고칠 가치가 있으면 `PROPOSE FIX`로 바꿔도 됩니다 |
+| `CONTEST` | 지적이 틀렸고, 리뷰어도 읽을 수 있는 근거가 있음 | 파일과 심볼, 또는 문서에 기록된 결정을 근거로 반박합니다 |
+| `ESCALATE` | 지적이 틀렸지만, 근거가 리뷰어가 읽을 수 없는 곳에 있음 | 고치지 않고 사람에게 넘깁니다. 예: 팀 관례, 말로 정한 결정 |
+
+분류할 때 지키는 규칙이 있습니다([egm-resolve SKILL.md](https://github.com/google/elephant-goldfish-model/blob/449cda076143fca87b6696bab59ca2c65d9f309a/skills/egm-resolve/SKILL.md)).
+
+- **반박은 확인할 수 있어야 합니다.** "의도한 것이다"는 근거가 아닙니다. 리뷰어가 읽을 수 있는 근거를 댈 수 없으면 `ESCALATE`나 `PROPOSE FIX`를 선택합니다.
+- **리뷰어를 만족시키려고만 내용을 추가하지 않습니다.** 사람 독자에게 필요한 맥락이면 문서에 넣고, 대화 기록이 없는 서브에이전트에게만 필요한 맥락이면 `ESCALATE`합니다.
+- **이해도 지적은 반박하지 않습니다.** 새 독자가 따라오지 못했다면 문서에 맥락이 빠진 것입니다.
+- **등급을 바꾸지 않습니다.** Blocker가 실제로는 Nit라고 생각되면 등급을 낮추지 말고 `CONTEST`합니다.
+
+<mark>코끼리는 지적을 받아들일지 스스로 판단하되, 근거를 댈 수 없으면 사람에게 넘깁니다.</mark> 그래서 `ESCALATE`로 분류된 지적은 대화에서 가장 먼저 보여 줍니다.
+
+## 작은 작업용 egm-lite
+
+버그 수정 하나에 브레인스토밍, 초안, 5단계 리뷰를 모두 하면 과합니다. <mark>`/egm-lite`는 같은 코끼리와 금붕어 구분을 작은 작업용 5단계로 줄였습니다.</mark> 단계는 사람이 명령어(`checklist`, `exec`, `review`)를 입력해야 다음으로 넘어갑니다.
+
+| 단계 | 하는 사람 | 내용 |
+|---|---|---|
+| 1. 비판적 검토 | 코끼리 | 코드를 고치지 않고, 관련 파일, 호출하는 쪽, 테스트를 읽은 뒤 접근 방식에 회의적인 질문을 던집니다. 대안이 여럿이면 `egm_lite_alternatives.md`에 정리합니다 |
+| 2. 체크리스트와 명세 검토 | 코끼리, 금붕어 | `checklist` 입력 시 실행 계획을 `egm_lite_checklist.md`에 쓰고, `goldfish` 입력 시 금붕어가 계획을 검토합니다 |
+| 3. 실행 | 코끼리 | `exec` 입력 시 체크리스트대로 구현합니다 |
+| 4. diff 검토 | 금붕어 | 새 서브에이전트가 변경된 코드를 검토합니다. 지적이 하나라도 있으면 지적만 작성하고, 0건일 때만 `[✅ LGTM]`이라고 답합니다 |
+| 5. 지적 정리 | 코끼리 | 금붕어의 지적을 사람과 함께 처리합니다 |
+
+4단계의 diff 검토는 "지적이 있으면서 LGTM이라고 답하는 것"을 막습니다. 문제를 몇 개 찾고도 "전반적으로 좋다"고 덧붙이면 사람이 지적을 가볍게 넘기기 쉽기 때문입니다.
+
+## 비용
+
+금붕어는 모두 별도 세션이므로, 리뷰어 수만큼 문서와 코드를 따로 읽고 토큰을 따로 사용합니다. EGM FAQ([faq.md](https://github.com/google/elephant-goldfish-model/blob/449cda076143fca87b6696bab59ca2c65d9f309a/docs/faq.md))가 밝힌 리뷰어 수와 실측값은 다음과 같습니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="290" viewBox="0 0 440 290" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="290" fill="#FFFFFF"/>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">리뷰 한 번에 실행하는 금붕어 수(최소)</text>
+
+  <text x="140" y="52" text-anchor="end" font-size="10" fill="#333">구현 계획 없는 설계</text>
+  <text x="140" y="66" text-anchor="end" font-size="9" fill="#888">5~8단계, 한 번씩</text>
+  <rect x="150" y="44" width="140" height="24" rx="3" fill="#D6E4FB" stroke="#4C7FE0"/>
+  <text x="298" y="61" text-anchor="start" font-size="10.5" font-weight="bold" fill="#26508F">7명</text>
+
+  <text x="140" y="98" text-anchor="end" font-size="10" fill="#333">구현 계획 있는 설계</text>
+  <text x="140" y="112" text-anchor="end" font-size="9" fill="#888">5~9단계, 한 번씩</text>
+  <rect x="150" y="90" width="200" height="24" rx="3" fill="#D6E4FB" stroke="#4C7FE0"/>
+  <text x="358" y="107" text-anchor="start" font-size="10.5" font-weight="bold" fill="#26508F">10명</text>
+
+  <text x="140" y="144" text-anchor="end" font-size="10" fill="#333">단계마다 멈추는 리뷰</text>
+  <text x="140" y="158" text-anchor="end" font-size="9" fill="#888">7, 9단계는 루프 반복</text>
+  <rect x="150" y="136" width="200" height="24" rx="3" fill="#FBDCE4" stroke="#D06A86"/>
+  <rect x="350" y="136" width="70" height="24" rx="3" fill="#FFFFFF" stroke="#D06A86" stroke-dasharray="4 3"/>
+  <text x="385" y="153" text-anchor="middle" font-size="10" font-weight="bold" fill="#9E3A57">10명+</text>
+
+  <line x1="150" y1="172" x2="420" y2="172" stroke="#CCCCCC"/>
+  <text x="150" y="186" text-anchor="middle" font-size="9" fill="#888">0</text>
+  <text x="250" y="186" text-anchor="middle" font-size="9" fill="#888">5</text>
+  <text x="350" y="186" text-anchor="middle" font-size="9" fill="#888">10</text>
+
+  <rect x="15" y="200" width="410" height="76" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="220" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">Claude Code 실측 1회(2026-11-15, 리뷰어 6명)</text>
+  <text x="220" y="240" text-anchor="middle" font-size="10" fill="#333">리뷰어 1명당 20,196~38,044 토큰, 27~44초</text>
+  <text x="220" y="258" text-anchor="middle" font-size="10" fill="#333">합계 176,520 토큰(메인 세션 사용량 제외)</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/egm-review-cost.svg" alt="구현 계획 없는 설계는 리뷰어 7명, 구현 계획 있는 설계는 10명, 단계마다 멈추는 리뷰는 10명 이상이고, Claude Code 실측 1회에서 리뷰어 6명이 리뷰어당 20,196에서 38,044 토큰, 합계 176,520 토큰을 쓴 막대 비교" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+- 통합 보고서 방식으로 다섯 단계를 한 번씩 실행하면 리뷰어 10명이 실행됩니다. 구현 계획이 없는 설계는 5단계부터 8단계까지만 실행하므로 7명입니다.
+- 단계마다 멈추는 리뷰는 7, 9단계를 리뷰 루프로 반복하므로 10명보다 많아지고, 몇 명이 될지는 라운드마다 사람이 무엇을 선택하는지에 달렸습니다.
+- 리뷰어 중간 정리 역할(`egm-synthesizer`)을 사용하는 환경에서는 정리 역할이 추가되고, 실패한 리뷰어는 한 번 다시 실행되므로 위 숫자는 최소값입니다.
+- 6단계를 뺀 모든 단계의 리뷰어가 참고 자료를 읽으므로, 설계 문서와 참고 자료가 길수록 리뷰어마다 비용이 늘어납니다.
+
+Claude Code 2.1.325에서 구현 계획이 없는 169줄짜리 설계를 통합 보고서 방식으로 리뷰한 실측(2026-11-15, 1회)에서는 리뷰어 6명이 리뷰어당 20,196\~38,044 토큰, 합계 176,520 토큰을 썼습니다. 메인 세션은 Opus 5.5, 리뷰어는 직접 Sonnet으로 지정했습니다. 이 기록에는 메인 세션의 토큰과 전체 소요 시간이 없고, 금액으로 환산한 기록도 없습니다. 당시 버전은 5단계에 `inventive-catalyst`가 추가되기 전이라 리뷰어가 6명이었습니다.
+
+<mark>EGM 리뷰는 설계 결정 하나에 수십만 토큰을 사용하는 도구이므로, 되돌리기 어려운 설계에 쓰는 것이 맞습니다.</mark> 워크플로 문서도 결정의 중요도에 맞춰 리뷰 깊이를 정하라고 권하고, FAQ는 작고 잘 이해한 변경에는 `/egm-lite`나 평소 작업 방식을 사용하라고 안내합니다.
+
+구독 요금제처럼 사용량 한도가 있으면 리뷰 도중 한도에 도달할 수 있습니다. FAQ에는 Claude Cowork에서 브레인스토밍, 초안, 리뷰를 이어서 실행하다 리뷰 8단계에서 한도에 도달한 기록이 있습니다. 이때는 나중에 `/egm-review`의 `Step` 입력으로 남은 단계를 하나씩(예: `8`, `9`) 실행하면 됩니다.
+
+## 설치와 첫 실행
+
+Claude Code에서는 마켓플레이스를 추가한 뒤 플러그인을 설치합니다. <mark>설치 후 새 세션을 시작해야 스킬이 보입니다.</mark>
+
+```bash
+claude plugin marketplace add google/elephant-goldfish-model
+claude plugin install egm@egm
+```
+
+Claude Code와 Antigravity CLI에서는 명령어 앞에 `/egm:`을 붙입니다. Codex는 스킬 선택 창에서 선택합니다.
+
+```text
+# 이미 있는 설계 문서나 PR 계획을 바로 리뷰
+/egm:egm-review docs/designs/webhooks.md
+
+# 아이디어부터 시작
+/egm:egm-brainstorm 이 프로젝트에 웹훅 전송 기능을 추가하고 싶어
+/egm:egm-draft
+/egm:egm-review design_draft.md
+
+# 구현 뒤 문서와 코드 차이 확인
+/egm:egm-drift-report docs/designs/
+```
+
+`/egm:egm-review`를 실행하면 먼저 참고할 파일을 추가로 줄지 묻습니다. 문서가 링크한 작업 폴더 안 파일은 자동으로 포함하고, 작업 폴더 밖 파일이나 URL은 목록을 보여 준 뒤 포함할지 묻습니다. 일부 리뷰어는 URL을 열 수 없어서, 허용한 URL은 페이지를 파일로 저장해 그 경로를 넘깁니다.
+
+## 실무 적용 예시
+
+Spring Boot로 만든 주문 서비스에 [첫 섹션](#설계한-세션이-검토하면-보이지-않는-것)에서 본 웹훅 전송 기능을 추가하는 경우를 가정합니다. 지적 내용과 건수는 설명을 위한 가정입니다.
+
+**상황**: 에이전트와 30분 정도 대화하며 `docs/designs/order-webhook.md`를 썼습니다. 대화에서는 "트랜잭션 커밋 후에 전송한다", "실패하면 3회 재시도한다", "수신 측이 이벤트 ID로 중복을 거른다"를 합의했습니다. 같은 세션에 검토를 맡기면 "잘 정리됐다"는 답을 받습니다.
+
+**진행**: 새 세션이 아니라 금붕어가 검토하도록 EGM 리뷰를 실행하고, 기존 이벤트 발행 코드를 참고 자료로 넘깁니다.
+
+```text
+/egm:egm-review docs/designs/order-webhook.md
+> 참고 파일: src/main/java/.../order/OrderEventPublisher.java
+> 실행 방식: 단계마다 멈추는 리뷰
+```
+
+**결과(가정)**: 단계별로 다음과 같은 지적이 나올 수 있습니다.
+
+| 단계 | 지적 예시 | 처리 |
+|---|---|---|
+| 5. 처음 조망 | 이미 있는 `OrderEventPublisher`를 쓰지 않고 새 발행 경로를 만듭니다 | `PROPOSE FIX`: 기존 발행 코드를 재사용하도록 수정 |
+| 6. 이해도 | 요약에 "주문 저장과 같은 트랜잭션에서 전송한다"고 썼습니다. 문서에 전송 시점이 없어서 반대로 이해한 것입니다 | `PROPOSE FIX`: "커밋 후 전송" 문장 추가 |
+| 7. 비판 | 재시도 횟수와 간격, 최종 실패 후 처리가 없습니다 | `PROPOSE FIX`: 3회 재시도, 이후 실패 테이블 기록 추가 |
+| 7. 비판 | 수신 측 중복 처리를 믿을 근거가 없습니다 | `ESCALATE`: 수신 팀과 말로 합의한 내용이라 사람이 판단 |
+| 9. 구현 준비 | 이벤트 ID를 어떤 값으로 만드는지 정하지 않아 구현자가 결정해야 합니다 | `PROPOSE FIX`: 주문 ID와 상태 변경 순번으로 정의 |
+
+6단계 지적이 대표적입니다. 대화에서는 "커밋 후 전송"을 합의했지만 문서에 적지 않았고, 요약을 써 본 금붕어가 반대로 이해하면서 빠진 문장이 드러났습니다. `ESCALATE`로 넘어온 수신 측 중복 처리는 사람이 수신 팀 문서 링크를 설계에 추가하는 것으로 정리합니다. 이와 같은 결정은 사람이 알고 있고 코끼리는 근거를 댈 수 없는 내용이기 때문입니다.
+
+**달라지는 점**: <mark>같은 세션의 검토에서 "잘 정리됐다"로 놓쳤을 빈칸들이 구현 전에 문서에 들어갑니다.</mark> 사람은 지적을 직접 찾는 대신, 보고서를 읽고 분류가 맞는지 확인하는 데 시간을 사용합니다. 다만 이 설계 하나에 리뷰어 10명 이상의 토큰이 들어가므로, 재시도 정책처럼 운영 장애로 이어질 수 있는 설계에만 사용하고 단순 필드 추가는 `/egm-lite`로 처리하는 식으로 나눠 사용하는 것이 좋습니다.
+
+## 장점과 한계
+
+**장점**
+
+- **확인 편향을 구조로 막습니다.** "다시 한번 꼼꼼히 봐 줘"라고 부탁하는 대신, 대화 기억이 없는 세션이 검토하게 만들어 기억으로 빈칸을 채우는 일을 없앱니다.
+- **리뷰가 끝나는 조건이 정해져 있습니다.** 연속 두 번 깨끗한 라운드, 5라운드 상한, churn 감지로 지적이 끝없이 이어지는 상황을 막습니다.
+- **지적을 무조건 받아들이지 않습니다.** 네 분류와 "반박은 확인할 수 있어야 한다" 규칙으로, 리뷰어를 만족시키려고 문서에 불필요한 내용을 추가하는 것을 막습니다.
+- **결과가 파일로 남습니다.** 단계별 보고서와 승인된 설계가 저장소에 남아, 나중에 drift report로 코드와 비교할 수 있습니다.
+
+**한계**
+
+- **비용이 큽니다.** 리뷰 한 번에 리뷰어 10명 이상, 실측 기준 리뷰어당 2만\~4만 토큰이 듭니다.
+- **서브에이전트를 만들 수 있는 환경에서만 동작합니다.** 서브에이전트가 없는 환경에서는 리뷰를 멈춥니다.
+- **문서 밖 지식은 금붕어가 모릅니다.** 팀 관례나 말로 정한 결정은 `ESCALATE`로 사람에게 돌아오므로, 사람이 판단할 일이 사라지지는 않습니다.
+- **코드 리뷰와 테스트를 대신하지 않습니다.** README의 사례에서도 구현 후 문제는 PR 자동 리뷰가 찾았습니다.
+
+## 정리
+
+<mark>EGM은 설계를 쓴 세션과 검토하는 세션의 대화 기록을 분리해, 문서에 쓰지 않은 내용을 리뷰어가 기억으로 채우지 못하게 만드는 도구입니다.</mark> 코끼리가 맥락을 모두 활용해 설계를 작성하고, 금붕어들이 문서와 코드만 보고 다섯 단계로 검토하고, 사람이 지적의 분류를 확인해 승인합니다. 리뷰 비용이 크므로 되돌리기 어려운 설계에 정식 리뷰를 적용하고, 작은 변경에는 `/egm-lite`를 사용하는 식으로 나눠 적용하면 됩니다. 여러 AI 코딩 스킬 모음이 사람의 확인 시점을 어떻게 정하는지는 [AI 코딩 스킬 모음 4종 비교](/blog/ai-coding-skills-workflow-comparison)에서 비교했습니다.
+
+## 용어 한 줄 정리
+
+| 용어 | 뜻 |
+|---|---|
+| 코끼리(Elephant) | 프로젝트 맥락과 대화를 모두 기억하며 설계 문서를 작성하는 메인 세션 |
+| 금붕어(Goldfish) | 이전 대화 없이 새 세션으로 시작해 문서와 코드만 보고 검토하는 서브에이전트 |
+| 서브에이전트 | 메인 에이전트가 일을 맡기려고 따로 실행하는 에이전트. 자기만의 컨텍스트를 가집니다 |
+| 컨텍스트 | 모델이 한 번에 보고 있는 대화, 파일, 지시 전체 |
+| 페르소나 | 리뷰어마다 정해 둔 역할, 검토 항목, 보고 형식. EGM은 `agents/*.md` 파일로 정의합니다 |
+| YAGNI | You Aren't Gonna Need It. 지금 필요하지 않은 기능은 만들지 않는다는 원칙 |
+| TRIZ | 모순을 타협 없이 해결하는 방법을 정리한 발명 문제 해결 이론. `inventive-catalyst`가 사용합니다 |
+| Blocker, Major, Nit | 지적 등급. 진행을 막는 문제, 중요한 문제, 사소한 문제 순입니다 |
+| churn | 앞에서 반영한 수정이 새 지적을 만드는 상황 |
+| drift | 문서에 적힌 설계와 실제 코드가 시간이 지나며 달라지는 것 |

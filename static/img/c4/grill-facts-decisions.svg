@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="325" viewBox="0 0 440 325" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="325" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">사실은 에이전트가, 결정은 사람이</text>
+
+  <rect x="120" y="40" width="200" height="30" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="220" y="60" text-anchor="middle" font-size="10.5" fill="#333">프런티어에 있는 질문</text>
+  <line x1="220" y1="70" x2="220" y2="86" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="100" y="88" width="240" height="42" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="220" y="105" text-anchor="middle" font-size="10" fill="#333">코드나 파일을 확인하면</text>
+  <text x="220" y="121" text-anchor="middle" font-size="10" fill="#333">답할 수 있는 사실인가?</text>
+
+  <polyline points="160,130 160,144 115,144 115,158" fill="none" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="138" y="140" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">Y</text>
+  <polyline points="280,130 280,144 325,144 325,158" fill="none" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="302" y="140" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">N</text>
+
+  <rect x="20" y="160" width="190" height="44" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="115" y="178" text-anchor="middle" font-size="10" fill="#2E6B2E">서브에이전트가</text>
+  <text x="115" y="194" text-anchor="middle" font-size="10" fill="#2E6B2E">새 컨텍스트로 조사</text>
+  <line x1="115" y1="204" x2="115" y2="220" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="20" y="222" width="190" height="34" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="115" y="243" text-anchor="middle" font-size="10" font-weight="bold" fill="#2E6B2E">사실로 정리, 사람에게 묻지 않음</text>
+
+  <rect x="230" y="160" width="190" height="44" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="325" y="178" text-anchor="middle" font-size="10" fill="#26508F">사람에게 질문</text>
+  <text x="325" y="194" text-anchor="middle" font-size="10" fill="#26508F">추천 답을 함께 제시</text>
+  <line x1="325" y1="204" x2="325" y2="220" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="230" y="222" width="190" height="34" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="325" y="243" text-anchor="middle" font-size="10" font-weight="bold" fill="#222222">답을 기다림(결정은 사람 몫)</text>
+
+  <rect x="15" y="270" width="410" height="42" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="288" text-anchor="middle" font-size="10.5" fill="#333">프런티어가 비고 모든 사실을 확인한 뒤,</text>
+  <text x="220" y="304" text-anchor="middle" font-size="10.5" fill="#333">사람이 이해가 같다고 확인해야 세션이 끝납니다</text>
+</svg>

@@ -28,6 +28,8 @@ import {AnimatedLineChart, AnimatedBars} from '@site/src/components/blog/Monitor
 - **조건부 UPDATE**: 잔액이 충분할 때만 차감하는 식으로, 조건을 SQL에 넣어 원자적으로 처리합니다.
 - **DB 유니크 제약**: "주문당 결제 1건" 같은 규칙을 유니크 인덱스로 강제하면, 중복 삽입이 DB 레벨에서 실패합니다.
 
+**조건부 UPDATE(SQL)**: 잔액이 결제 금액 이상일 때만 차감하고, 영향 행 수로 성공 여부를 판단합니다.
+
 ```sql
 -- 잔액이 충분할 때만 차감 — 별도 락 없이도 동시 차감을 안전하게
 UPDATE account
@@ -35,6 +37,8 @@ UPDATE account
  WHERE id = :id
    AND balance >= :amount;   -- 영향 행이 0이면 잔액 부족 → 실패 처리
 ```
+
+**멱등성 키(서비스 코드)**: 키를 먼저 저장해 보고, 이미 있으면 처리하지 않고 기존 결과를 반환합니다.
 
 ```java
 // 멱등성 키: 같은 결제가 두 번 들어와도 한 번만 처리

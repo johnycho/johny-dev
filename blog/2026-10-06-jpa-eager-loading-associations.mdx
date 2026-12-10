@@ -33,11 +33,15 @@ class Order {
 
 가장 표준적인 방법입니다. `join fetch`는 연관 엔티티를 **같은 SELECT로 함께 조회해 영속화**합니다.
 
+**리포지토리**: 다대일 연관인 `member`를 fetch join으로 함께 조회합니다.
+
 ```java
 // 단건 연관(다대일) — 한 쿼리로 member까지 로딩
 @Query("select o from Order o join fetch o.member where o.id = :id")
 Order findWithMember(@Param("id") Long id);
 ```
+
+**실행되는 SQL**: 주문과 회원을 조인한 쿼리 한 번으로 두 엔티티를 모두 가져옵니다.
 
 ```sql
 select o.*, m.* from orders o join member m on m.id = o.member_id where o.id = ?;
@@ -89,11 +93,15 @@ Order findGraph(@Param("id") Long id);
 
 필요한 필드만 DTO로 바로 뽑으면, 연관 데이터도 **같은 쿼리의 조인으로** 가져옵니다. 다만 이건 **엄밀히는 연관 엔티티의 "즉시 로딩"이 아닙니다** — 엔티티와 프록시를 만들지 않고 **스칼라 값**을 선택할 뿐입니다.
 
+**JPQL 생성자 표현식**: `new` 뒤에 DTO 클래스 이름을 적어 조회 결과를 DTO 생성자로 바로 전달합니다.
+
 ```java
 // JPQL 생성자 표현식
 @Query("select new com.example.OrderView(o.id, o.member.name) from Order o where o.id = :id")
 OrderView findView(@Param("id") Long id);
 ```
+
+**QueryDSL `Projections`**: 같은 조회를 `Projections.constructor`로 작성합니다.
 
 ```java
 // QueryDSL Projections

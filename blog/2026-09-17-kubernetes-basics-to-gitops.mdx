@@ -468,6 +468,8 @@ spec:
 
 AZ 분산은 `topologySpreadConstraints`로, 파드 수 자동 조절은 `HorizontalPodAutoscaler`로 선언합니다.
 
+**AZ 분산(파드 스펙)**: 가용영역마다 파드 수가 비슷하게 배치되도록 제약을 겁니다.
+
 ```yaml
 # 1) 파드를 여러 AZ에 고르게 분산 (파드 스펙에)
 topologySpreadConstraints:
@@ -477,6 +479,8 @@ topologySpreadConstraints:
     labelSelector:
       matchLabels: { app: my-app }
 ```
+
+**HPA 매니페스트**: CPU 사용률을 기준으로 파드 수를 자동으로 늘리고 줄입니다.
 
 ```yaml
 # 2) HPA — CPU 사용률 60%를 기준으로 파드 수를 2~10개로 자동 조절
@@ -548,6 +552,8 @@ DB 비밀번호, API 키 같은 **시크릿을 매니페스트(Git)에 절대 �
 
 무엇을 피하고 무엇을 했는지 예시로 보면 분명합니다.
 
+**피한 방식(Secret 매니페스트)**: 비밀번호가 평문으로 Git 저장소에 남습니다.
+
 ```yaml
 # ❌ 이렇게 하지 않는다 — 시크릿이 Git 매니페스트에 평문으로 남는다
 apiVersion: v1
@@ -557,6 +563,8 @@ metadata:
 stringData:
   DB_PASSWORD: "super-secret-1234"     # GitOps 저장소에 그대로 노출
 ```
+
+**적용한 방식 1(ServiceAccount)**: 파드에는 값 대신 시크릿 매니저를 읽을 IAM 권한만 연결합니다.
 
 ```yaml
 # ✅ 파드에는 IAM 권한만 부여하는 ServiceAccount (Pod Identity)
@@ -568,6 +576,8 @@ metadata:
 # → 이 SA에 '시크릿 매니저 읽기'만 가능한 IAM Role을 Pod Identity로 연결
 #   (Deployment의 template.spec.serviceAccountName: my-app-sa 로 지정)
 ```
+
+**적용한 방식 2(스프링 설정)**: 애플리케이션이 시작할 때 시크릿 매니저에서 값을 직접 읽습니다.
 
 ```yaml
 # ✅ 애플리케이션이 시크릿 매니저에서 직접 로드 (예: 스프링 설정). 값은 매니페스트에 없음

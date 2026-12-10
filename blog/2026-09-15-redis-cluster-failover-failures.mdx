@@ -215,10 +215,14 @@ failover는 **과반 마스터의 투표**로 승인됩니다. 여기서 핵심�
 
 **각 노드 `redis.conf`** 에 설정합니다. 매니지드(AWS ElastiCache 등)는 `redis.conf`를 직접 못 고치니 **파라미터 그룹**(설정값 모음)에서 바꾸고, 직접 운영하는 Redis는 재시작 없이 **`CONFIG SET` 명령**으로 런타임에 바꿀 수도 있습니다.
 
+**설정 파일(`redis.conf`)**: 노드를 재시작할 때부터 적용되는 설정입니다.
+
 ```properties
 # 부분 가용성을 원하면 no — 죽은 슬롯만 오류, 나머지 샤드는 계속 서비스
 cluster-require-full-coverage no
 ```
+
+**런타임 변경(`CONFIG SET`)**: 직접 운영하는 Redis에서 재시작 없이 같은 값을 적용하는 명령입니다.
 
 ```bash
 # 재시작 없이 런타임 변경 (직접 운영 시)

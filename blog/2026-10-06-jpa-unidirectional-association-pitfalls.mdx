@@ -71,6 +71,8 @@ JPA에서 연관관계를 어느 방향으로 매핑하는지는 단순한 취�
 
 FK를 가진 `Order`가 `Member`를 참조하는 다대일 단방향은 문제가 없습니다. 자식이 자기 FK를 직접 알고 있어, 저장이 **INSERT 한 번**으로 끝납니다.
 
+**엔티티**: FK 컬럼 `member_id`를 가진 `Order`가 `@ManyToOne`으로 `Member`를 참조합니다.
+
 ```java
 @Entity
 class Order {
@@ -82,6 +84,8 @@ class Order {
     Member member;
 }
 ```
+
+**실행되는 SQL**: `Order`를 저장하면 FK까지 INSERT 한 번으로 기록됩니다.
 
 ```sql
 -- order를 저장하면 FK까지 한 번에

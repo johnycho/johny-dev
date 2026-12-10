@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="400" viewBox="0 0 440 400" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="400" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">아이디어에서 구현 뒤 점검까지</text>
+  <text x="125" y="42" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">스킬과 하는 일</text>
+  <text x="350" y="42" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">남는 파일</text>
+
+  <rect x="15" y="50" width="220" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="125" y="66" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F" font-family="Menlo, Consolas, monospace">/egm-brainstorm</text>
+  <text x="125" y="82" text-anchor="middle" font-size="9.5" fill="#333">아이디어 토론, 금붕어가 반론</text>
+  <line x1="237" y1="70" x2="268" y2="70" stroke="#999" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#ah)"/>
+  <rect x="270" y="55" width="160" height="30" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="350" y="74" text-anchor="middle" font-size="9.5" fill="#333" font-family="Menlo, Consolas, monospace">concepts_brief.md</text>
+  <line x1="125" y1="90" x2="125" y2="100" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="102" width="220" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="125" y="118" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F" font-family="Menlo, Consolas, monospace">/egm-draft</text>
+  <text x="125" y="134" text-anchor="middle" font-size="9.5" fill="#333">섹션마다 사람 확인 후 다음 섹션</text>
+  <line x1="237" y1="122" x2="268" y2="122" stroke="#999" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#ah)"/>
+  <rect x="270" y="107" width="160" height="30" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="350" y="126" text-anchor="middle" font-size="9.5" fill="#333" font-family="Menlo, Consolas, monospace">design_draft.md</text>
+  <line x1="125" y1="142" x2="125" y2="152" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="154" width="220" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="125" y="170" text-anchor="middle" font-size="10" font-weight="bold" fill="#2E6B2E" font-family="Menlo, Consolas, monospace">/egm-review</text>
+  <text x="125" y="186" text-anchor="middle" font-size="9.5" fill="#333">금붕어가 5단계로 검토</text>
+  <line x1="237" y1="174" x2="268" y2="174" stroke="#999" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#ah)"/>
+  <rect x="270" y="159" width="160" height="30" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="350" y="178" text-anchor="middle" font-size="9.5" fill="#333">단계별 보고서 5개</text>
+  <line x1="125" y1="194" x2="125" y2="204" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="206" width="220" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="125" y="222" text-anchor="middle" font-size="10" font-weight="bold" fill="#2E6B2E" font-family="Menlo, Consolas, monospace">/egm-resolve</text>
+  <text x="125" y="238" text-anchor="middle" font-size="9.5" fill="#333">지적 분류, 승인한 수정만 반영</text>
+  <line x1="237" y1="226" x2="268" y2="226" stroke="#999" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#ah)"/>
+  <rect x="270" y="211" width="160" height="30" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="350" y="230" text-anchor="middle" font-size="9" fill="#333" font-family="Menlo, Consolas, monospace">goldfish_review_report.md</text>
+  <line x1="125" y1="246" x2="125" y2="256" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="258" width="220" height="40" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="125" y="274" text-anchor="middle" font-size="10" font-weight="bold" fill="#222222">사람이 승인 후 구현</text>
+  <text x="125" y="290" text-anchor="middle" font-size="9.5" fill="#333">코딩 에이전트에게 구현 요청</text>
+  <line x1="237" y1="278" x2="268" y2="278" stroke="#999" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#ah)"/>
+  <rect x="270" y="263" width="160" height="30" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="350" y="282" text-anchor="middle" font-size="9.5" fill="#333">docs/designs/에 보관</text>
+  <line x1="125" y1="298" x2="125" y2="308" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="310" width="220" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="125" y="326" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F" font-family="Menlo, Consolas, monospace">/egm-drift-report</text>
+  <text x="125" y="342" text-anchor="middle" font-size="9.5" fill="#333">보관한 문서와 현재 코드 비교</text>
+  <line x1="237" y1="330" x2="268" y2="330" stroke="#999" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#ah)"/>
+  <rect x="270" y="315" width="160" height="30" rx="4" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="350" y="334" text-anchor="middle" font-size="9" fill="#333" font-family="Menlo, Consolas, monospace">YYYY-MM-DD_DRIFT_REPORT.md</text>
+
+  <rect x="15" y="362" width="415" height="28" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="222" y="380" text-anchor="middle" font-size="10.5" fill="#333">아무 단계에서나 시작할 수 있습니다(기존 문서는 바로 리뷰)</text>
+</svg>

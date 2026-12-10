@@ -17,6 +17,8 @@ description: "AFTER_COMMIT 리스너 안에서 DB 갱신이 매번 유실되던 
 
 상태 전환은 트랜잭션 안에서 발생하고, 전환이 **실제로 커밋된 뒤에만** 후속 처리(예약 취소)가 동작해야 합니다. 커밋 전에 외부로 취소를 보냈다가 트랜잭션이 롤백되면, 멀쩡한 예약을 삭제해 버리기 때문입니다. 그래서 후속 처리를 `AFTER_COMMIT` 리스너에 배치하는 건 자연스러운 선택입니다.
 
+**리스너**: 커밋 뒤에 외부 예약을 취소하고(①), 취소한 건을 DB에 표시하도록 어댑터를 호출합니다(②).
+
 ```java
 @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 public void cancelOnTransition(ItemTransitionedEvent event) {
@@ -29,6 +31,8 @@ public void cancelOnTransition(ItemTransitionedEvent event) {
     port.markCancelled(cancelled, "상태 전환으로 예약 취소");   // ② DB에 취소 표시
 }
 ```
+
+**어댑터(`markCancelled`)**: ②에서 호출하는 메서드로, 전파 속성을 지정하지 않아 기본값 `REQUIRED`로 동작합니다.
 
 ```java
 // 어댑터 — 전파는 기본값 REQUIRED

@@ -24,6 +24,8 @@ Spring에서 이벤트를 발행하는 방법을 찾아보면 `ApplicationEventP
 
 코어 방식은 발행자를 주입받아 원하는 지점에서 직접 `publishEvent`를 호출합니다.
 
+**발행자(서비스)**: 주문을 저장한 뒤 `ApplicationEventPublisher`로 이벤트를 직접 발행합니다.
+
 ```java
 @Service
 @RequiredArgsConstructor
@@ -39,6 +41,8 @@ public class OrderService {
     }
 }
 ```
+
+**리스너**: `@EventListener`를 단 메서드가 발행된 이벤트를 받습니다.
 
 ```java
 @Component
@@ -61,6 +65,8 @@ DDD에서는 "주문이 생성됐다" 같은 사건을 **도메인 객체(애그
 
 > **도입 버전** — `@DomainEvents`, `@AfterDomainEventPublication`, `AbstractAggregateRoot`는 모두 **Spring Data Commons 1.13**(Ingalls 릴리스 트레인, 2017년 1월 GA)에서 도입됐습니다(javadoc `@since 1.13`). 이 릴리스 트레인은 **Spring Boot 1.5**에 포함되므로, **Spring Boot 1.5 이상**이면 사용할 수 있습니다.
 
+**애그리거트(엔티티)**: `AbstractAggregateRoot`를 상속하고, 주문을 생성할 때 `registerEvent()`로 이벤트를 모아 둡니다.
+
 ```java
 @Entity
 public class Order extends AbstractAggregateRoot<Order> {
@@ -72,6 +78,8 @@ public class Order extends AbstractAggregateRoot<Order> {
     }
 }
 ```
+
+**서비스**: `save`만 호출하면 모아 둔 이벤트가 발행되므로, 발행자를 주입받지 않습니다.
 
 ```java
 @Transactional

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="430" viewBox="0 0 440 430" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="430" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">brainstorming이 설계 승인까지 가는 순서</text>
+
+  <rect x="15" y="40" width="260" height="40" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="145" y="56" text-anchor="middle" font-size="10" fill="#333">필요한 정보가 요청에</text>
+  <text x="145" y="72" text-anchor="middle" font-size="10" fill="#333">모두 들어 있나?</text>
+  <line x1="275" y1="60" x2="298" y2="60" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="286" y="54" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">Y</text>
+  <rect x="300" y="40" width="125" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="362" y="56" text-anchor="middle" font-size="9.5" fill="#2E6B2E">바로 처리하고</text>
+  <text x="362" y="72" text-anchor="middle" font-size="9.5" fill="#2E6B2E">한 일을 알림</text>
+  <line x1="145" y1="80" x2="145" y2="94" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="153" y="91" text-anchor="start" font-size="10" font-weight="bold" fill="#333">N</text>
+
+  <rect x="15" y="96" width="260" height="30" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="145" y="116" text-anchor="middle" font-size="10" fill="#26508F">관련 코드와 문서를 먼저 읽기</text>
+  <line x1="145" y1="126" x2="145" y2="138" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="140" width="260" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="145" y="156" text-anchor="middle" font-size="10" fill="#26508F">첫 메시지: 요청을 내 말로 정리하고</text>
+  <text x="145" y="172" text-anchor="middle" font-size="10" fill="#26508F">이유를 모르면 이유부터 질문</text>
+  <line x1="145" y1="180" x2="145" y2="192" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="194" width="260" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="145" y="210" text-anchor="middle" font-size="10" fill="#26508F">질문은 한 번에 하나, 답이 만들 것을</text>
+  <text x="145" y="226" text-anchor="middle" font-size="10" fill="#26508F">바꿀 때만. 이해한 부분은 요약해 확인</text>
+  <line x1="275" y1="214" x2="298" y2="214" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+  <rect x="300" y="194" width="125" height="40" rx="6" fill="#FFFFFF" stroke="#999999" stroke-dasharray="4 3"/>
+  <text x="362" y="210" text-anchor="middle" font-size="9.5" fill="#555">나머지는 질문 대신</text>
+  <text x="362" y="226" text-anchor="middle" font-size="9.5" fill="#555">제안으로 제시</text>
+  <line x1="145" y1="234" x2="145" y2="246" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="248" width="260" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="145" y="264" text-anchor="middle" font-size="10" fill="#26508F">접근법 2~3개를 별도 메시지로,</text>
+  <text x="145" y="280" text-anchor="middle" font-size="10" fill="#26508F">장단점과 추천을 붙여 선택받기</text>
+  <line x1="145" y1="288" x2="145" y2="300" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="302" width="260" height="30" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="145" y="322" text-anchor="middle" font-size="10" fill="#26508F">설계 문서 작성(작은 변경은 짧게)</text>
+  <line x1="275" y1="317" x2="298" y2="317" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+  <rect x="300" y="298" width="125" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="362" y="314" text-anchor="middle" font-size="9.5" fill="#2E6B2E">프로젝트면 새 서브</text>
+  <text x="362" y="330" text-anchor="middle" font-size="9.5" fill="#2E6B2E">에이전트가 구현자 점검</text>
+  <line x1="145" y1="332" x2="145" y2="344" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="346" width="260" height="32" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="145" y="367" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#222222">사람이 설계 문서 승인(HARD-GATE)</text>
+  <line x1="145" y1="378" x2="145" y2="390" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="392" width="260" height="28" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="145" y="411" text-anchor="middle" font-size="10" fill="#333" font-family="Menlo, Consolas, monospace">writing-plans 호출</text>
+  <text x="362" y="402" text-anchor="middle" font-size="9.5" fill="#888">승인 전에는 코드, 뼈대,</text>
+  <text x="362" y="416" text-anchor="middle" font-size="9.5" fill="#888">의존성 설치 모두 금지</text>
+</svg>

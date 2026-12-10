@@ -196,9 +196,13 @@ SELECT email FROM users WHERE user_id = ?;
 
 `orders(created_at)`에 인덱스가 있는데 특정 날짜 주문을 세는 쿼리가 느립니다.
 
+**문제 쿼리**: `created_at`을 `DATE()` 함수로 감싸 날짜를 비교하는 쿼리입니다.
+
 ```sql
 SELECT COUNT(*) FROM orders WHERE DATE(created_at) = '2026-01-01';
 ```
+
+**실행 계획(EXPLAIN 결과)**: 문제 쿼리를 EXPLAIN으로 실행한 결과입니다.
 
 ```text
 +----+--------+------+---------------+------+---------+----------+-------------+
@@ -212,10 +216,14 @@ SELECT COUNT(*) FROM orders WHERE DATE(created_at) = '2026-01-01';
 
 **대응** — 컬럼은 그대로 유지하고 조건을 범위로 변경합니다.
 
+**개선 쿼리**: 함수를 빼고 하루 범위로 조건을 변경한 쿼리입니다.
+
 ```sql
 SELECT COUNT(*) FROM orders
 WHERE created_at >= '2026-01-01' AND created_at < '2026-01-02';
 ```
+
+**개선 후 실행 계획(EXPLAIN 결과)**: 개선 쿼리를 EXPLAIN으로 실행한 결과입니다.
 
 ```text
 +----+--------+-------+----------------+----------------+-------+----------+--------------------------+
@@ -231,9 +239,13 @@ WHERE created_at >= '2026-01-01' AND created_at < '2026-01-02';
 
 `users(login_id)`가 `VARCHAR`인데 숫자 리터럴로 비교합니다.
 
+**문제 쿼리**: 문자열 컬럼 `login_id`를 숫자 `10023456`과 비교하는 쿼리입니다.
+
 ```sql
 SELECT * FROM users WHERE login_id = 10023456;
 ```
+
+**실행 계획(EXPLAIN 결과)**: 문제 쿼리를 EXPLAIN으로 실행한 결과입니다.
 
 ```text
 +----+-------+------+---------------+------+---------+----------+-------------+
@@ -247,9 +259,13 @@ SELECT * FROM users WHERE login_id = 10023456;
 
 **대응** — 타입을 통일해 문자열로 비교합니다(애플리케이션의 파라미터 바인딩 타입도 함께 점검).
 
+**개선 쿼리**: 값을 문자열 `'10023456'`으로 변경해 비교하는 쿼리입니다.
+
 ```sql
 SELECT * FROM users WHERE login_id = '10023456';
 ```
+
+**개선 후 실행 계획(EXPLAIN 결과)**: 개선 쿼리를 EXPLAIN으로 실행한 결과입니다.
 
 ```text
 +----+-------+------+---------------+--------------+------+----------+-------+
@@ -263,11 +279,15 @@ SELECT * FROM users WHERE login_id = '10023456';
 
 ### 사례 3 — ORDER BY가 인덱스와 안 맞아 filesort
 
-`type`은 나쁘지 않은데 정렬이 병목인 경우입니다. `INDEX(user_id)`만 있는 상태에서:
+`type`은 나쁘지 않은데 정렬이 병목인 경우입니다. `INDEX(user_id)`만 있는 상태입니다.
+
+**문제 쿼리**: 한 회원의 주문을 최신순으로 20건 가져오는 쿼리입니다.
 
 ```sql
 SELECT * FROM orders WHERE user_id = 42 ORDER BY created_at DESC LIMIT 20;
 ```
+
+**실행 계획(EXPLAIN 결과)**: 문제 쿼리를 EXPLAIN으로 실행한 결과입니다.
 
 ```text
 +----+--------+------+---------------+-------------+------+----------+----------------+
@@ -281,9 +301,13 @@ SELECT * FROM orders WHERE user_id = 42 ORDER BY created_at DESC LIMIT 20;
 
 **대응** — 조건 컬럼과 정렬 컬럼을 묶은 복합 인덱스로 정렬을 없앱니다.
 
+**인덱스 추가(DDL)**: 조건 컬럼 `user_id`와 정렬 컬럼 `created_at`으로 구성한 복합 인덱스를 만듭니다.
+
 ```sql
 CREATE INDEX idx_user_created ON orders (user_id, created_at);
 ```
+
+**개선 후 실행 계획(EXPLAIN 결과)**: 인덱스를 추가한 뒤 문제 쿼리를 다시 EXPLAIN으로 실행한 결과입니다.
 
 ```text
 +----+--------+------+------------------+------------------+------+----------+-------+
@@ -301,12 +325,16 @@ CREATE INDEX idx_user_created ON orders (user_id, created_at);
 
 `users.id`는 `BIGINT`인데 `orders.user_id`가 `VARCHAR`인 상황입니다.
 
+**문제 쿼리**: 활성 회원과 주문을 `o.user_id = u.id`로 조인하는 쿼리입니다.
+
 ```sql
 SELECT u.name, o.id
 FROM users u
 JOIN orders o ON o.user_id = u.id      -- BIGINT = VARCHAR (타입 불일치)
 WHERE u.status = 'ACTIVE';
 ```
+
+**실행 계획(EXPLAIN 결과)**: 문제 쿼리를 EXPLAIN으로 실행한 결과입니다.
 
 ```text
 +----+-------+------+---------------+------------+---------+----------+--------------------------------------------+
@@ -321,9 +349,13 @@ WHERE u.status = 'ACTIVE';
 
 **대응** — 조인 컬럼의 타입과 문자셋과 콜레이션을 **양쪽 동일하게** 통일합니다. 근본 대응은 스키마 정정입니다.
 
+**스키마 변경(DDL)**: `orders.user_id`의 타입을 `u.id`와 같은 `BIGINT`로 변경합니다.
+
 ```sql
 ALTER TABLE orders MODIFY user_id BIGINT;   -- 조인 키 타입을 u.id와 일치
 ```
+
+**개선 후 실행 계획(EXPLAIN 결과)**: 스키마를 변경한 뒤 문제 쿼리를 다시 EXPLAIN으로 실행한 결과입니다.
 
 ```text
 +----+-------+------+---------------+-------------+------+----------+-------------+
@@ -353,13 +385,15 @@ CREATE TABLE article_comment (
 );
 ```
 
-두 테이블을 조인하면:
+**문제 쿼리**: 위 두 테이블을 `c.article_id = a.id`로 조인하는 쿼리입니다.
 
 ```sql
 SELECT a.id, c.id
 FROM article a
 JOIN article_comment c ON c.article_id = a.id;
 ```
+
+**실행 계획(EXPLAIN 결과)**: 문제 쿼리를 EXPLAIN으로 실행한 결과입니다.
 
 ```text
 +----+-------+-------+---------------+---------+---------+----------+--------------------------------------------+
@@ -380,9 +414,13 @@ JOIN article_comment c ON c.article_id = a.id;
 
 **대응** — FK를 **부모 PK와 완전히 동일한 타입**으로 통일합니다. 여기선 부모가 `INT`이므로 자식 FK도 `INT`로 변경합니다.
 
+**스키마 변경(DDL)**: 자식 FK `article_id`의 타입을 부모 PK와 같은 `INT`로 변경합니다.
+
 ```sql
 ALTER TABLE article_comment MODIFY article_id INT NOT NULL;  -- 부모 PK(INT)와 일치
 ```
+
+**개선 후 실행 계획(EXPLAIN 결과)**: 스키마를 변경한 뒤 문제 쿼리를 다시 EXPLAIN으로 실행한 결과입니다.
 
 ```text
 +----+-------+-------+---------------+-------------+-------+----------+-------------+
@@ -405,10 +443,14 @@ ALTER TABLE article_comment MODIFY article_id INT NOT NULL;  -- 부모 PK(INT)�
 
 `type=range`가 나와도 무조건 빠른 건 아닙니다. 인덱스로 범위를 줄이긴 했지만 **그 범위에 해당하는 행이 여전히 많으면** 느립니다.
 
+**문제 쿼리**: 최근 6개월 주문을 최신순으로 모두 가져오는 쿼리입니다.
+
 ```sql
 -- 최근 6개월 주문 (테이블의 약 40%가 해당)
 SELECT * FROM orders WHERE created_at >= '2026-04-01' ORDER BY created_at DESC;
 ```
+
+**실행 계획(EXPLAIN 결과)**: 문제 쿼리를 EXPLAIN으로 실행한 결과입니다.
 
 ```text
 +----+--------+-------+----------------+----------------+---------+----------+-------------+
@@ -427,11 +469,15 @@ SELECT * FROM orders WHERE created_at >= '2026-04-01' ORDER BY created_at DESC;
 - **커버링으로 더블 룩업 제거** — 넓은 범위가 불가피하면 필요한 컬럼만 뽑아 `INDEX(created_at, 필요컬럼)`로 리프만 읽습니다(`SELECT *`를 피함).
 - **넓은 범위 자체가 목적(집계)이면** 실시간 인덱스 조회 대신 **사전 집계, 요약 테이블**을 만들어 사용합니다.
 
-예로 `user_id =` 조건을 앞세운 복합 인덱스로 변경하면(`WHERE user_id = 42 AND created_at >= '2026-04-01'`):
+예로 `user_id =` 조건을 앞세운 복합 인덱스로 변경해 봅니다.
+
+**인덱스 추가(DDL)**: `user_id`가 앞, `created_at`이 뒤에 오는 복합 인덱스를 만듭니다.
 
 ```sql
 CREATE INDEX idx_user_created ON orders (user_id, created_at);
 ```
+
+**개선 후 실행 계획(EXPLAIN 결과)**: 조건을 `WHERE user_id = 42 AND created_at >= '2026-04-01'`로 좁힌 쿼리를 EXPLAIN으로 실행한 결과입니다.
 
 ```text
 +----+--------+-------+------------------+------------------+------+----------+-------+

@@ -1,0 +1,516 @@
+---
+slug: grill-me-grill-with-docs
+title: "질문으로 설계를 다듬는 grill-me와 grill-with-docs"
+authors: [ johnycho ]
+tags: [ ai, opensource ]
+date: 2026-12-10T16:30:00+09:00
+description: "mattpocock/skills의 grill-me와 grill-with-docs가 설계 트리, 프런티어, 라운드로 질문을 모아 묻는 방식, 사실과 결정을 나누는 규칙, 용어집(GLOSSARY.md)과 ADR을 남기는 기준, 알려진 문제를 그림과 Spring 예시로 정리합니다."
+---
+
+<!-- truncate -->
+
+코딩 에이전트에게 "주문 부분 취소 기능 추가해 줘"라고 하면 에이전트는 바로 코드를 작성하기 시작합니다. 쿠폰 할인 금액을 상품별로 어떻게 나눌지, 배송이 시작된 주문도 취소할 수 있는지는 에이전트가 알아서 정합니다. 결과물을 보고 나서야 의도와 다르다는 것을 알게 되는 경우가 많습니다.
+
+[mattpocock/skills](https://github.com/mattpocock/skills)의 `grill-me`와 `grill-with-docs`는 코드를 작성하기 전에 에이전트가 사람을 **집요하게 질문해(grill)** 설계를 함께 정리하게 만드는 스킬입니다. 두 스킬이 전체 작업 흐름에서 어디에 놓이는지는 [AI 코딩 스킬 모음 4종 비교](/blog/ai-coding-skills-workflow-comparison) 글에서 정리했습니다. 이 글은 두 스킬의 원문 규칙을 다음 순서로 자세히 살펴봅니다.
+
+1. 질문을 묻는 세 가지 방식
+2. grill 스킬 네 개의 관계
+3. 설계 트리, 프런티어, 라운드
+4. 사실은 에이전트가, 결정은 사람이
+5. grill-with-docs가 남기는 용어집과 ADR
+6. 잘 동작하는지 확인하는 법과 알려진 문제
+7. 실무 적용 예시
+8. 장점과 한계
+
+## 질문을 묻는 세 가지 방식
+
+주문 부분 취소 기능에서 정해야 할 사항이 13개라고 가정하겠습니다. 에이전트가 이 13개를 묻는 방식은 크게 세 가지입니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="345" viewBox="0 0 440 345" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="345" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">질문 13개를 묻는 세 가지 방식</text>
+
+  <text x="78" y="48" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">한 번에 하나씩</text>
+  <text x="220" y="48" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">한꺼번에 전부</text>
+  <text x="362" y="48" text-anchor="middle" font-size="11" font-weight="bold" fill="#2E6B2E">라운드(grilling)</text>
+
+  <rect x="22" y="62" width="112" height="24" rx="4" fill="#F7F7F7" stroke="#999999"/>
+  <text x="78" y="78" text-anchor="middle" font-size="10" fill="#333">Q1 → 답</text>
+  <rect x="22" y="94" width="112" height="24" rx="4" fill="#F7F7F7" stroke="#999999"/>
+  <text x="78" y="110" text-anchor="middle" font-size="10" fill="#333">Q2 → 답</text>
+  <rect x="22" y="126" width="112" height="24" rx="4" fill="#F7F7F7" stroke="#999999"/>
+  <text x="78" y="142" text-anchor="middle" font-size="10" fill="#333">Q3 → 답</text>
+  <text x="78" y="170" text-anchor="middle" font-size="12" fill="#888">⋮</text>
+  <rect x="22" y="182" width="112" height="24" rx="4" fill="#F7F7F7" stroke="#999999"/>
+  <text x="78" y="198" text-anchor="middle" font-size="10" fill="#333">Q13 → 답</text>
+
+  <rect x="164" y="62" width="112" height="144" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <rect x="172" y="72" width="30" height="20" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/><text x="187" y="86" text-anchor="middle" font-size="9" fill="#333">Q1</text>
+  <rect x="205" y="72" width="30" height="20" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/><text x="220" y="86" text-anchor="middle" font-size="9" fill="#333">Q2</text>
+  <rect x="238" y="72" width="30" height="20" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/><text x="253" y="86" text-anchor="middle" font-size="9" fill="#333">Q3</text>
+  <rect x="172" y="98" width="30" height="20" rx="3" fill="#FCE4EC" stroke="#E0A8BC"/><text x="187" y="112" text-anchor="middle" font-size="9" fill="#9E3A57">Q4</text>
+  <rect x="205" y="98" width="30" height="20" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/><text x="220" y="112" text-anchor="middle" font-size="9" fill="#333">Q5</text>
+  <rect x="238" y="98" width="30" height="20" rx="3" fill="#FCE4EC" stroke="#E0A8BC"/><text x="253" y="112" text-anchor="middle" font-size="9" fill="#9E3A57">Q6</text>
+  <rect x="172" y="124" width="30" height="20" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/><text x="187" y="138" text-anchor="middle" font-size="9" fill="#333">Q7</text>
+  <rect x="205" y="124" width="30" height="20" rx="3" fill="#FCE4EC" stroke="#E0A8BC"/><text x="220" y="138" text-anchor="middle" font-size="9" fill="#9E3A57">Q8</text>
+  <rect x="238" y="124" width="30" height="20" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/><text x="253" y="138" text-anchor="middle" font-size="9" fill="#333">Q9</text>
+  <rect x="172" y="150" width="30" height="20" rx="3" fill="#FCE4EC" stroke="#E0A8BC"/><text x="187" y="164" text-anchor="middle" font-size="9" fill="#9E3A57">Q10</text>
+  <rect x="205" y="150" width="30" height="20" rx="3" fill="#FCE4EC" stroke="#E0A8BC"/><text x="220" y="164" text-anchor="middle" font-size="9" fill="#9E3A57">Q11</text>
+  <rect x="238" y="150" width="30" height="20" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/><text x="253" y="164" text-anchor="middle" font-size="9" fill="#333">Q12</text>
+  <rect x="172" y="176" width="30" height="20" rx="3" fill="#FCE4EC" stroke="#E0A8BC"/><text x="187" y="190" text-anchor="middle" font-size="9" fill="#9E3A57">Q13</text>
+
+  <rect x="306" y="62" width="112" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="362" y="78" text-anchor="middle" font-size="10" font-weight="bold" fill="#2E6B2E">라운드 1</text>
+  <text x="362" y="94" text-anchor="middle" font-size="9.5" fill="#2E6B2E">Q1~Q5, 서로 독립</text>
+  <line x1="362" y1="102" x2="362" y2="112" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="306" y="114" width="112" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="362" y="130" text-anchor="middle" font-size="10" font-weight="bold" fill="#2E6B2E">라운드 2</text>
+  <text x="362" y="146" text-anchor="middle" font-size="9.5" fill="#2E6B2E">Q6~Q10, 답으로 열림</text>
+  <line x1="362" y1="154" x2="362" y2="164" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="306" y="166" width="112" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="362" y="182" text-anchor="middle" font-size="10" font-weight="bold" fill="#2E6B2E">라운드 3</text>
+  <text x="362" y="198" text-anchor="middle" font-size="9.5" fill="#2E6B2E">Q11~Q13</text>
+
+  <rect x="22" y="222" width="112" height="40" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="78" y="238" text-anchor="middle" font-size="10" font-weight="bold" fill="#9E3A57">주고받기 13번</text>
+  <text x="78" y="254" text-anchor="middle" font-size="9.5" fill="#9E3A57">답할 때마다 대기</text>
+  <rect x="164" y="222" width="112" height="40" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="220" y="238" text-anchor="middle" font-size="10" font-weight="bold" fill="#9E3A57">주고받기 1번</text>
+  <text x="220" y="254" text-anchor="middle" font-size="9.5" fill="#9E3A57">의미 없어질 질문 섞임</text>
+  <rect x="306" y="222" width="112" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="362" y="238" text-anchor="middle" font-size="10" font-weight="bold" fill="#2E6B2E">주고받기 약 3번</text>
+  <text x="362" y="254" text-anchor="middle" font-size="9.5" fill="#2E6B2E">앞 답을 반영해 다음 질문</text>
+
+  <rect x="22" y="276" width="18" height="12" rx="2" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="46" y="286" text-anchor="start" font-size="9.5" fill="#555">앞 질문의 답에 따라 달라지는 질문</text>
+
+  <rect x="15" y="298" width="410" height="34" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="319" text-anchor="middle" font-size="10.5" fill="#333">한 라운드에는 서로 영향을 주지 않는 질문만 넣습니다</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/grill-question-styles.svg" alt="질문 13개를 한 번에 하나씩 물으면 13번 주고받고, 한꺼번에 물으면 앞 답에 따라 의미 없어질 질문이 섞이며, 라운드로 물으면 서로 독립인 질문끼리 모아 약 3번 주고받는 비교" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+- **한 번에 하나씩**: 질문 하나를 묻고 답을 기다린 뒤 다음 질문을 합니다. 앞의 답을 반영할 수 있지만, 사람과 에이전트가 13번 메시지를 주고받아야 합니다.
+- **한꺼번에 전부**: 13개를 한 메시지에 모두 묻습니다. 주고받기는 한 번이지만, "취소 단위는 상품별인가 수량별인가?"의 답에 따라 의미가 없어지는 질문(그림의 분홍색)까지 포함됩니다.
+- **라운드(grilling)**: 지금 답할 수 있고 서로 영향을 주지 않는 질문만 모아 한 라운드로 묻습니다. 답을 받으면 그 답으로 새로 물을 수 있게 된 질문을 다음 라운드에 묻습니다.
+
+<mark>grill 스킬은 세 번째 방식으로, 질문을 서로 영향을 주지 않는 단위(라운드)로 나눠 묻습니다.</mark> [grilling 설명 문서](https://github.com/mattpocock/skills/blob/1fffdf0c54d934d4cde43044cdf7477ec5284dfd/docs/productivity/grilling.md)는 "질문 13개는 보통 13번이 아니라 3번 정도의 라운드에 들어간다"고 설명합니다. 예전에는 라운드 방식이 `batch-grill-me`라는 별도 스킬이었지만, 지금은 `grilling` 스킬에 합쳐져 이 스킬을 사용하는 모든 스킬이 라운드 방식으로 묻습니다.
+
+## grill 스킬 네 개의 관계
+
+질문 관련 스킬은 네 개이고, 사람이 직접 실행하는 스킬과 내부에서 호출해 사용하는 스킬로 나뉩니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="270" viewBox="0 0 440 270" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="270" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">grill 스킬 네 개의 관계</text>
+
+  <text x="220" y="44" text-anchor="middle" font-size="10" fill="#888">사람이 명령어로 실행하는 스킬</text>
+  <rect x="30" y="52" width="170" height="52" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="115" y="72" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#26508F" font-family="Menlo, Consolas, monospace">/grill-me</text>
+  <text x="115" y="92" text-anchor="middle" font-size="9.5" fill="#333">작업 폴더 없이, 파일 없음</text>
+  <rect x="240" y="52" width="170" height="52" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="325" y="72" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#26508F" font-family="Menlo, Consolas, monospace">/grill-with-docs</text>
+  <text x="325" y="92" text-anchor="middle" font-size="9.5" fill="#333">저장소에서, 용어집과 ADR 작성</text>
+
+  <line x1="115" y1="104" x2="115" y2="154" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <line x1="300" y1="104" x2="150" y2="154" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <line x1="325" y1="104" x2="325" y2="154" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="30" y="156" width="170" height="52" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="115" y="176" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#2E6B2E" font-family="Menlo, Consolas, monospace">grilling</text>
+  <text x="115" y="196" text-anchor="middle" font-size="9.5" fill="#333">질문 방식: 라운드, 추천 답</text>
+  <rect x="240" y="156" width="170" height="52" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="325" y="176" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#2E6B2E" font-family="Menlo, Consolas, monospace">domain-modeling</text>
+  <text x="325" y="196" text-anchor="middle" font-size="9.5" fill="#333">용어집과 ADR 작성 규칙</text>
+  <text x="220" y="226" text-anchor="middle" font-size="10" fill="#888">내부에서 호출해 사용하는 스킬</text>
+
+  <rect x="15" y="236" width="410" height="26" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="253" text-anchor="middle" font-size="10" fill="#333">위 줄 스킬의 본문은 아래 스킬을 호출하는 한 줄이라, 함께 설치해야 동작</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/grill-skill-relations.svg" alt="사람이 실행하는 grill-me는 grilling을 호출하고, grill-with-docs는 grilling과 domain-modeling을 호출해 사용하는 관계" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+`grill-me`와 `grill-with-docs`의 `SKILL.md` 본문은 각각 한 줄입니다([grill-me SKILL.md](https://github.com/mattpocock/skills/blob/1fffdf0c54d934d4cde43044cdf7477ec5284dfd/skills/productivity/grill-me/SKILL.md), [grill-with-docs SKILL.md](https://github.com/mattpocock/skills/blob/1fffdf0c54d934d4cde43044cdf7477ec5284dfd/skills/engineering/grill-with-docs/SKILL.md)).
+
+```markdown
+# grill-me
+Call the Skill tool with "grilling".
+
+# grill-with-docs
+Call the Skill tool twice, for "grilling" and "domain-modeling".
+```
+
+→ 질문하는 방법은 `grilling` 한 곳에만 정의하고, 두 스킬은 그것을 호출해 사용합니다. 그래서 `grill-me`만 설치하면 동작하지 않고, `grilling`도 함께 설치해야 합니다. `grill-with-docs`는 `domain-modeling`까지 필요합니다.
+
+| 스킬 | 실행 방법 | 사용하는 경우 |
+|---|---|---|
+| `grill-me` | `/grill-me` 입력. 에이전트가 스스로 실행하지 않음 | 작업 폴더가 없거나, 코드와 관계없는 주제(사업 결정, 글쓰기)를 정리할 때. 파일을 남기지 않습니다 |
+| `grill-with-docs` | `/grill-with-docs` 입력. 에이전트가 스스로 실행하지 않음 | 저장소에서 변경을 시작할 때. 코드를 읽고, 정해진 용어와 결정을 파일로 남깁니다 |
+| `grilling` | 다른 스킬이 부르거나, 에이전트가 필요하다고 판단하면 스스로 실행 | 질문 방식 자체. `triage`, `wayfinder` 같은 다른 스킬도 이 스킬로 질문합니다 |
+| `domain-modeling` | `grill-with-docs`가 부름 | 용어집(`GLOSSARY.md`)과 ADR 작성 규칙 |
+
+세션 하나로 끝나지 않는 큰 작업(새 시스템 구축 등)은 `wayfinder`가 결정 단위 티켓으로 나눈 뒤 각 티켓에서 `grilling`을 실행합니다. 화면이 어떻게 보여야 하는지처럼 말로는 정할 수 없는 질문은 `prototype`으로 버릴 시제품을 먼저 만들어 보고 돌아오라고 안내합니다.
+
+## 설계 트리, 프런티어, 라운드
+
+`grilling`은 설계를 **설계 트리(design tree)** 로 봅니다. 결정 하나에 그 결정이 정해져야 물을 수 있는 결정들이 매달려 있는 구조입니다. 주문 부분 취소를 설계 트리로 그리면 다음과 같습니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="330" viewBox="0 0 440 330" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="330" fill="#FFFFFF"/>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">주문 부분 취소의 설계 트리</text>
+
+  <rect x="155" y="40" width="130" height="30" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="220" y="60" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">주문 부분 취소</text>
+
+  <line x1="220" y1="70" x2="76" y2="102" stroke="#999" stroke-width="1.2"/>
+  <line x1="220" y1="70" x2="220" y2="102" stroke="#999" stroke-width="1.2"/>
+  <line x1="220" y1="70" x2="364" y2="102" stroke="#999" stroke-width="1.2"/>
+
+  <rect x="12" y="102" width="128" height="42" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="76" y="119" text-anchor="middle" font-size="10" fill="#26508F">취소 단위는</text>
+  <text x="76" y="135" text-anchor="middle" font-size="10" fill="#26508F">상품별? 수량별?</text>
+  <rect x="156" y="102" width="128" height="42" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="220" y="119" text-anchor="middle" font-size="10" fill="#26508F">환불은 원래</text>
+  <text x="220" y="135" text-anchor="middle" font-size="10" fill="#26508F">결제 수단으로?</text>
+  <rect x="300" y="102" width="128" height="42" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="364" y="119" text-anchor="middle" font-size="10" fill="#26508F">배송 시작 뒤에도</text>
+  <text x="364" y="135" text-anchor="middle" font-size="10" fill="#26508F">취소를 허용?</text>
+
+  <line x1="76" y1="144" x2="76" y2="172" stroke="#999" stroke-width="1.2"/>
+  <line x1="364" y1="144" x2="364" y2="172" stroke="#999" stroke-width="1.2"/>
+  <rect x="12" y="172" width="128" height="42" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="76" y="189" text-anchor="middle" font-size="10" fill="#2E6B2E">쿠폰 할인 금액을</text>
+  <text x="76" y="205" text-anchor="middle" font-size="10" fill="#2E6B2E">상품별로 나누는 방식</text>
+  <rect x="300" y="172" width="128" height="42" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="364" y="189" text-anchor="middle" font-size="10" fill="#2E6B2E">출고 뒤 취소는</text>
+  <text x="364" y="205" text-anchor="middle" font-size="10" fill="#2E6B2E">반품으로 처리?</text>
+
+  <line x1="76" y1="214" x2="76" y2="242" stroke="#999" stroke-width="1.2"/>
+  <rect x="12" y="242" width="128" height="42" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="76" y="259" text-anchor="middle" font-size="10" fill="#222222">나누고 남은 1원은</text>
+  <text x="76" y="275" text-anchor="middle" font-size="10" fill="#222222">어느 상품에?</text>
+
+  <rect x="160" y="232" width="16" height="12" rx="2" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="181" y="242" text-anchor="start" font-size="9.5" fill="#555">라운드 1</text>
+  <rect x="240" y="232" width="16" height="12" rx="2" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="261" y="242" text-anchor="start" font-size="9.5" fill="#555">라운드 2</text>
+  <rect x="320" y="232" width="16" height="12" rx="2" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="341" y="242" text-anchor="start" font-size="9.5" fill="#555">라운드 3</text>
+
+  <rect x="155" y="258" width="273" height="56" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="291" y="280" text-anchor="middle" font-size="10.5" fill="#333">부모 결정이 정해져야</text>
+  <text x="291" y="298" text-anchor="middle" font-size="10.5" fill="#333">그 아래 질문을 할 수 있습니다</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/grill-design-tree.svg" alt="주문 부분 취소 설계 트리에서 라운드 1은 취소 단위, 환불 수단, 배송 시작 뒤 취소 허용 여부, 라운드 2는 쿠폰 할인 배분과 출고 뒤 반품 처리, 라운드 3은 나누고 남은 1원 처리를 묻는 구조" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+- **라운드 1**: "취소 단위는 상품별인가 수량별인가", "환불은 원래 결제 수단으로 하나", "배송 시작 뒤에도 취소를 허용하나"는 서로 영향을 주지 않으므로 한 라운드에 묻습니다.
+- **라운드 2**: 취소 단위가 정해져야 "쿠폰 할인 금액을 상품별로 나누는 방식"을 물을 수 있고, 배송 시작 뒤 취소를 허용해야 "출고 뒤 취소는 반품으로 처리하나"를 물을 수 있습니다.
+- **라운드 3**: 할인 금액을 나누는 방식이 정해져야 "나누고 남은 1원은 어느 상품에 붙이나"를 물을 수 있습니다.
+
+이처럼 **선행 결정이 모두 정해져서 지금 바로 물을 수 있는 질문들의 집합**을 프런티어(frontier)라고 합니다. 라운드는 프런티어 전체를 한 번에 묻고 한 번에 답을 받는 단위입니다. 답을 받으면 프런티어가 트리 아래쪽으로 넓어지고, 에이전트는 다음 라운드의 프런티어를 처음부터 다시 계산합니다.
+
+라운드 안의 질문은 정해진 형식을 따릅니다([grilling SKILL.md](https://github.com/mattpocock/skills/blob/1fffdf0c54d934d4cde43044cdf7477ec5284dfd/skills/productivity/grilling/SKILL.md)).
+
+```text
+❓ **Q1** - **<질문 제목>**: <질문 본문, 선택지가 있으면 함께>
+
+➡️ <에이전트의 추천 답>
+
+---
+
+❓ **Q2** - **<질문 제목>**: <질문 본문>
+
+➡️ <에이전트의 추천 답>
+```
+
+질문마다 번호와 추천 답이 붙어 있어서 "1 yes, 2는 두 번째 선택지, 3은 no, 이유는 ~"처럼 번호로 한 번에 답할 수 있습니다. 또 질문은 **"yes"라고 답하면 추천 답을 받아들이는 형태**로 작성해야 합니다. 설명 문서는 추천 답이 질문 문장과 반대 방향을 가리키는 경우가 가끔 있다는 알려진 문제도 밝힙니다. 이때 "yes"는 질문에 대한 답인지 추천에 대한 답인지 모호해지므로, 추천 답에 답한다고 명시하라고 안내합니다.
+
+<mark>프런티어는 그래프로 계산하는 것이 아니라 에이전트가 판단해서 정합니다.</mark> 그래서 한 라운드에 넣은 두 질문이 알고 보니 서로 영향을 주는 경우가 생길 수 있습니다. 이때는 사람이 그렇다고 말하면 다음 라운드에서 해당 가지를 다시 엽니다.
+
+## 사실은 에이전트가, 결정은 사람이
+
+`grilling`이 질문 방식만큼 중요하게 보는 것은 **사실(fact)과 결정(decision)의 구분**입니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="325" viewBox="0 0 440 325" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="325" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">사실은 에이전트가, 결정은 사람이</text>
+
+  <rect x="120" y="40" width="200" height="30" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="220" y="60" text-anchor="middle" font-size="10.5" fill="#333">프런티어에 있는 질문</text>
+  <line x1="220" y1="70" x2="220" y2="86" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="100" y="88" width="240" height="42" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="220" y="105" text-anchor="middle" font-size="10" fill="#333">코드나 파일을 확인하면</text>
+  <text x="220" y="121" text-anchor="middle" font-size="10" fill="#333">답할 수 있는 사실인가?</text>
+
+  <polyline points="160,130 160,144 115,144 115,158" fill="none" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="138" y="140" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">Y</text>
+  <polyline points="280,130 280,144 325,144 325,158" fill="none" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="302" y="140" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">N</text>
+
+  <rect x="20" y="160" width="190" height="44" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="115" y="178" text-anchor="middle" font-size="10" fill="#2E6B2E">서브에이전트가</text>
+  <text x="115" y="194" text-anchor="middle" font-size="10" fill="#2E6B2E">새 컨텍스트로 조사</text>
+  <line x1="115" y1="204" x2="115" y2="220" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="20" y="222" width="190" height="34" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="115" y="243" text-anchor="middle" font-size="10" font-weight="bold" fill="#2E6B2E">사실로 정리, 사람에게 묻지 않음</text>
+
+  <rect x="230" y="160" width="190" height="44" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="325" y="178" text-anchor="middle" font-size="10" fill="#26508F">사람에게 질문</text>
+  <text x="325" y="194" text-anchor="middle" font-size="10" fill="#26508F">추천 답을 함께 제시</text>
+  <line x1="325" y1="204" x2="325" y2="220" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="230" y="222" width="190" height="34" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="325" y="243" text-anchor="middle" font-size="10" font-weight="bold" fill="#222222">답을 기다림(결정은 사람 몫)</text>
+
+  <rect x="15" y="270" width="410" height="42" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="288" text-anchor="middle" font-size="10.5" fill="#333">프런티어가 비고 모든 사실을 확인한 뒤,</text>
+  <text x="220" y="304" text-anchor="middle" font-size="10.5" fill="#333">사람이 이해가 같다고 확인해야 세션이 끝납니다</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/grill-facts-decisions.svg" alt="프런티어의 질문이 코드나 파일로 확인할 수 있는 사실이면 서브에이전트가 조사해 묻지 않고, 아니면 추천 답과 함께 사람에게 묻고 답을 기다리는 흐름" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+- **사실**: 코드, 파일, 도구로 확인할 수 있는 것입니다. 예: "지금 주문 취소 API는 주문 전체만 취소하나?" 에이전트가 새 컨텍스트의 서브에이전트를 보내 확인하고, 사람에게 묻지 않습니다.
+- **결정**: 사람만 정할 수 있는 것입니다. 예: "배송 시작 뒤에도 취소를 허용할까?" 에이전트는 추천 답을 붙여 묻고, 답을 기다립니다.
+
+스킬 본문은 이 구분을 다음과 같이 적습니다.
+
+> Finding _facts_ is your job, never the user's. ... The _decisions_ are the user's: put each to them and wait.
+
+→ 사실을 찾는 일을 사람에게 넘기지 말고, 결정을 에이전트가 대신 내려서는 안 된다는 뜻입니다. 설명 문서는 에이전트가 자기 질문에 스스로 답해 버리는 것을 "실행 오류"로 봅니다. 특히 다른 스킬이 티켓을 처리하려고 `grilling`을 실행할 때 에이전트가 그 작업을 계속 진행해도 된다는 허락으로 받아들여 이 문제가 자주 생긴다고 밝힙니다. 같은 이유로, GitHub 이슈를 읽고 결정 메모를 혼자 작성하는 비동기 모드는 만들지 않았습니다. 아무도 답하지 않은 grilling은 사람의 결정이 아니라 에이전트의 의견을 만들 뿐이기 때문입니다.
+
+세션이 끝나는 조건도 정해져 있습니다. 프런티어가 비고(설계 트리의 모든 가지를 확인하고), **모든 사실을 실제로 조회해야** 끝납니다. 2026년 12월 변경([#1574](https://github.com/mattpocock/skills/pull/1574))으로, 확인하지 않은 사실을 "미확인 목록"으로 남겨 두고 끝내는 것도 막았습니다. 그리고 끝난 뒤에도 사람이 "이해가 같다"고 확인하기 전에는 구현을 시작하지 않습니다. 설명 문서에 따르면 빠르고 작은 모델일수록 이 확인 단계를 건너뛰고 질문 몇 개와 개요만 쓴 뒤 바로 구현으로 넘어가는 경우가 많아서, 그럴 때는 `CLAUDE.md`나 `AGENTS.md`에 "허락 없이 구현하지 말 것"을 적어 두라고 안내합니다.
+
+## grill-with-docs가 남기는 용어집과 ADR
+
+`grill-me`는 파일을 하나도 남기지 않습니다. 정리된 생각은 사람의 머릿속에만 남습니다. `grill-with-docs`는 같은 질문을 하면서 `domain-modeling` 규칙에 따라 **정해진 것을 저장소에 파일로 남깁니다.**
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="300" viewBox="0 0 440 300" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="300" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">grill-with-docs 세션에서 정해진 것이 남는 곳</text>
+  <text x="110" y="46" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">정해진 것</text>
+  <text x="332" y="46" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">남는 곳</text>
+
+  <rect x="15" y="56" width="190" height="56" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="110" y="80" text-anchor="middle" font-size="10" fill="#333">용어</text>
+  <text x="110" y="96" text-anchor="middle" font-size="9.5" fill="#555">프로젝트에서 정한 이름</text>
+  <line x1="207" y1="84" x2="236" y2="84" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="240" y="56" width="185" height="56" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="332" y="80" text-anchor="middle" font-size="10" font-weight="bold" fill="#2E6B2E" font-family="Menlo, Consolas, monospace">GLOSSARY.md</text>
+  <text x="332" y="96" text-anchor="middle" font-size="9.5" fill="#2E6B2E">정해진 즉시 한 줄씩 추가</text>
+
+  <rect x="15" y="122" width="190" height="56" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="110" y="139" text-anchor="middle" font-size="9.5" fill="#333">되돌리기 어렵고,</text>
+  <text x="110" y="154" text-anchor="middle" font-size="9.5" fill="#333">맥락 없이 보면 의아하고,</text>
+  <text x="110" y="169" text-anchor="middle" font-size="9.5" fill="#333">실제 절충으로 정한 결정</text>
+  <line x1="207" y1="150" x2="236" y2="150" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="240" y="122" width="185" height="56" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="332" y="146" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F" font-family="Menlo, Consolas, monospace">docs/adr/0001-*.md</text>
+  <text x="332" y="162" text-anchor="middle" font-size="9.5" fill="#26508F">세 조건을 모두 충족할 때만</text>
+
+  <rect x="15" y="188" width="190" height="56" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="110" y="220" text-anchor="middle" font-size="10" fill="#333">그 밖의 모든 결정</text>
+  <line x1="207" y1="216" x2="236" y2="216" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="240" y="188" width="185" height="56" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="332" y="212" text-anchor="middle" font-size="10" font-weight="bold" fill="#9E3A57">대화에만 남음</text>
+  <text x="332" y="228" text-anchor="middle" font-size="9.5" fill="#9E3A57">같은 대화로 to-spec에 전달</text>
+
+  <rect x="15" y="258" width="410" height="30" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="277" text-anchor="middle" font-size="10.5" fill="#333">대부분의 세션은 ADR 없이 용어집만 바뀌는 것이 정상입니다</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/grill-with-docs-outputs.svg" alt="용어는 GLOSSARY.md에 즉시 추가되고, 세 조건을 모두 충족한 결정은 docs/adr에 ADR로 남으며, 나머지 결정은 대화에만 남아 to-spec으로 넘겨야 하는 구조" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+### 용어: GLOSSARY.md
+
+용어가 정해지면 즉시 저장소 루트의 `GLOSSARY.md`에 추가합니다. 세션 끝에 몰아서 쓰지 않습니다. 형식은 다음과 같습니다([GLOSSARY-FORMAT.md](https://github.com/mattpocock/skills/blob/1fffdf0c54d934d4cde43044cdf7477ec5284dfd/skills/engineering/domain-modeling/GLOSSARY-FORMAT.md)).
+
+```markdown
+# Ordering
+
+주문을 받고 상태를 추적하는 영역입니다.
+
+## Language
+
+**Order**:
+고객이 한 번에 결제한 상품 묶음.
+_Avoid_: Purchase, transaction
+
+**Partial Cancellation**:
+**Order**의 일부 상품만 취소하고 나머지는 그대로 배송하는 것.
+_Avoid_: 부분 환불, split cancel
+```
+
+- 같은 개념에 이름이 여럿이면 하나를 정하고 나머지는 `_Avoid_`에 적습니다.
+- 정의는 한두 문장으로, 무엇을 하는지가 아니라 무엇인지를 작성합니다.
+- 정의 안에 다른 용어가 나오면 굵게 써서 연결합니다.
+- 타임아웃, 오류 유형처럼 일반 프로그래밍 개념은 넣지 않습니다. 이 프로젝트에만 있는 개념만 넣습니다.
+- **구현 세부 사항은 넣지 않습니다.** 용어집은 명세서나 메모장이 아니라 용어집일 뿐입니다.
+
+질문하는 동안 `domain-modeling`은 용어를 계속 점검합니다. 사람이 쓴 말이 기존 용어집과 다르면 바로 지적하고("용어집에는 취소를 X로 정의했는데, 지금은 Y를 뜻하는 것 같습니다. 어느 쪽인가요?"), 모호한 말에는 정확한 용어를 제안하고("account는 Customer인가요, User인가요?"), 사람이 설명한 동작이 코드와 다르면 그 차이를 보여 줍니다("코드는 주문 전체를 취소하는데, 방금 부분 취소가 가능하다고 하셨습니다. 어느 쪽이 맞나요?").
+
+### 결정: ADR은 세 조건을 모두 충족할 때만
+
+ADR(Architecture Decision Record, 설계 결정 기록)은 다음 세 조건을 **모두** 충족할 때만 제안합니다([ADR-FORMAT.md](https://github.com/mattpocock/skills/blob/1fffdf0c54d934d4cde43044cdf7477ec5284dfd/skills/engineering/domain-modeling/ADR-FORMAT.md)).
+
+1. **되돌리기 어려움**: 나중에 생각을 변경하는 비용이 큽니다.
+2. **맥락 없이 보면 의아함**: 나중에 코드를 읽는 사람이 "왜 이렇게 했지?"라고 생각할 만합니다.
+3. **실제 절충의 결과**: 다른 선택지가 실제로 있었고, 이유가 있어 하나를 택했습니다.
+
+ADR은 `docs/adr/0001-제목.md`처럼 번호를 붙여 만들고, 한 문단이어도 충분합니다. 결정이 바뀌면 새 ADR을 작성하고 예전 방식은 "검토한 선택지"에 적은 뒤 예전 ADR은 삭제합니다(git에 남아 있으므로). 예를 들어 "주문 시스템과 정산 시스템은 동기 HTTP 대신 도메인 이벤트로 통신한다", "규정 때문에 특정 클라우드를 쓸 수 없다"는 ADR감이고, 라이브러리 하나를 선택한 정도는 해당하지 않습니다.
+
+### 나머지 결정은 대화에만 남는다
+
+<mark>용어도 아니고 ADR 조건도 충족하지 못한 결정은 파일 어디에도 남지 않고 대화에만 남습니다.</mark> 설명 문서는 이것을 이 스킬의 "가장 심각한 미해결 불만"이라고 밝힙니다. 그래서 세션을 지우지 말고 같은 대화에서 바로 `to-spec`으로 명세서를 만들라고 안내합니다. 그다음 단계에서 "순서 보장", "하지 말아야 할 것", "숫자 기본값" 같은 정확한 답이 흐릿한 문장으로 바뀌는 일이 있으므로, 명세서를 자기 답과 직접 비교해 확인하라고 덧붙입니다.
+
+## 잘 동작하는지 확인하는 법과 알려진 문제
+
+설명 문서([grill-me.md](https://github.com/mattpocock/skills/blob/1fffdf0c54d934d4cde43044cdf7477ec5284dfd/docs/productivity/grill-me.md), [grill-with-docs.md](https://github.com/mattpocock/skills/blob/1fffdf0c54d934d4cde43044cdf7477ec5284dfd/docs/engineering/grill-with-docs.md))는 사람이 확인할 점과 알려진 문제를 구체적으로 적어 두었습니다.
+
+**제대로 동작하고 있다는 신호**
+
+- 질문이 번호 목록으로 오고, 질문마다 추천 답이 따로 붙어 있습니다.
+- 질문 수는 많아도 라운드 수는 적고, 뒤 라운드가 앞의 답 위에서 질문합니다.
+- 코드로 확인할 수 있는 것은 묻지 않고 직접 읽어 봅니다.
+- `grill-with-docs`라면 `GLOSSARY.md`가 세션 끝에 한꺼번에가 아니라 **세션 도중에 한 줄씩** 바뀝니다.
+- 사람이 한 번 이상 반대 의견을 냈습니다. 반대가 한 번도 없었다면 필요 없는 세션이었다는 뜻입니다.
+
+**사람 쪽 문제: 수동적인 답변**
+
+가장 흔한 실패는 40개 질문에 모두 "동의"라고 답하는 것입니다. 세션이 길어서 생산적으로 느껴지지만, 실제로는 에이전트가 작성한 계획에 고개만 끄덕인 것이고 결과는 실제보다 확실해 보입니다. 질문이 충분히 자세하지 않으면 반박하고, 범위가 넓어지면 말하고, 모르면 "모르겠다"고 답해야 합니다. 말로는 답할 수 없는 질문("폼 하나로 할까, 페이지 세 개로 할까?")이면 질문을 멈추고 `prototype`으로 시제품을 먼저 만들어 봅니다.
+
+**스킬 쪽 알려진 문제**
+
+| 증상 | 원인과 대응 |
+|---|---|
+| 질문이 200개까지 늘어남 | 대개 범위가 너무 큽니다. 작업을 작게 나눈 뒤 하나씩 질문합니다. 세션이 너무 길면 컨텍스트가 가득 차 질문 품질도 떨어집니다 |
+| 모든 질문을 한꺼번에, 추천 답 없이 물음 | `grill-with-docs`가 `grilling`, `domain-modeling`을 로드하지 못한 것입니다. 에이전트에게 두 스킬을 로드했는지 직접 물어보면 대개 복구됩니다 |
+| 질문은 했는데 `GLOSSARY.md`도 ADR도 없음 | 기록할 것이 없었거나, 다른 오케스트레이션(스펙 주도 개발 도구, 멀티 에이전트 프레임워크) 안에서 실행해 파일 작성이 빠진 경우입니다. 후자는 미해결 버그라 작업 폴더를 직접 확인해야 합니다 |
+| 질문이 끝나자 바로 구현 시작 | 확인 단계를 건너뛴 것입니다. `CLAUDE.md`에 허락 없이 구현하지 않도록 적어 둡니다 |
+
+한 번에 하나씩 묻는 방식이 더 편하다면 전역 `CLAUDE.md`에 `When grilling, ask one question at a time.` 한 줄을 추가하면 됩니다. 설명 문서는 글을 천천히 읽거나 제2외국어로 작업하는 사람에게는 이 방식이 더 맞을 수 있다며, 이것을 우회책이 아니라 공식 설정으로 안내합니다. 반대로 질문 개수 상한은 일부러 두지 않았습니다. 계획에 따라 질문이 3개일 수도 50개일 수도 있기 때문에, 끝내고 싶으면 그만하자고 말하면 됩니다.
+
+## 실무 적용 예시
+
+Spring Boot 주문 서비스에 부분 취소 기능을 추가하는 상황을 가정합니다. 질문과 답의 내용은 설명을 위한 가정입니다.
+
+**상황**: 지금은 주문 전체 취소만 있습니다. 고객 센터에서 "여러 상품 중 하나만 취소하고 싶다"는 요청이 늘었습니다. 저장소에는 `GLOSSARY.md`도 ADR도 없습니다.
+
+**진행**: 새 대화에서 `grill-with-docs`를 실행합니다.
+
+```text
+/grill-with-docs 주문 부분 취소 기능 추가
+```
+
+에이전트는 먼저 서브에이전트로 `OrderCancelService`와 결제 연동 코드를 읽어 "현재 취소 API는 주문 전체 금액만 환불한다"는 사실을 확인합니다. 그다음 라운드 1을 묻습니다.
+
+```text
+❓ Q1 - 취소 단위: 상품 단위로 취소할까요? 같은 상품 3개 중 1개만 취소하는 수량 단위까지 허용할까요?
+➡️ 상품 단위만 허용합니다. 수량 단위는 재고, 쿠폰 계산이 복잡해지고 요청 대부분이 상품 단위입니다.
+
+❓ Q2 - 환불 수단: 부분 환불도 원래 결제 수단으로 할까요?
+➡️ 원래 결제 수단으로 합니다. 결제 대행사의 부분 취소 API를 사용합니다.
+
+❓ Q3 - 배송 시작 뒤: 출고가 시작된 주문도 부분 취소를 허용할까요?
+➡️ 허용하지 않습니다. 출고 뒤에는 반품 절차로 안내합니다.
+```
+
+사람이 "1 yes, 2 yes, 3 no, 출고 뒤에도 같은 박스에 포함되지 않은 상품은 취소 가능해야 함"이라고 답하면, 라운드 2에는 쿠폰 할인 금액 배분 방식과 "박스 단위 출고 상태를 어디서 알 수 있나"가 들어갑니다. 뒤의 질문은 사실이므로 에이전트가 출고 연동 코드를 읽어 확인합니다.
+
+**결과(가정)**: 세 라운드, 질문 11개로 세션이 끝납니다. 저장소에는 다음 파일이 생깁니다.
+
+- `GLOSSARY.md`: `Partial Cancellation`, `Shipment Box`(같이 출고되는 상품 단위) 두 용어가 세션 도중에 추가됩니다.
+- `docs/adr/0001-partial-cancel-by-shipment-box.md`: "부분 취소 가능 여부를 주문 상태가 아니라 박스별 출고 상태로 판단한다. 주문 단위로 판단하면 같은 주문의 다른 박스 상품을 취소할 수 없기 때문이다." 되돌리기 어렵고, 맥락 없이 보면 의아하고, 실제 절충이었으므로 세 조건을 충족합니다.
+- "할인 금액은 상품 금액 비율로 나누고, 남은 1원은 가격이 가장 높은 상품에 붙인다"는 ADR 조건을 충족하지 않아 대화에만 남습니다. 그래서 같은 대화에서 `/to-spec`을 실행해 명세서에 옮기고, 명세서에 이 문장이 그대로 들어갔는지 직접 확인합니다.
+
+**달라지는 점**: 에이전트가 코드를 작성하기 전에 "출고 뒤 일부 취소"라는 예외가 드러나고, 그 결정의 이유가 ADR로 남습니다. 다음에 이 코드를 보는 사람이 "왜 주문 상태가 아니라 박스 상태를 보지?"라고 생각하면 ADR에서 답을 찾을 수 있습니다.
+
+## 장점과 한계
+
+**장점**
+
+- **에이전트가 알아서 정하던 것을 사람의 결정으로 전환합니다.** 추천 답이 붙어 있어 대부분 "yes"로 빠르게 넘어가고, 다른 생각이 있는 질문에서만 멈추면 됩니다.
+- **주고받는 횟수가 적습니다.** 서로 영향을 주지 않는 질문만 모아 한 라운드로 물어서, 한 번에 하나씩 묻는 방식보다 왕복이 적고 한꺼번에 묻는 방식처럼 의미 없는 질문이 섞이지 않습니다.
+- **사람의 시간을 사실 확인에 쓰지 않습니다.** 코드로 확인할 수 있는 것은 서브에이전트가 확인합니다.
+- **용어가 저장소에 남습니다.** `grill-with-docs`는 다음 세션, 다른 동료, 다른 에이전트가 같은 용어를 사용하게 만듭니다.
+
+**한계**
+
+- **대부분의 결정은 대화에만 남습니다.** 같은 대화에서 `to-spec`까지 이어 가지 않으면 사라집니다.
+- **프런티어는 에이전트의 판단입니다.** 서로 영향을 주는 질문이 한 라운드에 섞일 수 있고, 그때는 사람이 알려야 합니다.
+- **스킬 연결이 불안정합니다.** 한 줄짜리 스킬이 다른 스킬을 호출하는 구조라, 모델과 환경에 따라 하위 스킬을 로드하지 못하는 문제가 보고돼 있습니다.
+- **모델에 따라 품질 차이가 큽니다.** 설명 문서는 질문 품질이 시스템이 어떻게 망가지는지에 대한 모델의 지식에 달려 있으므로, grilling에는 가장 좋은 모델을 사용하라고 권합니다.
+
+## 정리
+
+<mark>grill-me와 grill-with-docs는 서로 영향을 주지 않는 질문을 라운드 단위로 묻고, 사실은 에이전트가 확인하고 결정만 사람에게 맡깁니다.</mark> `grill-me`는 파일 없이 어디서나 생각을 정리할 때, `grill-with-docs`는 저장소에서 변경을 시작하며 용어집과 ADR을 남길 때 사용합니다. 두 스킬 모두 사람이 적극적으로 반박하고 "모르겠다"고 답할 때 효과가 있고, 세션에서 정한 나머지 결정은 같은 대화에서 `to-spec`으로 명세서에 기록해야 남습니다.
+
+## 용어 한 줄 정리
+
+| 용어 | 뜻 |
+|---|---|
+| grilling | 계획이나 결정을 실행하기 전에 집요한 질문으로 검증하는 것. mattpocock/skills에서는 질문 방식을 정의한 스킬 이름이기도 합니다 |
+| 설계 트리(design tree) | 결정 하나에 그 결정이 정해져야 물을 수 있는 결정들이 매달린 구조 |
+| 프런티어(frontier) | 선행 결정이 모두 정해져서 지금 바로 물을 수 있는 질문의 집합 |
+| 라운드(round) | 프런티어 전체를 한 번에 묻고 한 번에 답을 받는 단위 |
+| 용어집(GLOSSARY.md) | 프로젝트에서 정한 용어와 한두 문장 정의, 피할 동의어를 모은 파일 |
+| ADR | Architecture Decision Record. 되돌리기 어려운 설계 결정과 그 이유를 짧게 남긴 기록 |
+| `to-spec` | grilling 세션의 대화를 명세서로 정리하는 mattpocock/skills 스킬 |
+| `wayfinder` | 세션 하나로 끝나지 않는 큰 작업을 결정 티켓으로 나눠 진행하는 스킬 |

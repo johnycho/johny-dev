@@ -357,12 +357,16 @@ public void withdraw(Long id, int amount) {
 
 스냅샷은 "읽은 값"을 고정할 뿐, 그 값을 근거로 한 쓰기가 다른 트랜잭션의 쓰기를 덮어쓰는 것은 막지 않습니다. 이때는 **잠금**이 필요합니다.
 
+**해결 1. 비관적 락(리포지토리)**: 조회할 때 행을 잠가, 같은 행을 수정하려는 다른 트랜잭션을 대기시킵니다.
+
 ```java
 // 해결 1) 비관적 락 — 조회 시점에 행을 잠가 다른 Tx를 대기시킨다 (SELECT ... FOR UPDATE)
 @Lock(LockModeType.PESSIMISTIC_WRITE)
 @Query("select a from Account a where a.id = :id")
 Account findByIdForUpdate(@Param("id") Long id);
 ```
+
+**해결 2. 낙관적 락(엔티티)**: 엔티티에 버전 필드를 두어, 갱신할 때 다른 트랜잭션과의 충돌을 감지합니다.
 
 ```java
 // 해결 2) 낙관적 락 — @Version으로 충돌을 감지해 재시도한다

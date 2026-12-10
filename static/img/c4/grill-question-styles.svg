@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="345" viewBox="0 0 440 345" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="345" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">질문 13개를 묻는 세 가지 방식</text>
+
+  <text x="78" y="48" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">한 번에 하나씩</text>
+  <text x="220" y="48" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">한꺼번에 전부</text>
+  <text x="362" y="48" text-anchor="middle" font-size="11" font-weight="bold" fill="#2E6B2E">라운드(grilling)</text>
+
+  <rect x="22" y="62" width="112" height="24" rx="4" fill="#F7F7F7" stroke="#999999"/>
+  <text x="78" y="78" text-anchor="middle" font-size="10" fill="#333">Q1 → 답</text>
+  <rect x="22" y="94" width="112" height="24" rx="4" fill="#F7F7F7" stroke="#999999"/>
+  <text x="78" y="110" text-anchor="middle" font-size="10" fill="#333">Q2 → 답</text>
+  <rect x="22" y="126" width="112" height="24" rx="4" fill="#F7F7F7" stroke="#999999"/>
+  <text x="78" y="142" text-anchor="middle" font-size="10" fill="#333">Q3 → 답</text>
+  <text x="78" y="170" text-anchor="middle" font-size="12" fill="#888">⋮</text>
+  <rect x="22" y="182" width="112" height="24" rx="4" fill="#F7F7F7" stroke="#999999"/>
+  <text x="78" y="198" text-anchor="middle" font-size="10" fill="#333">Q13 → 답</text>
+
+  <rect x="164" y="62" width="112" height="144" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <rect x="172" y="72" width="30" height="20" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/><text x="187" y="86" text-anchor="middle" font-size="9" fill="#333">Q1</text>
+  <rect x="205" y="72" width="30" height="20" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/><text x="220" y="86" text-anchor="middle" font-size="9" fill="#333">Q2</text>
+  <rect x="238" y="72" width="30" height="20" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/><text x="253" y="86" text-anchor="middle" font-size="9" fill="#333">Q3</text>
+  <rect x="172" y="98" width="30" height="20" rx="3" fill="#FCE4EC" stroke="#E0A8BC"/><text x="187" y="112" text-anchor="middle" font-size="9" fill="#9E3A57">Q4</text>
+  <rect x="205" y="98" width="30" height="20" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/><text x="220" y="112" text-anchor="middle" font-size="9" fill="#333">Q5</text>
+  <rect x="238" y="98" width="30" height="20" rx="3" fill="#FCE4EC" stroke="#E0A8BC"/><text x="253" y="112" text-anchor="middle" font-size="9" fill="#9E3A57">Q6</text>
+  <rect x="172" y="124" width="30" height="20" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/><text x="187" y="138" text-anchor="middle" font-size="9" fill="#333">Q7</text>
+  <rect x="205" y="124" width="30" height="20" rx="3" fill="#FCE4EC" stroke="#E0A8BC"/><text x="220" y="138" text-anchor="middle" font-size="9" fill="#9E3A57">Q8</text>
+  <rect x="238" y="124" width="30" height="20" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/><text x="253" y="138" text-anchor="middle" font-size="9" fill="#333">Q9</text>
+  <rect x="172" y="150" width="30" height="20" rx="3" fill="#FCE4EC" stroke="#E0A8BC"/><text x="187" y="164" text-anchor="middle" font-size="9" fill="#9E3A57">Q10</text>
+  <rect x="205" y="150" width="30" height="20" rx="3" fill="#FCE4EC" stroke="#E0A8BC"/><text x="220" y="164" text-anchor="middle" font-size="9" fill="#9E3A57">Q11</text>
+  <rect x="238" y="150" width="30" height="20" rx="3" fill="#F7F7F7" stroke="#CCCCCC"/><text x="253" y="164" text-anchor="middle" font-size="9" fill="#333">Q12</text>
+  <rect x="172" y="176" width="30" height="20" rx="3" fill="#FCE4EC" stroke="#E0A8BC"/><text x="187" y="190" text-anchor="middle" font-size="9" fill="#9E3A57">Q13</text>
+
+  <rect x="306" y="62" width="112" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="362" y="78" text-anchor="middle" font-size="10" font-weight="bold" fill="#2E6B2E">라운드 1</text>
+  <text x="362" y="94" text-anchor="middle" font-size="9.5" fill="#2E6B2E">Q1~Q5, 서로 독립</text>
+  <line x1="362" y1="102" x2="362" y2="112" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="306" y="114" width="112" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="362" y="130" text-anchor="middle" font-size="10" font-weight="bold" fill="#2E6B2E">라운드 2</text>
+  <text x="362" y="146" text-anchor="middle" font-size="9.5" fill="#2E6B2E">Q6~Q10, 답으로 열림</text>
+  <line x1="362" y1="154" x2="362" y2="164" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="306" y="166" width="112" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="362" y="182" text-anchor="middle" font-size="10" font-weight="bold" fill="#2E6B2E">라운드 3</text>
+  <text x="362" y="198" text-anchor="middle" font-size="9.5" fill="#2E6B2E">Q11~Q13</text>
+
+  <rect x="22" y="222" width="112" height="40" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="78" y="238" text-anchor="middle" font-size="10" font-weight="bold" fill="#9E3A57">주고받기 13번</text>
+  <text x="78" y="254" text-anchor="middle" font-size="9.5" fill="#9E3A57">답할 때마다 대기</text>
+  <rect x="164" y="222" width="112" height="40" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="220" y="238" text-anchor="middle" font-size="10" font-weight="bold" fill="#9E3A57">주고받기 1번</text>
+  <text x="220" y="254" text-anchor="middle" font-size="9.5" fill="#9E3A57">의미 없어질 질문 섞임</text>
+  <rect x="306" y="222" width="112" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="362" y="238" text-anchor="middle" font-size="10" font-weight="bold" fill="#2E6B2E">주고받기 약 3번</text>
+  <text x="362" y="254" text-anchor="middle" font-size="9.5" fill="#2E6B2E">앞 답을 반영해 다음 질문</text>
+
+  <rect x="22" y="276" width="18" height="12" rx="2" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="46" y="286" text-anchor="start" font-size="9.5" fill="#555">앞 질문의 답에 따라 달라지는 질문</text>
+
+  <rect x="15" y="298" width="410" height="34" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="319" text-anchor="middle" font-size="10.5" fill="#333">한 라운드에는 서로 영향을 주지 않는 질문만 넣습니다</text>
+</svg>

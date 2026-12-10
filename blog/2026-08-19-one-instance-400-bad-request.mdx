@@ -16,12 +16,16 @@ date: 2026-08-19T13:00:00
 
 스프링 MVC에서 흔한 400 하나는 **경로 변수(PathVariable) 타입 불일치**입니다.
 
+**로그**: 문자열 값을 `Integer`로 변환하지 못해 스프링이 400으로 처리했다는 경고입니다.
+
 ```text
 WARN o.s.w.s.m.s.DefaultHandlerExceptionResolver :
   Resolved [MethodArgumentTypeMismatchException:
    Failed to convert value of type 'String' to required type 'Integer';
    nested exception is java.lang.NumberFormatException: For input string: "..."]
 ```
+
+**컨트롤러**: 경로 변수 `trackId`를 `Integer`로 받는 핸들러입니다.
 
 ```java
 @GetMapping("/tracks/{trackId}")

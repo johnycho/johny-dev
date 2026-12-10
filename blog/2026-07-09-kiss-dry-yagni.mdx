@@ -31,6 +31,8 @@ tags: [ system-design, architecture ]
 
 예를 들어 등급별 할인율 계산을, 아직 규칙이 3개뿐인데 전략 패턴 + 팩토리 + 레지스트리로 감싸는 건 과합니다.
 
+**과한 추상화**: 규칙이 3개뿐인데 전략 인터페이스와 구현 클래스, 팩토리까지 만든 코드입니다.
+
 ```java
 // 과한 추상화 — 규칙이 3개뿐인데 전략/팩토리/레지스트리까지
 public interface DiscountStrategy {
@@ -38,6 +40,8 @@ public interface DiscountStrategy {
 }
 // VipDiscountStrategy, RegularDiscountStrategy, DiscountStrategyFactory ...
 ```
+
+**KISS 적용**: 같은 계산을 `switch` 하나로 처리합니다.
 
 ```java
 // KISS — 지금 필요한 만큼만
@@ -60,6 +64,8 @@ DRY의 원래 정의(『실용주의 프로그래머』)는 "모든 **지식**�
 
 같은 비즈니스 규칙(예: 주문 금액 계산)이 여러 곳에 나뉘어 있으면, 규칙이 바뀔 때 한 곳만 고치고 나머지를 잊어 버그가 납니다.
 
+**중복**: `OrderService`와 `InvoiceService`가 같은 총액 계산 로직을 각자 가지고 있습니다.
+
 ```java
 // 중복 — 같은 "총액 계산" 지식이 두 서비스에 분산됨
 class OrderService {
@@ -73,6 +79,8 @@ class InvoiceService {
     BigDecimal total(Order o) { /* 위와 똑같은 로직 복붙 */ }
 }
 ```
+
+**DRY 적용**: 총액 계산을 `Order` 한 곳으로 옮기고, 두 서비스는 이 메서드를 호출합니다.
 
 ```java
 // DRY — 지식을 도메인 한 곳으로
@@ -95,6 +103,8 @@ class Order {
 
 <mark>YAGNI는 "미래를 위한 투자"처럼 보이는 코드가 대개 '미래에 대한 잘못된 베팅'임을 상기시킵니다.</mark>
 
+**YAGNI 위반**: 아무도 요청하지 않은 내보내기, 다국어, 훅 파라미터를 미리 받는 메서드입니다.
+
 ```java
 // YAGNI 위반 — 아무도 요청하지 않은 "확장성"
 public Report generate(
@@ -106,6 +116,8 @@ public Report generate(
     ...
 }
 ```
+
+**YAGNI 적용**: 지금 필요한 보고서 유형만 받습니다.
 
 ```java
 // YAGNI — 지금 필요한 시그니처만

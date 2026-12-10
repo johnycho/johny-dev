@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="320" viewBox="0 0 440 320" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="320" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">수정 루프와 차단기</text>
+
+  <rect x="15" y="40" width="76" height="54" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="53" y="58" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">라운드 1</text>
+  <text x="53" y="73" text-anchor="middle" font-size="9" fill="#26508F">기존 구현자</text>
+  <text x="53" y="87" text-anchor="middle" font-size="9" fill="#26508F">+ 재리뷰</text>
+  <rect x="97" y="40" width="76" height="54" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="135" y="58" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">라운드 2</text>
+  <text x="135" y="73" text-anchor="middle" font-size="9" fill="#26508F">기존 구현자</text>
+  <text x="135" y="87" text-anchor="middle" font-size="9" fill="#26508F">+ 재리뷰</text>
+  <rect x="179" y="40" width="76" height="54" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="217" y="58" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">라운드 3</text>
+  <text x="217" y="73" text-anchor="middle" font-size="9" fill="#26508F">기존 구현자</text>
+  <text x="217" y="87" text-anchor="middle" font-size="9" fill="#26508F">+ 재리뷰</text>
+  <rect x="261" y="40" width="76" height="54" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="299" y="58" text-anchor="middle" font-size="10" font-weight="bold" fill="#222222">라운드 4</text>
+  <text x="299" y="73" text-anchor="middle" font-size="9" fill="#222222">새 구현자</text>
+  <text x="299" y="87" text-anchor="middle" font-size="9" fill="#222222">+ 재리뷰</text>
+  <rect x="343" y="40" width="82" height="54" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="384" y="58" text-anchor="middle" font-size="10" font-weight="bold" fill="#222222">라운드 5</text>
+  <text x="384" y="73" text-anchor="middle" font-size="9" fill="#222222">새 구현자</text>
+  <text x="384" y="87" text-anchor="middle" font-size="9" fill="#222222">+ 재리뷰</text>
+
+  <text x="135" y="112" text-anchor="middle" font-size="9.5" fill="#26508F">같은 구현자에게 지적을 그대로 전달</text>
+  <text x="343" y="112" text-anchor="middle" font-size="9.5" fill="#222222">한 단계 높은 모델로 새로 시작</text>
+  <line x1="220" y1="120" x2="220" y2="136" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="138" width="410" height="34" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="220" y="159" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#9E3A57">5라운드 뒤에도 남은 지적: 컨트롤러가 직접 판정</text>
+
+  <line x1="81" y1="172" x2="81" y2="188" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <line x1="220" y1="172" x2="220" y2="188" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <line x1="359" y1="172" x2="359" y2="188" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <rect x="15" y="190" width="132" height="54" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="81" y="212" text-anchor="middle" font-size="10" fill="#333">리뷰어가 틀림</text>
+  <text x="81" y="230" text-anchor="middle" font-size="9.5" fill="#555">보류(parked)</text>
+  <rect x="154" y="190" width="132" height="54" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="220" y="207" text-anchor="middle" font-size="10" fill="#333">맞지만 뒤 태스크와</text>
+  <text x="220" y="221" text-anchor="middle" font-size="10" fill="#333">관계없음</text>
+  <text x="220" y="237" text-anchor="middle" font-size="9.5" fill="#555">보류(parked)</text>
+  <rect x="293" y="190" width="132" height="54" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="359" y="207" text-anchor="middle" font-size="10" fill="#2E6B2E">뒤 태스크가 의존</text>
+  <text x="359" y="223" text-anchor="middle" font-size="9.5" fill="#2E6B2E">최소 변경을 결정해</text>
+  <text x="359" y="237" text-anchor="middle" font-size="9.5" fill="#2E6B2E">다음 태스크에 전달</text>
+
+  <rect x="15" y="258" width="410" height="50" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="278" text-anchor="middle" font-size="10.5" fill="#333">모든 판정은 "Ruling: 결정, 이유, 틀렸을 때 비용"으로</text>
+  <text x="220" y="296" text-anchor="middle" font-size="10.5" fill="#333">원장에 남기고 마지막에 사람에게 목록으로 보고</text>
+</svg>

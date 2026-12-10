@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="345" viewBox="0 0 440 345" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="345" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">명령어 없이 스킬이 실행되는 구조</text>
+
+  <rect x="70" y="40" width="300" height="32" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="220" y="60" text-anchor="middle" font-size="10.5" fill="#333">세션 시작, /clear, 대화 압축</text>
+  <line x1="220" y1="72" x2="220" y2="86" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="70" y="88" width="300" height="32" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="220" y="108" text-anchor="middle" font-size="10.5" fill="#26508F">SessionStart 훅 실행(hooks/session-start)</text>
+  <line x1="220" y1="120" x2="220" y2="134" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="70" y="136" width="300" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="220" y="152" text-anchor="middle" font-size="10.5" fill="#26508F">using-superpowers 스킬 본문 전체를</text>
+  <text x="220" y="168" text-anchor="middle" font-size="10.5" fill="#26508F">대화 컨텍스트에 추가</text>
+  <line x1="220" y1="176" x2="220" y2="190" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="70" y="192" width="300" height="40" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="220" y="208" text-anchor="middle" font-size="10.5" fill="#333">요청을 받을 때마다: 맞는 스킬이</text>
+  <text x="220" y="224" text-anchor="middle" font-size="10.5" fill="#333">1%라도 있을 가능성이 있나?</text>
+
+  <polyline points="150,232 150,246 115,246 115,258" fill="none" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="132" y="243" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">Y</text>
+  <polyline points="290,232 290,246 325,246 325,258" fill="none" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="308" y="243" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">N</text>
+
+  <rect x="20" y="260" width="190" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="115" y="276" text-anchor="middle" font-size="10" fill="#2E6B2E">질문, 탐색보다 먼저 스킬 호출</text>
+  <text x="115" y="292" text-anchor="middle" font-size="9.5" fill="#2E6B2E">"[스킬]을 사용해 ~합니다" 알림</text>
+  <rect x="230" y="260" width="190" height="40" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="325" y="284" text-anchor="middle" font-size="10" fill="#333">그대로 응답</text>
+
+  <rect x="15" y="310" width="410" height="28" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="328" text-anchor="middle" font-size="10.5" fill="#333">사용자 지시(CLAUDE.md, AGENTS.md 등)는 스킬보다 우선합니다</text>
+</svg>
