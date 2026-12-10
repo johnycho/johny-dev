@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="410" viewBox="0 0 440 410" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="410" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">subagent-driven-development의 태스크 반복</text>
+
+  <rect x="22" y="40" width="272" height="40" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="158" y="56" text-anchor="middle" font-size="10" fill="#333">task-brief: 태스크 N의 요구 사항만</text>
+  <text x="158" y="72" text-anchor="middle" font-size="10" fill="#333">파일로 추출</text>
+  <line x1="158" y1="80" x2="158" y2="92" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="22" y="94" width="272" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="158" y="110" text-anchor="middle" font-size="10" fill="#26508F">구현 서브에이전트: 테스트, 구현, 커밋,</text>
+  <text x="158" y="126" text-anchor="middle" font-size="10" fill="#26508F">자체 점검 후 보고서 파일 작성</text>
+  <line x1="294" y1="114" x2="306" y2="114" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+  <rect x="308" y="94" width="120" height="40" rx="6" fill="#FFFFFF" stroke="#999999" stroke-dasharray="4 3"/>
+  <text x="368" y="110" text-anchor="middle" font-size="9" fill="#555">다른 서브에이전트를</text>
+  <text x="368" y="124" text-anchor="middle" font-size="9" fill="#555">호출하지 않음</text>
+  <line x1="158" y1="134" x2="158" y2="146" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="22" y="148" width="272" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="158" y="164" text-anchor="middle" font-size="10" fill="#26508F">상태 보고: DONE, DONE_WITH_CONCERNS,</text>
+  <text x="158" y="180" text-anchor="middle" font-size="10" fill="#26508F">NEEDS_CONTEXT, BLOCKED</text>
+  <line x1="158" y1="188" x2="158" y2="200" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="22" y="202" width="272" height="40" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="158" y="218" text-anchor="middle" font-size="10" fill="#26508F">review-package로 diff를 파일로 만들고</text>
+  <text x="158" y="234" text-anchor="middle" font-size="10" fill="#26508F">새 리뷰 서브에이전트에게 전달</text>
+  <line x1="294" y1="222" x2="306" y2="222" stroke="#999" stroke-width="1" stroke-dasharray="3 3"/>
+  <rect x="308" y="202" width="120" height="40" rx="6" fill="#FFFFFF" stroke="#999999" stroke-dasharray="4 3"/>
+  <text x="368" y="218" text-anchor="middle" font-size="9" fill="#555">컨트롤러는 diff를</text>
+  <text x="368" y="232" text-anchor="middle" font-size="9" fill="#555">직접 읽지 않음</text>
+  <line x1="158" y1="242" x2="158" y2="254" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="22" y="256" width="272" height="40" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="158" y="272" text-anchor="middle" font-size="10" fill="#333">스펙 준수와 코드 품질</text>
+  <text x="158" y="288" text-anchor="middle" font-size="10" fill="#333">두 판정 모두 통과?</text>
+  <line x1="294" y1="276" x2="306" y2="276" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="300" y="270" text-anchor="middle" font-size="10" font-weight="bold" fill="#333">N</text>
+  <rect x="308" y="256" width="120" height="40" rx="6" fill="#FCE4EC" stroke="#E0A8BC"/>
+  <text x="368" y="272" text-anchor="middle" font-size="10" fill="#9E3A57">수정 루프</text>
+  <text x="368" y="288" text-anchor="middle" font-size="9.5" fill="#9E3A57">(최대 5라운드)</text>
+  <polyline points="368,296 368,330 296,330" fill="none" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <line x1="158" y1="296" x2="158" y2="308" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <text x="166" y="305" text-anchor="start" font-size="10" font-weight="bold" fill="#333">Y</text>
+  <rect x="22" y="310" width="272" height="40" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="158" y="326" text-anchor="middle" font-size="10" fill="#2E6B2E">원장(progress.md)에 완료 기록</text>
+  <text x="158" y="342" text-anchor="middle" font-size="10" fill="#2E6B2E">다음 태스크로</text>
+  <polyline points="22,330 10,330 10,60 20,60" fill="none" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="15" y="364" width="410" height="34" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="385" text-anchor="middle" font-size="10.5" fill="#333">태스크 사이에 사람에게 묻지 않고 마지막 태스크까지 진행합니다</text>
+</svg>

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="400" viewBox="0 0 440 400" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="400" fill="#FFFFFF"/>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">egm-review의 5단계</text>
+  <text x="60" y="48" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">단계</text>
+  <text x="215" y="48" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">금붕어와 보는 관점</text>
+  <text x="372" y="48" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">읽는 범위</text>
+
+  <rect x="15" y="58" width="90" height="50" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="60" y="79" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">5단계</text>
+  <text x="60" y="95" text-anchor="middle" font-size="9.5" fill="#26508F">처음 조망</text>
+  <rect x="112" y="58" width="206" height="50" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="215" y="79" text-anchor="middle" font-size="9.5" fill="#333" font-family="Menlo, Consolas, monospace">zoom-out, inventive-catalyst</text>
+  <text x="215" y="95" text-anchor="middle" font-size="9.5" fill="#555">과한 설계, 재사용, 숨은 모순</text>
+  <rect x="325" y="58" width="100" height="50" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="375" y="79" text-anchor="middle" font-size="9.5" fill="#333">문서 전체</text>
+  <text x="375" y="95" text-anchor="middle" font-size="9.5" fill="#333">+ 참고 자료</text>
+
+  <rect x="15" y="116" width="90" height="50" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="60" y="137" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">6단계</text>
+  <text x="60" y="153" text-anchor="middle" font-size="9.5" fill="#26508F">이해도</text>
+  <rect x="112" y="116" width="206" height="50" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="215" y="137" text-anchor="middle" font-size="9.5" fill="#333" font-family="Menlo, Consolas, monospace">comprehension</text>
+  <text x="215" y="153" text-anchor="middle" font-size="9.5" fill="#555">문서를 자기 말로 요약해 보기</text>
+  <rect x="325" y="116" width="100" height="50" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="375" y="137" text-anchor="middle" font-size="9.5" fill="#222222">문서만</text>
+  <text x="375" y="153" text-anchor="middle" font-size="9.5" fill="#222222">(참고 자료 없음)</text>
+
+  <rect x="15" y="174" width="90" height="50" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="60" y="195" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">7단계</text>
+  <text x="60" y="211" text-anchor="middle" font-size="9.5" fill="#26508F">비판</text>
+  <rect x="112" y="174" width="206" height="50" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="215" y="195" text-anchor="middle" font-size="9.5" fill="#333" font-family="Menlo, Consolas, monospace">design, structural, style</text>
+  <text x="215" y="211" text-anchor="middle" font-size="9.5" fill="#555">설계 위험, 문서 구조, 문장</text>
+  <rect x="325" y="174" width="100" height="50" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="375" y="195" text-anchor="middle" font-size="9.5" fill="#333">기능 명세 부분</text>
+  <text x="375" y="211" text-anchor="middle" font-size="9.5" fill="#333">+ 참고 자료</text>
+
+  <rect x="15" y="232" width="90" height="50" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="60" y="253" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">8단계</text>
+  <text x="60" y="269" text-anchor="middle" font-size="9.5" fill="#26508F">중간 조망</text>
+  <rect x="112" y="232" width="206" height="50" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="215" y="253" text-anchor="middle" font-size="9.5" fill="#333" font-family="Menlo, Consolas, monospace">zoom-out</text>
+  <text x="215" y="269" text-anchor="middle" font-size="9.5" fill="#555">6, 7단계 뒤 추가된 내용 점검</text>
+  <rect x="325" y="232" width="100" height="50" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="375" y="253" text-anchor="middle" font-size="9.5" fill="#333">문서 전체</text>
+  <text x="375" y="269" text-anchor="middle" font-size="9.5" fill="#333">+ 참고 자료</text>
+
+  <rect x="15" y="290" width="90" height="50" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="60" y="311" text-anchor="middle" font-size="10" font-weight="bold" fill="#26508F">9단계</text>
+  <text x="60" y="327" text-anchor="middle" font-size="9.5" fill="#26508F">구현 준비</text>
+  <rect x="112" y="290" width="206" height="50" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="215" y="306" text-anchor="middle" font-size="9" fill="#333" font-family="Menlo, Consolas, monospace">implementation-readiness,</text>
+  <text x="215" y="319" text-anchor="middle" font-size="9" fill="#333" font-family="Menlo, Consolas, monospace">codebase-details, style</text>
+  <text x="215" y="334" text-anchor="middle" font-size="9.5" fill="#555">바로 구현 가능한지, 코드와 맞는지</text>
+  <rect x="325" y="290" width="100" height="50" rx="6" fill="#F7F7F7" stroke="#CCCCCC"/>
+  <text x="375" y="311" text-anchor="middle" font-size="9.5" fill="#333">구현 계획 부분</text>
+  <text x="375" y="327" text-anchor="middle" font-size="9.5" fill="#333">+ 참고 자료</text>
+
+  <rect x="15" y="354" width="410" height="34" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="375" text-anchor="middle" font-size="10.5" fill="#333">단계마다 보고서 파일을 작성하고, 다음 진행은 사람이 정합니다</text>
+</svg>

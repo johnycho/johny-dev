@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="330" viewBox="0 0 440 330" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="330" fill="#FFFFFF"/>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">주문 부분 취소의 설계 트리</text>
+
+  <rect x="155" y="40" width="130" height="30" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="220" y="60" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#333">주문 부분 취소</text>
+
+  <line x1="220" y1="70" x2="76" y2="102" stroke="#999" stroke-width="1.2"/>
+  <line x1="220" y1="70" x2="220" y2="102" stroke="#999" stroke-width="1.2"/>
+  <line x1="220" y1="70" x2="364" y2="102" stroke="#999" stroke-width="1.2"/>
+
+  <rect x="12" y="102" width="128" height="42" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="76" y="119" text-anchor="middle" font-size="10" fill="#26508F">취소 단위는</text>
+  <text x="76" y="135" text-anchor="middle" font-size="10" fill="#26508F">상품별? 수량별?</text>
+  <rect x="156" y="102" width="128" height="42" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="220" y="119" text-anchor="middle" font-size="10" fill="#26508F">환불은 원래</text>
+  <text x="220" y="135" text-anchor="middle" font-size="10" fill="#26508F">결제 수단으로?</text>
+  <rect x="300" y="102" width="128" height="42" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="364" y="119" text-anchor="middle" font-size="10" fill="#26508F">배송 시작 뒤에도</text>
+  <text x="364" y="135" text-anchor="middle" font-size="10" fill="#26508F">취소를 허용?</text>
+
+  <line x1="76" y1="144" x2="76" y2="172" stroke="#999" stroke-width="1.2"/>
+  <line x1="364" y1="144" x2="364" y2="172" stroke="#999" stroke-width="1.2"/>
+  <rect x="12" y="172" width="128" height="42" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="76" y="189" text-anchor="middle" font-size="10" fill="#2E6B2E">쿠폰 할인 금액을</text>
+  <text x="76" y="205" text-anchor="middle" font-size="10" fill="#2E6B2E">상품별로 나누는 방식</text>
+  <rect x="300" y="172" width="128" height="42" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="364" y="189" text-anchor="middle" font-size="10" fill="#2E6B2E">출고 뒤 취소는</text>
+  <text x="364" y="205" text-anchor="middle" font-size="10" fill="#2E6B2E">반품으로 처리?</text>
+
+  <line x1="76" y1="214" x2="76" y2="242" stroke="#999" stroke-width="1.2"/>
+  <rect x="12" y="242" width="128" height="42" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="76" y="259" text-anchor="middle" font-size="10" fill="#222222">나누고 남은 1원은</text>
+  <text x="76" y="275" text-anchor="middle" font-size="10" fill="#222222">어느 상품에?</text>
+
+  <rect x="160" y="232" width="16" height="12" rx="2" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="181" y="242" text-anchor="start" font-size="9.5" fill="#555">라운드 1</text>
+  <rect x="240" y="232" width="16" height="12" rx="2" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="261" y="242" text-anchor="start" font-size="9.5" fill="#555">라운드 2</text>
+  <rect x="320" y="232" width="16" height="12" rx="2" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="341" y="242" text-anchor="start" font-size="9.5" fill="#555">라운드 3</text>
+
+  <rect x="155" y="258" width="273" height="56" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="291" y="280" text-anchor="middle" font-size="10.5" fill="#333">부모 결정이 정해져야</text>
+  <text x="291" y="298" text-anchor="middle" font-size="10.5" fill="#333">그 아래 질문을 할 수 있습니다</text>
+</svg>

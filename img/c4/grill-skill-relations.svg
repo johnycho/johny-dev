@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="270" viewBox="0 0 440 270" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="270" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">grill 스킬 네 개의 관계</text>
+
+  <text x="220" y="44" text-anchor="middle" font-size="10" fill="#888">사람이 명령어로 실행하는 스킬</text>
+  <rect x="30" y="52" width="170" height="52" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="115" y="72" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#26508F" font-family="Menlo, Consolas, monospace">/grill-me</text>
+  <text x="115" y="92" text-anchor="middle" font-size="9.5" fill="#333">작업 폴더 없이, 파일 없음</text>
+  <rect x="240" y="52" width="170" height="52" rx="6" fill="#EEF3FB" stroke="#B9CBE8"/>
+  <text x="325" y="72" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#26508F" font-family="Menlo, Consolas, monospace">/grill-with-docs</text>
+  <text x="325" y="92" text-anchor="middle" font-size="9.5" fill="#333">저장소에서, 용어집과 ADR 작성</text>
+
+  <line x1="115" y1="104" x2="115" y2="154" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <line x1="300" y1="104" x2="150" y2="154" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+  <line x1="325" y1="104" x2="325" y2="154" stroke="#666" stroke-width="1.2" marker-end="url(#ah)"/>
+
+  <rect x="30" y="156" width="170" height="52" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="115" y="176" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#2E6B2E" font-family="Menlo, Consolas, monospace">grilling</text>
+  <text x="115" y="196" text-anchor="middle" font-size="9.5" fill="#333">질문 방식: 라운드, 추천 답</text>
+  <rect x="240" y="156" width="170" height="52" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="325" y="176" text-anchor="middle" font-size="10.5" font-weight="bold" fill="#2E6B2E" font-family="Menlo, Consolas, monospace">domain-modeling</text>
+  <text x="325" y="196" text-anchor="middle" font-size="9.5" fill="#333">용어집과 ADR 작성 규칙</text>
+  <text x="220" y="226" text-anchor="middle" font-size="10" fill="#888">내부에서 호출해 사용하는 스킬</text>
+
+  <rect x="15" y="236" width="410" height="26" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220" y="253" text-anchor="middle" font-size="10" fill="#333">위 줄 스킬의 본문은 아래 스킬을 호출하는 한 줄이라, 함께 설치해야 동작</text>
+</svg>
