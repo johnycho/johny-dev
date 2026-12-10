@@ -10,13 +10,24 @@ date: 2026-08-18T09:00:00
 
 Spring에서 Redis를 다룰 때 흔히 두 가지를 만납니다 — Spring Data Redis의 **`RedisTemplate`**, 그리고 별도 클라이언트인 **Redisson**. 같은 Redis를 쓰지만 결이 다릅니다. <mark>`RedisTemplate`은 Redis "명령"에 거의 1:1로 대응하는 저수준 래퍼이고, Redisson은 분산 락, 컬렉션 같은 걸 "자바 객체"로 감싼 고수준 클라이언트입니다.</mark> 어떤 상황에 무엇을 고르면 좋은지 비교합니다. (자료구조 기본은 [Redis 자료구조 총정리](./redis-data-structures), 분산락 배경은 [Redis 분산락](./redis-distributed-lock) 참고)
 
-## 결론부터
+이 글은 다음 순서로 살펴봅니다.
+
+1. [결론부터](#1-결론부터)
+2. [RedisTemplate — 명령에 1:1로 대응하는 저수준 래퍼](#2-redistemplate--명령에-11로-대응하는-저수준-래퍼)
+3. [Redisson — 분산 객체, 동시성 프리미티브](#3-redisson--분산-객체-동시성-프리미티브)
+4. [같은 작업, 두 방식 — ① 분산 락](#4-같은-작업-두-방식---분산-락)
+5. [같은 작업, 두 방식 — ② 레이트리미터](#5-같은-작업-두-방식---레이트리미터)
+6. [자료구조 사용감](#6-자료구조-사용감)
+7. [직렬화, 런타임, 규모](#7-직렬화-런타임-규모)
+8. [선택 가이드](#8-선택-가이드)
+
+## 1. 결론부터
 
 - **단순 캐시, 카운터, 명령 위주** → `RedisTemplate` (가볍고 Spring 네이티브)
 - **분산 락, 레이트리미터 등 동시성 제어, 다양한 분산 컬렉션** → Redisson
 - 둘은 **한 프로젝트에서 공존**할 수 있습니다.
 
-## RedisTemplate — 명령에 1:1로 대응하는 저수준 래퍼
+## 2. RedisTemplate — 명령에 1:1로 대응하는 저수준 래퍼
 
 Spring Data Redis가 제공하며, Lettuce(기본)나 Jedis 위에서 동작합니다. `opsForValue`, `opsForHash`처럼 **Redis 명령과 거의 1:1**로 매핑되고, 직렬화는 `RedisSerializer`로 정합니다.
 
@@ -27,7 +38,7 @@ redis.opsForZSet().add("leaderboard", "kim", 1500);
 
 <mark>가볍고 Redis에 가깝지만, 분산 락 같은 "고수준 기능"은 내장돼 있지 않습니다</mark> — 필요하면 직접 `SET NX`로 구현하거나 Spring Integration의 `RedisLockRegistry`를 사용합니다.
 
-## Redisson — 분산 객체, 동시성 프리미티브
+## 3. Redisson — 분산 객체, 동시성 프리미티브
 
 이름이 어렵지만 핵심은 하나입니다. <mark>평소 서버 한 대(JVM 하나) 안에서만 쓰던 자바 도구를, 여러 서버가 함께 쓰도록 "분산" 버전으로 만들어 주는 것</mark>입니다.
 
@@ -111,7 +122,7 @@ Netty 기반 클라이언트로, 이러한 "분산 도구"들을 폭넓게 제�
   <img src="/img/c4/redisson-vs-redistemplate-layers.svg" alt="애플리케이션과 Redis 사이에서 명령에 1:1로 대응하는 RedisTemplate과 분산 객체를 제공하는 Redisson의 추상화 레벨 비교" style={{width: '100%', maxWidth: '640px'}} />
 </figure>
 
-## 같은 작업, 두 방식 — ① 분산 락
+## 4. 같은 작업, 두 방식 — ① 분산 락
 
 가장 차이가 나타나는 예입니다.
 
@@ -203,7 +214,7 @@ try {
 
 <mark>분산 락처럼 "제대로 만들기 어려운" 기능은 Redisson이 압도적으로 편합니다.</mark>
 
-## 같은 작업, 두 방식 — ② 레이트리미터
+## 5. 같은 작업, 두 방식 — ② 레이트리미터
 
 **RedisTemplate**은 `INCR` + `EXPIRE`(또는 Lua)로 카운팅 로직을 직접 작성합니다. **Redisson**은 객체 하나로 끝납니다.
 
@@ -215,7 +226,7 @@ if (limiter.tryAcquire()) {
 }
 ```
 
-## 자료구조 사용감
+## 6. 자료구조 사용감
 
 `RedisTemplate`은 `opsForHash` 같은 raw 명령에 가깝고, Redisson은 컬렉션을 **자바 `Map`처럼** 사용합니다.
 
@@ -231,7 +242,7 @@ c2.put("p1", product, 10, TimeUnit.MINUTES);
 
 Redis의 기본 자료구조엔 "필드별 TTL"이 없는데, Redisson은 `RMapCache`로 그런 편의를 더해 줍니다(내부적으로 별도 관리).
 
-## 직렬화, 런타임, 규모
+## 7. 직렬화, 런타임, 규모
 
 | 항목 | RedisTemplate (Spring Data Redis) | Redisson |
 |---|---|---|
@@ -245,7 +256,7 @@ Redis의 기본 자료구조엔 "필드별 TTL"이 없는데, Redisson은 `RMapC
 
 Redisson도 **Spring Boot 스타터**가 있어 통합이 쉽고, Spring Cache 백엔드로도 쓸 수 있습니다. <mark>그리고 둘은 배타적이지 않습니다 — 캐시는 `RedisTemplate`, 분산 락만 Redisson처럼 함께 사용하는 구성이 흔합니다.</mark>
 
-## 선택 가이드
+## 8. 선택 가이드
 
 | 상황 | 추천 |
 |---|---|
@@ -256,7 +267,7 @@ Redisson도 **Spring Boot 스타터**가 있어 통합이 쉽고, Spring Cache �
 | 블룸필터, 분산 실행 등 고급 기능 | Redisson |
 | 최소 의존성과 Redis에 밀착 | RedisTemplate |
 
-## 정리
+## 9. 정리
 
 - <mark>`RedisTemplate`은 "명령", Redisson은 "분산 객체, 동시성 도구"</mark> — 추상화 레벨이 다릅니다.
 - 단순 캐시와 명령은 `RedisTemplate`, 분산 락, 리미터, 다양한 컬렉션은 Redisson이 편합니다.

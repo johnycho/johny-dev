@@ -11,7 +11,19 @@ description: "Reactive Streams 표준(Publisher, Subscriber, Subscription, Proce
 
 Reactor의 `Mono`, `Flux`, RxJava의 `Observable`, Akka Streams… 리액티브 라이브러리는 여럿인데, 이들이 **서로 연동되고 같은 개념을 공유**하는 건 밑바탕에 공통 표준이 있기 때문입니다. <mark>그 표준이 **Reactive Streams** — "비동기 스트림을 **논블로킹 백프레셔**로 주고받는" 최소 규격입니다.</mark> WebFlux를 쓰든 다른 라이브러리를 쓰든 이 토대를 알면 "왜 구독해야 실행되나", "백프레셔가 뭔가"가 명확해집니다. (WebFlux에서의 활용은 [Spring WebFlux vs MVC](./spring-webflux-vs-mvc) 참고.)
 
-## 왜 표준이 필요했나
+이 글은 다음 순서로 살펴봅니다.
+
+1. [왜 표준이 필요했나](#1-왜-표준이-필요했나)
+2. [네 가지 역할](#2-네-가지-역할)
+3. [구독과 백프레셔 — request(n)의 흐름](#3-구독과-백프레셔--requestn의-흐름)
+4. [발행과 구독이 이어지는 구조](#4-발행과-구독이-이어지는-구조)
+5. [알아 둘 개념 두 가지](#5-알아-둘-개념-두-가지)
+6. [JDK 9 Flow API — 표준이 표준 라이브러리로](#6-jdk-9-flow-api--표준이-표준-라이브러리로)
+7. [라이브러리와의 관계](#7-라이브러리와의-관계)
+8. [스프링에서 언제 필요한가 — 구현 예시](#8-스프링에서-언제-필요한가--구현-예시)
+9. [표준이 보장하는 것과 아닌 것](#9-표준이-보장하는-것과-아닌-것)
+
+## 1. 왜 표준이 필요했나
 
 비동기 스트림에는 오래된 문제가 있습니다 — **생산자가 소비자보다 빠를 때**입니다.
 
@@ -22,7 +34,7 @@ Reactor의 `Mono`, `Flux`, RxJava의 `Observable`, Akka Streams… 리액티브 
 
 여러 라이브러리가 이걸 제각각 구현하면 서로 연동이 안 되니, **2013~2015년 Netflix, Pivotal(현 VMware), Lightbend 등이 모여 공통 인터페이스 4개**로 표준화한 것이 Reactive Streams입니다.
 
-## 네 가지 역할
+## 2. 네 가지 역할
 
 표준은 **인터페이스 4개**뿐입니다. 이 관계가 전부입니다.
 
@@ -96,7 +108,7 @@ public interface Subscription {
 }
 ```
 
-## 구독과 백프레셔 — request(n)의 흐름
+## 3. 구독과 백프레셔 — request(n)의 흐름
 
 핵심은 **구독자가 `request(n)`으로 "처리할 수 있는 만큼만" 요청해 받는다**는 점입니다. 생산자는 요청받은 개수까지만 `onNext`를 보냅니다.
 
@@ -202,7 +214,7 @@ class MySubscriber implements Subscriber<Integer> {
 
 즉 위 문장은 "가장 직접적인 구독 방식들은 모두 구독하는 즉시 `Long.MAX_VALUE`의 무제한 요청을 일으킨다"는 뜻으로, 앞서 말한 기본 무제한 동작을 가리킵니다.
 
-## 발행과 구독이 이어지는 구조
+## 4. 발행과 구독이 이어지는 구조
 
 실제 코드는 **소스 → 연산자 여러 단계 → 최종 구독자**로 이어진 **파이프라인**입니다. 흐름 방향이 둘인 게 핵심입니다.
 
@@ -393,7 +405,7 @@ public Flux<OrderDto> paidOrders() {
 
 <mark>핵심은 **"한 건 발행 → 변환 → 전송"이 건마다 반복**된다는 점입니다 — 전체 결과를 메모리에 모았다가 한 번에 주는 게 아니라, 오는 대로 처리해 메모리를 상수로 유지합니다.</mark>
 
-## 알아 둘 개념 두 가지
+## 5. 알아 둘 개념 두 가지
 
 ### 구독해야 실행된다 (lazy)
 
@@ -406,7 +418,7 @@ Publisher는 **설계도**일 뿐, `subscribe`가 호출돼야 실제로 데이�
 
 <mark>즉 cold는 "구독마다 처음부터 다시", hot은 "구독 시점 이후만 수신"입니다 — 예를 들어 같은 시세 스트림이라도 cold면 구독자마다 과거부터 재생되고, hot이면 지금부터의 시세만 받습니다.</mark>
 
-## JDK 9 Flow API — 표준이 표준 라이브러리로
+## 6. JDK 9 Flow API — 표준이 표준 라이브러리로
 
 Reactive Streams의 네 인터페이스는 **JDK 9부터 `java.util.concurrent.Flow`** 에 그대로 편입됐습니다(JEP 266).
 
@@ -419,7 +431,7 @@ java.util.concurrent.Flow.Processor<T, R>
 
 <mark>즉 Reactive Streams와 JDK `Flow`는 **이름공간만 다른 같은 규격**입니다.</mark> 라이브러리 없이도 표준 타입을 참조할 수 있고, `org.reactivestreams`와 `java.util.concurrent.Flow` 사이는 어댑터로 변환됩니다.
 
-## 라이브러리와의 관계
+## 7. 라이브러리와의 관계
 
 | 라이브러리 | 표준 타입 대응 | 비고 |
 |---|---|---|
@@ -430,7 +442,7 @@ java.util.concurrent.Flow.Processor<T, R>
 
 <mark>모두 Reactive Streams를 구현하므로, 한 라이브러리의 `Publisher`를 다른 라이브러리가 구독할 수 있습니다 — 이 상호운용이 표준을 만든 목적입니다.</mark> 단, 편의 연산자(`map`, `flatMap` 등)는 표준이 아니라 각 라이브러리가 자체 제공합니다.
 
-## 스프링에서 언제 필요한가 — 구현 예시
+## 8. 스프링에서 언제 필요한가 — 구현 예시
 
 스프링 애플리케이션에서 이 표준(과 Reactor)이 실제로 쓸모 있는 상황과 코드입니다.
 
@@ -497,19 +509,19 @@ public void consume(org.reactivestreams.Publisher<Event> source) {
 
 <mark>정리하면 스프링에서 Reactive Streams가 필요한 건 **대용량 스트리밍, 실시간 푸시(SSE), 다중 논블로킹 호출 합성**처럼 흐름 제어와 논블로킹의 실익이 있는 경우입니다 — 단순 CRUD엔 과합니다(그럴 땐 MVC나 [가상 스레드](./virtual-threads-in-production)).</mark>
 
-## 표준이 보장하는 것과 아닌 것
+## 9. 표준이 보장하는 것과 아닌 것
 
 - **보장**: 논블로킹 백프레셔(`request(n)`), 네 인터페이스의 규약(신호 순서, 취소, 오류 전파), 라이브러리 간 상호운용.
 - **표준이 아님**: 연산자, 스케줄러, 실행 모델은 각 라이브러리 몫. `map`이나 `subscribeOn`은 Reactor, RxJava가 각자 정의합니다.
 
-## 정리
+## 10. 정리
 
 - **Reactive Streams**는 비동기 스트림을 **논블로킹 백프레셔**로 주고받는 최소 표준입니다(인터페이스 4개).
 - 핵심은 **구독자가 `request(n)`으로 처리할 수 있는 만큼만 요청해 받는** 흐름 제어입니다 — push/pull의 절충.
 - **Publisher는 구독해야 실행되고**(lazy), cold/hot에 따라 동작이 다릅니다.
 - <mark>JDK 9 `Flow`가 이 표준을 그대로 포함했고, Reactor, RxJava, Akka가 모두 이를 구현해 서로 연동됩니다.</mark> 연산자와 스케줄러는 표준 밖이라 라이브러리마다 다릅니다.
 
-## 참고
+## 11. 참고
 
 - [Reactive Streams 표준 명세](https://www.reactive-streams.org/) — 인터페이스 4개와 규약
 - [Reactor 레퍼런스 — Backpressure](https://projectreactor.io/docs/core/release/reference/reactiveProgramming.html#reactive.backpressure) — 구독 시 기본 `Long.MAX_VALUE` 요청, 수요 재조정

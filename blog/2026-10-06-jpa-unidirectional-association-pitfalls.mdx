@@ -17,7 +17,15 @@ JPA에서 연관관계를 어느 방향으로 매핑하는지는 단순한 취�
 >
 > FK 컬럼(`member_id`)은 **다(N)쪽인 `orders` 테이블에만** 있고, `@OneToMany`를 거는 **일(1)쪽 `Member` 테이블에는 FK가 없습니다**(`member`에는 `id`만, `orders`에는 `id`, `member_id`). 그 FK 없는 `Member`가 컬렉션을 주인처럼 관리하면, 자기 것이 아닌 `orders.member_id`를 원격으로 채우느라 추가 쿼리가 생깁니다 — 자세한 구조는 아래 "문제"에서 그림으로 봅니다.
 
-## 연관관계 — "DB의 FK 하나를 누가 채우나"
+이 글은 다음 순서로 살펴봅니다.
+
+1. [연관관계 — "DB의 FK 하나를 누가 채우나"](#1-연관관계--db의-fk-하나를-누가-채우나)
+2. [@ManyToOne 단방향 — 기본이자 깔끔한 선택](#2-manytoone-단방향--기본이자-깔끔한-선택)
+3. [@OneToMany 단방향의 문제](#3-onetomany-단방향의-문제)
+4. [해결 방향](#4-해결-방향)
+5. [언제 단방향으로 충분한가 — 판단 기준](#5-언제-단방향으로-충분한가--판단-기준)
+
+## 1. 연관관계 — "DB의 FK 하나를 누가 채우나"
 
 먼저 **방향**은 객체(JPA) 쪽 개념입니다. 한쪽에서만 참조하면 **단방향**, 양쪽이 서로 참조하면 **양방향**입니다.
 
@@ -67,7 +75,7 @@ JPA에서 연관관계를 어느 방향으로 매핑하는지는 단순한 취�
 
 예시는 **회원(`Member`) 1 : N 주문(`Order`)** 입니다 — FK `member_id`는 `orders` 테이블에 있습니다.
 
-## @ManyToOne 단방향 — 기본이자 깔끔한 선택
+## 2. @ManyToOne 단방향 — 기본이자 깔끔한 선택
 
 FK를 가진 `Order`가 `Member`를 참조하는 다대일 단방향은 문제가 없습니다. 자식이 자기 FK를 직접 알고 있어, 저장이 **INSERT 한 번**으로 끝납니다.
 
@@ -94,7 +102,7 @@ INSERT INTO orders (id, member_id) VALUES (?, ?);
 
 <mark>다대일 단방향은 FK를 가진 쪽이 주인이라 자연스럽고, 대부분의 매핑은 이걸로 시작하면 됩니다.</mark> 한계는 한 가지입니다 — **부모(`Member`)에서 주문 목록으로 바로 탐색할 수 없다**는 점입니다.
 
-## @OneToMany 단방향의 문제
+## 3. @OneToMany 단방향의 문제
 
 반대로 부모 `Member`가 컬렉션으로 `Order`를 단방향 참조하면, **FK는 `orders`에 있는데 그 FK를 `Member` 쪽에서 관리**하게 됩니다. 여기서 두 가지 문제가 생깁니다.
 
@@ -211,7 +219,7 @@ UPDATE orders SET member_id = ? WHERE id = ?;          -- 추가 UPDATE
 
 어느 쪽을 택하든 필요한 탐색이 막힐 수 있습니다. 특히 `@OneToMany` 단방향이 헷갈리는 이유는 이렇습니다 — 채워야 할 FK는 **`orders` 테이블의 `member_id` 컬럼**입니다. 상식적으로는 "그 컬럼이 `orders`에 있으니 `Order`를 저장할 때 `Order` 쪽이 채운다"고 보게 됩니다. 그런데 `@OneToMany` 단방향에서는 그 `member_id`를 **`Order`가 아니라 `Member`의 컬렉션(`@OneToMany`)이 관리**합니다. **컬럼이 있는 곳(`orders`)과 그 값을 채우는 코드(`Member`)가 서로 달라서**, 코드만 봐서는 누가 FK를 채우는지 헷갈립니다.
 
-## 해결 방향
+## 4. 해결 방향
 
 ### 1) 다대일 단방향(`@ManyToOne`)을 기본으로
 
@@ -269,7 +277,7 @@ class Order {
   // 가장 깔끔한 방법은 엔티티를 그대로 응답하지 않고 필요한 필드만 DTO로 변환해 반환하는 것입니다.
   ```
 
-## 언제 단방향으로 충분한가 — 판단 기준
+## 5. 언제 단방향으로 충분한가 — 판단 기준
 
 <details>
 <summary>SVG 코드</summary>
@@ -323,14 +331,14 @@ class Order {
 - **양방향** — 부모에서 자식 컬렉션 탐색이 실제로 필요할 때만. `@OneToMany`는 항상 `mappedBy`로 읽기 전용이어야 합니다.
 - **`@OneToMany` 단방향(주인)** — `mappedBy` 없이 부모가 컬렉션을 주인으로 관리하는 형태. 조인 테이블과 추가 UPDATE 때문에 **특별한 이유가 없으면 사용하지 않습니다.**
 
-## 정리
+## 6. 정리
 
 - 연관관계의 주인은 **FK를 가진 쪽**입니다 — 이 원칙을 어기면 DB가 FK를 채우려고 추가 쿼리를 발생시킵니다.
 - **`@OneToMany` 단방향**은 `@JoinColumn`이 없으면 **조인 테이블**, 있어도 **INSERT 후 추가 UPDATE**가 발생합니다.
 - 기본은 **`@ManyToOne` 단방향**, 부모→자식 탐색이 필요할 때만 **`@OneToMany(mappedBy)`로 양방향** 보완(테이블, 쿼리 영향 없음).
 - 양방향은 **연관관계 편의 메서드**로 양쪽을 동기화하고, **직렬화 순환**(`@ToString`, JSON)을 차단합니다.
 
-## 참고
+## 7. 참고
 
 - [Hibernate ORM — Unidirectional `@OneToMany`](https://docs.jboss.org/hibernate/orm/current/userguide/html_single/Hibernate_User_Guide.html#associations-one-to-many-unidirectional)
 - [Jakarta Persistence — `@OneToMany` / `@ManyToOne`](https://jakarta.ee/specifications/persistence/3.1/apidocs/jakarta.persistence/jakarta/persistence/onetomany)

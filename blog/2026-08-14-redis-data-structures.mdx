@@ -9,7 +9,16 @@ tags: [ redis ]
 
 Redis를 "빠른 key-value 캐시" 정도로만 사용하는 경우가 많습니다. 하지만 Redis는 **값의 종류(자료구조)마다 전용 명령어**를 제공해서, 큐, 리더보드, 위치 검색, 벡터 검색까지 데이터베이스 한 대로 처리할 수 있습니다. <mark>"무엇을 저장하는지"가 아니라 "어떤 자료구조로 저장하는지"가 Redis 활용의 핵심입니다.</mark> Redis 8 기준으로 알아두면 좋은 10가지를 용도, 명령어, 사용 사례와 함께 정리합니다.
 
-## 한눈에 보기
+이 글은 다음 순서로 살펴봅니다.
+
+1. [한눈에 보기](#1-한눈에-보기)
+2. [핵심 자료구조](#2-핵심-자료구조)
+3. [특화 자료구조](#3-특화-자료구조)
+4. [String 기반 자료구조 — Bitmap과 HyperLogLog](#4-string-기반-자료구조--bitmap과-hyperloglog)
+5. [Spring Boot에서 사용하기 — `RedisTemplate` 매핑](#5-spring-boot에서-사용하기--redistemplate-매핑)
+6. [어떤 걸 언제 쓰나](#6-어떤-걸-언제-쓰나)
+
+## 1. 한눈에 보기
 
 크게 **핵심(자주 사용하는 것)** 과 **특화(용도가 정해진 것)** 로 나뉩니다.
 
@@ -150,7 +159,7 @@ Redis를 "빠른 key-value 캐시" 정도로만 사용하는 경우가 많습니
 | 특화 | **Vector Set** | 임베딩 벡터 유사도 검색 |
 | 특화 | **Time Series** | 타임스탬프 시계열 데이터 |
 
-## 핵심 자료구조
+## 2. 핵심 자료구조
 
 ### 1. String — 값 하나
 
@@ -236,7 +245,7 @@ JSON.SET user:1 $.addr.city '"Busan"'    # 일부만 수정
 
 문서 구조가 복잡하고 부분 수정이 잦으면 Hash보다 JSON이 편합니다.
 
-## 특화 자료구조
+## 3. 특화 자료구조
 
 특화 3가지가 저장하는 값과 조회 방식은 다음과 같습니다.
 
@@ -349,7 +358,7 @@ TS.RANGE cpu - + AGGREGATION avg 60000   # 1분 평균
 
 서버 메트릭, IoT 센서처럼 "시간에 따라 계속 쌓이는 수치"에.
 
-## String 기반 자료구조 — Bitmap과 HyperLogLog
+## 4. String 기반 자료구조 — Bitmap과 HyperLogLog
 
 Bitmap과 HyperLogLog는 별도 자료형이 아니라 String 값 위에서 동작하는 명령입니다. 대량 데이터를 매우 적은 메모리로 다룰 수 있어 자주 사용합니다.
 
@@ -439,7 +448,7 @@ Bitmap과 HyperLogLog는 별도 자료형이 아니라 String 값 위에서 동�
 
 <mark>정확한 목록이 필요 없고 "있다/없다" 또는 "대략 몇 개"만 알면 될 때, 두 구조는 Set보다 훨씬 적은 메모리를 사용합니다.</mark>
 
-## Spring Boot에서 사용하기 — `RedisTemplate` 매핑
+## 5. Spring Boot에서 사용하기 — `RedisTemplate` 매핑
 
 Spring Data Redis는 각 자료구조를 `opsForX()`로 노출합니다. `StringRedisTemplate`(또는 `RedisTemplate`)을 주입해서 사용합니다.
 
@@ -486,7 +495,7 @@ redis.opsForGeo().add("stores", new Point(127.02, 37.50), "gangnam");        // 
 
 <mark>핵심 7개와 Geospatial은 `opsForX()`로 바로 매핑됩니다.</mark> **JSON, Time Series, Vector Set** 은 코어 `RedisTemplate`에 없고 각각 모듈(RedisJSON, RedisTimeSeries, Redis 8 Vector Set)이 필요합니다 — **Redis OM Spring**이나 RediSearch 클라이언트를 사용하거나, `redis.execute(...)`로 원시 명령을 보냅니다.
 
-## 어떤 걸 언제 쓰나
+## 6. 어떤 걸 언제 쓰나
 
 | 하고 싶은 것 | 자료구조 |
 |---|---|
@@ -501,7 +510,7 @@ redis.opsForGeo().add("stores", new Point(127.02, 37.50), "gangnam");        // 
 | 메트릭, 센서 시계열 | Time Series |
 | 대량 on/off, 근사 카운트 | Bitmap, HyperLogLog |
 
-## 정리
+## 7. 정리
 
 - Redis는 단순 key-value가 아니라 **자료구조마다 전용 명령어**를 제공하는 도구입니다.
 - 핵심 7가지(String, Hash, List, Set, Sorted Set, Stream, JSON)로 대부분의 캐시, 큐, 순위, 문서 요구를 처리합니다.

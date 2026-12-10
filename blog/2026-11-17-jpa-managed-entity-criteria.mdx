@@ -13,7 +13,14 @@ JPA에서는 엔티티를 조회한 뒤 필드만 변경하면 커밋 시점에 
 
 <mark>조회 결과가 영속 상태인지는 **`EntityManager`를 거쳐 조회했고, 결과를 엔티티 타입으로 받았는지**로 판단합니다. 조회 문법(JPQL, QueryDSL, 네이티브)과는 관계가 없습니다.</mark>
 
-## 영속 상태란?
+이 글은 다음 순서로 살펴봅니다.
+
+1. [영속 상태란?](#1-영속-상태란)
+2. [저장할 때의 기준 — `persist`와 `merge`](#2-저장할-때의-기준--persist와-merge)
+3. [조회할 때의 기준 — 방법별 정리](#3-조회할-때의-기준--방법별-정리)
+4. [연관관계 로딩은 방법마다 되나](#4-연관관계-로딩은-방법마다-되나)
+
+## 1. 영속 상태란?
 
 영속성 컨텍스트는 `EntityManager`가 관리하는 **엔티티 저장소**입니다. 여기에 등록된 엔티티(영속 상태, managed)는 다음 기능을 사용할 수 있습니다.
 
@@ -32,7 +39,7 @@ JPA에서는 엔티티를 조회한 뒤 필드만 변경하면 커밋 시점에 
 
 엔티티 매니저와 영속성 컨텍스트의 기초는 [엔티티 매니저 wiki](/wiki/spring-data-jpa/jpa-entity-manager)에 정리돼 있습니다.
 
-## 저장할 때의 기준 — `persist`와 `merge`
+## 2. 저장할 때의 기준 — `persist`와 `merge`
 
 저장할 때 주의할 점은 **`merge`가 넘긴 객체를 영속 상태로 만들지 않고, 영속 상태의 복사본을 따로 반환한다**는 것입니다.
 
@@ -110,7 +117,7 @@ public <S extends T> S save(S entity) {
   <img src="/img/c4/jpa-managed-persist-vs-merge.svg" alt="persist는 넘긴 객체를 영속 상태로 만들고, merge는 준영속 객체의 값을 복사한 다른 인스턴스를 영속 상태로 반환하는 차이" style={{width: '100%', maxWidth: '640px'}} />
 </figure>
 
-## 조회할 때의 기준 — 방법별 정리
+## 3. 조회할 때의 기준 — 방법별 정리
 
 같은 `orders` 테이블을 여러 방법으로 조회해 보고, 결과가 영속 상태인지 차례로 확인합니다.
 
@@ -302,7 +309,7 @@ Spring Data JPA에서는 `@Modifying(clearAutomatically = true)`로 벌크 연�
 >
 > Hibernate의 읽기 전용 힌트(`org.hibernate.readOnly`)나 Spring의 `@Transactional(readOnly = true)`로 조회한 엔티티는 **영속 상태이지만 스냅샷을 만들지 않아** 변경 감지 대상에서 빠집니다. 지연 로딩과 1차 캐시는 그대로 동작합니다. 조회 전용 화면에서 메모리를 줄이려고 사용하는 설정이고, 이 상태에서 필드를 변경해도 UPDATE는 실행되지 않습니다.
 
-## 연관관계 로딩은 방법마다 되나
+## 4. 연관관계 로딩은 방법마다 되나
 
 연관관계 로딩은 두 가지로 나눠 봐야 합니다.
 
@@ -322,7 +329,7 @@ Spring Data JPA에서는 `@Modifying(clearAutomatically = true)`로 벌크 연�
 
 방법별 코드와 "조인했는데 왜 로딩되지 않나" 같은 착각 사례는 [JPA 연관관계 즉시 로딩](/blog/jpa-eager-loading-associations)에서 실제 쿼리와 함께 정리했습니다.
 
-## 정리
+## 5. 정리
 
 - 결과가 영속 상태인지는 **`EntityManager`를 통해 엔티티 타입으로 받았는지**로 정해집니다. JPQL, QueryDSL JPA, 네이티브 쿼리 모두 엔티티를 SELECT하면 영속 상태입니다.
 - **DTO 프로젝션, QueryDSL SQL, `JdbcTemplate`** 결과는 값이라 변경 감지와 지연 로딩이 없습니다.
@@ -330,7 +337,7 @@ Spring Data JPA에서는 `@Modifying(clearAutomatically = true)`로 벌크 연�
 - JPQL은 항상 SQL을 실행하지만, 이미 영속 상태인 엔티티는 **기존 인스턴스를 유지**합니다. 반대로 벌크 연산은 컨텍스트를 우회하므로 이후 조회 전에 컨텍스트를 비웁니다.
 - 지연 로딩은 영속 엔티티라면 어떤 방법이든 동작하고, 즉시 로딩은 `join fetch`, `fetchJoin()`, `@EntityGraph`처럼 **명시적인 장치**가 필요합니다.
 
-## 참고
+## 6. 참고
 
 - [Jakarta Persistence 3.1 명세 — 3.2 Entity Instance's Life Cycle](https://jakarta.ee/specifications/persistence/3.1/jakarta-persistence-spec-3.1.html)
 - [Hibernate ORM User Guide — Persistence Contexts](https://docs.hibernate.org/orm/6.6/userguide/html_single/Hibernate_User_Guide.html)

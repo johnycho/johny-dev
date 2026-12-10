@@ -23,7 +23,13 @@ org.springframework.transaction.UnexpectedRollbackException:
     at c.e.SignUpController.signUp(SignUpController.java:89)
 ```
 
-## 무슨 일이 벌어졌나
+이 글은 다음 순서로 살펴봅니다.
+
+1. [무슨 일이 벌어졌나](#1-무슨-일이-벌어졌나)
+2. [왜 스프링은 이렇게 동작하나](#2-왜-스프링은-이렇게-동작하나)
+3. [해결 — 실패해도 되는 작업을 트랜잭션에서 분리한다](#3-해결--실패해도-되는-작업을-트랜잭션에서-분리한다)
+
+## 1. 무슨 일이 벌어졌나
 
 코드는 대략 이러한 모양이었습니다.
 
@@ -97,13 +103,13 @@ public void signUp(SignUpRequest req) {
 
 <mark>내부 `@Transactional`이 던진 예외는, 외부에서 무시해도 트랜잭션에 남긴 "rollback-only" 표시까지 지우지는 못합니다.</mark> 그래서 커밋 시점에 스프링이 "이 트랜잭션은 롤백만 가능"이라며 거부하고, 저장한 user까지 전부 롤백됩니다.
 
-## 왜 스프링은 이렇게 동작하나
+## 2. 왜 스프링은 이렇게 동작하나
 
 `REQUIRED` 전파에서 내부 메서드는 **새 트랜잭션이 아니라 상위 트랜잭션에 참여**합니다(물리적으로 하나). 이 참여 구간에서 예외가 터지면, 스프링은 트랜잭션을 **rollback-only**로 표시합니다(`globalRollbackOnParticipationFailure` 기본값).
 
 <mark>즉 "예외를 처리했으니 없던 일"이 아니라, 트랜잭션은 이미 오염돼 커밋할 수 없는 상태가 된 것입니다.</mark> 그래서 처리해도 소용이 없고, 커밋 때 `UnexpectedRollbackException`으로 나타납니다.
 
-## 해결 — 실패해도 되는 작업을 트랜잭션에서 분리한다
+## 3. 해결 — 실패해도 되는 작업을 트랜잭션에서 분리한다
 
 "가입 쿠폰은 실패해도 가입은 되게" 하려면, 그 작업이 **부모 트랜잭션을 오염시키지 않게** 경계를 나눠야 합니다.
 
@@ -125,7 +131,7 @@ public void grantSignupCoupon(User user) { ... }
 
 <mark>핵심은 "예외를 처리하는지"가 아니라 "실패가 같은 트랜잭션을 오염시키지 않게 경계를 긋는지"입니다.</mark> 외부 호출은 되도록 트랜잭션 밖에서 하는 편이 좋고(커넥션 점유, 지연 문제도 함께 피함 — [외부 API 하나가 느려지자 서버 전체가 멈췄다](./external-api-timeout-server-hang)), 트랜잭션 안에 포함해야 한다면 전파를 명확히 설계합니다.
 
-## 정리
+## 4. 정리
 
 - `REQUIRED` 전파에서 **내부 `@Transactional`의 예외는 트랜잭션을 rollback-only로 표시**합니다.
 - 외부에서 `try-catch`로 무시해도 표시는 남아, **커밋 때 `UnexpectedRollbackException`** 으로 전체가 롤백됩니다.

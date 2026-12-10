@@ -11,7 +11,16 @@ description: "Java 예외 계층에서 Throwable, Error, Exception, RuntimeExcep
 
 `try-catch`를 사용하다 보면 `catch (Exception e)`는 자주 보는데, 어떤 코드에서는 `catch (Throwable t)`가 등장합니다. 둘은 비슷해 보이지만 **처리하는 범위가 다르고, 잘못 고르면 처리하지 말아야 할 문제까지 묻어 버립니다.** <mark>차이를 이해하는 핵심은 **예외 계층 구조** — `Throwable`이 최상위이고, 그 아래 `Error`와 `Exception`이 성격이 전혀 다른 두 부류로 나뉜다는 점입니다.</mark>
 
-## 계층 구조 한눈에
+이 글은 다음 순서로 살펴봅니다.
+
+1. [계층 구조 한눈에](#1-계층-구조-한눈에)
+2. [Throwable — 던지고 처리하는 모든 것의 최상위](#2-throwable--던지고-처리하는-모든-것의-최상위)
+3. [Error — 처리하지 말아야 할 심각한 문제](#3-error--처리하지-말아야-할-심각한-문제)
+4. [Exception — 애플리케이션이 처리하는 문제](#4-exception--애플리케이션이-처리하는-문제)
+5. [catch (Throwable) vs catch (Exception)](#5-catch-throwable-vs-catch-exception)
+6. [한 줄 정리](#6-한-줄-정리)
+
+## 1. 계층 구조 한눈에
 
 Java에서 `throw`로 던지고 `catch`로 처리할 수 있는 모든 것은 `Throwable`을 상속합니다. 그 아래로 크게 두 가지로 나뉩니다 — `Error`와 `Exception`.
 
@@ -68,7 +77,7 @@ Java에서 `throw`로 던지고 `catch`로 처리할 수 있는 모든 것은 `T
 - **`Error`** — JVM 수준의 **심각한 문제**. 애플리케이션이 복구하기 어렵습니다.
 - **`Exception`** — 애플리케이션이 **처리할 수 있는** 문제. 다시 checked와 unchecked(`RuntimeException`)로 나뉩니다.
 
-## Throwable — 던지고 처리하는 모든 것의 최상위
+## 2. Throwable — 던지고 처리하는 모든 것의 최상위
 
 `Throwable`은 "예외"라는 개념 자체를 대표하는 클래스입니다. <mark>`throw` 문에 올 수 있고 `catch`로 처리할 수 있는 건 오직 `Throwable`과 그 하위 타입뿐입니다</mark> — 예컨대 `throw "문자열"`은 컴파일되지 않습니다.
 
@@ -86,7 +95,7 @@ public class Throwable {
 
 즉 `getMessage()`, `getCause()`, 스택 트레이스 같은 기능은 `Error`든 `Exception`이든 **모두 공통으로** 가집니다. 둘의 차이는 기능이 아니라 **"애플리케이션이 이걸 처리해야 하는가"** 라는 용도에 있습니다.
 
-## Error — 처리하지 말아야 할 심각한 문제
+## 3. Error — 처리하지 말아야 할 심각한 문제
 
 `Error`는 **JVM이나 시스템 수준에서 발생하는, 애플리케이션이 복구하기 어려운 심각한 상황**을 나타냅니다. 대표적으로 `OutOfMemoryError`(힙 고갈), `StackOverflowError`(무한 재귀로 스택 초과), `NoClassDefFoundError`가 있습니다.
 
@@ -100,7 +109,7 @@ void recurse(int n) {
 
 이러한 `StackOverflowError`를 `catch`로 막는다고 근본 원인(잘못된 재귀)이 사라지지는 않습니다. `Error`가 보이면 처리할 게 아니라 코드를 고쳐야 한다는 신호로 읽는 편이 맞습니다.
 
-## Exception — 애플리케이션이 처리하는 문제
+## 4. Exception — 애플리케이션이 처리하는 문제
 
 `Exception`은 **애플리케이션 로직에서 충분히 발생할 수 있고, 처리할 가치가 있는** 문제입니다. 파일이 없거나, 네트워크 연결이 종료되거나, 입력값이 잘못된 상황이 여기 속합니다. 그리고 `Exception`은 다시 두 가지로 나뉩니다.
 
@@ -128,7 +137,7 @@ void read2() {
 
 > checked와 unchecked를 나누는 기준은 상속 관계 하나입니다 — `RuntimeException`을 상속하면 unchecked, `Exception`만 상속하면 checked. `Error`도 unchecked로 분류됩니다(컴파일러가 처리를 강제하지 않는다는 의미에서).
 
-## catch (Throwable) vs catch (Exception)
+## 5. catch (Throwable) vs catch (Exception)
 
 이제 처음 질문을 다시 보면, 둘의 차이는 **처리하는 범위**입니다.
 
@@ -147,7 +156,7 @@ try {
 
 `Throwable`을 처리해야 하는 경우는 많지 않습니다 — 스레드 풀, 프레임워크처럼 **작업 하나가 어떤 이유로든 실패해도 전체가 멈추면 안 되는** 최상위 경계에서, 로그를 남긴 뒤 다시 던지는(rethrow) 식으로 제한적으로 사용합니다. 그마저도 보통은 `Exception`으로 충분합니다.
 
-## 한 줄 정리
+## 6. 한 줄 정리
 
 | 구분 | 한마디로 | 대표 예 | 어떻게 대하나 |
 |---|---|---|---|

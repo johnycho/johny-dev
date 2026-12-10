@@ -29,6 +29,16 @@ class Order {
 }
 ```
 
+이 글은 다음 순서로 살펴봅니다.
+
+1. [JPQL — `join fetch`](#1-jpql--join-fetch)
+2. [QueryDSL — `.fetchJoin()`](#2-querydsl--fetchjoin)
+3. [Spring Data JPA — `@EntityGraph`](#3-spring-data-jpa--entitygraph)
+4. [DTO 프로젝션 — 엔티티를 로딩하지 않고 "값만" 가져온다](#4-dto-프로젝션--엔티티를-로딩하지-않고-값만-가져온다)
+5. [네이티브 쿼리 — fetch join이 되지 않는다](#5-네이티브-쿼리--fetch-join이-되지-않는다)
+6. [즉시 로딩으로 착각하기 쉬운 경우](#6-즉시-로딩으로-착각하기-쉬운-경우)
+7. [방법 요약](#7-방법-요약)
+
 ## 1. JPQL — `join fetch`
 
 가장 표준적인 방법입니다. `join fetch`는 연관 엔티티를 **같은 SELECT로 함께 조회해 영속화**합니다.
@@ -56,7 +66,7 @@ Order findWithItems(@Param("id") Long id);
 
 > **컬렉션 fetch join의 두 제약**
 >
-> ① **둘 이상의 컬렉션을 동시에** fetch join하면 `MultipleBagFetchException`이 발생합니다(카테시안 곱). 하나만 fetch join하고 나머지는 `@BatchSize`/별도 조회로 해결합니다. ② **컬렉션 fetch join + 페이징**은 DB가 아니라 **메모리에서 페이징**됩니다(로그에 `HHH90003004` 경고, Hibernate 5는 `HHH000104`). 페이징이 필요하면 컬렉션은 fetch join하지 말고 `@BatchSize`나 2차 조회로 가져옵니다. 원인, 경고를 예외로 전환하는 옵션, Hibernate 7.4의 변화는 [컬렉션 fetch join 페이징 글](/blog/jpa-collection-fetch-join-pagination)에서 정리했습니다.
+> 1-① **둘 이상의 컬렉션을 동시에** fetch join하면 `MultipleBagFetchException`이 발생합니다(카테시안 곱). 하나만 fetch join하고 나머지는 `@BatchSize`/별도 조회로 해결합니다. 1-② **컬렉션 fetch join + 페이징**은 DB가 아니라 **메모리에서 페이징**됩니다(로그에 `HHH90003004` 경고, Hibernate 5는 `HHH000104`). 페이징이 필요하면 컬렉션은 fetch join하지 말고 `@BatchSize`나 2차 조회로 가져옵니다. 원인, 경고를 예외로 전환하는 옵션, Hibernate 7.4의 변화는 [컬렉션 fetch join 페이징 글](/blog/jpa-collection-fetch-join-pagination)에서 정리했습니다.
 
 ## 2. QueryDSL — `.fetchJoin()`
 
@@ -136,7 +146,7 @@ Order findNative(@Param("id") Long id);
     })
 ```
 
-## 즉시 로딩으로 착각하기 쉬운 경우
+## 6. 즉시 로딩으로 착각하기 쉬운 경우
 
 ### ① `join`만 하고 `fetch`를 빠뜨린다
 
@@ -233,13 +243,13 @@ public void report() {
 }
 ```
 
-만약 트랜잭션 밖이었다면 ②에서 `LazyInitializationException`이 발생했을 겁니다. 트랜잭션 안이라 "되긴 되는" 것일 뿐, 쿼리 수는 그대로입니다 — 즉시 로딩이 아닙니다.
+만약 트랜잭션 밖이었다면 `o.getMember().getName()`에서 `LazyInitializationException`이 발생했을 겁니다. 트랜잭션 안이라 "되긴 되는" 것일 뿐, 쿼리 수는 그대로입니다 — 즉시 로딩이 아닙니다.
 
 ### ⑤ DTO로 뽑으면 엔티티처럼 전부 들어있는 줄 안다
 
 DTO는 **선택한 값만** 가진 평범한 객체입니다. `o.member.name`만 선택했다면 `member`의 다른 필드나 다른 연관관계는 없습니다. 엔티티가 아니므로 이후 지연 로딩도 되지 않습니다(영속성 컨텍스트 밖).
 
-## 방법 요약
+## 7. 방법 요약
 
 다섯 가지 방법을 연관 데이터 조회 방식과 결과 객체 기준으로 비교하면 다음과 같습니다.
 
@@ -306,7 +316,7 @@ DTO는 **선택한 값만** 가진 평범한 객체입니다. `o.member.name`만
 | DTO 프로젝션 | 조인 + 값 선택 | 엔티티 로딩이 아님(값만), 조회 전용에 최적 |
 | 네이티브 쿼리 | (fetch join 불가) | `@SqlResultSetMapping` 또는 DTO로 우회 |
 
-## 정리
+## 8. 정리
 
 - 기본은 **LAZY**, 즉시 로딩은 조회할 때마다 **`join fetch`, `.fetchJoin()`, `@EntityGraph` 중 하나를 명시**해야 합니다.
 - **JPQL `join fetch` / QueryDSL `.fetchJoin()` / `@EntityGraph`** 가 실제 "한 쿼리 즉시 로딩"입니다.
@@ -318,7 +328,7 @@ DTO는 **선택한 값만** 가진 평범한 객체입니다. `o.member.name`만
   - `findById`가 돌려준 엔티티의 연관은 프록시입니다(트랜잭션 밖이면 예외).
   - 트랜잭션 안에서 LAZY 연관에 접근하면 예외 없이 되긴 하지만, 즉시 로딩이 아니라 **접근할 때마다 실행되는 추가 쿼리**(N+1)입니다.
 
-## 참고
+## 9. 참고
 
 - [Hibernate ORM User Guide — Fetching (`join fetch`, EntityGraph)](https://docs.hibernate.org/orm/current/userguide/html_single/Hibernate_User_Guide.html#fetching)
 - [Spring Data JPA — `@EntityGraph`](https://docs.spring.io/spring-data/jpa/docs/current/reference/html/#jpa.entity-graph)

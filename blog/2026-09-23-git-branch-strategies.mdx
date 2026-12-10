@@ -11,7 +11,17 @@ description: "Git 브랜치 전략 네 가지(Git Flow, GitHub Flow, GitLab Flow
 
 팀마다 "코드를 `main`에 언제, 어떻게 합치는지"가 다릅니다. 어떤 팀은 `develop`, `release`, `hotfix`까지 여러 브랜치를 유지하고, 어떤 팀은 `main` 하나에 계속 합칩니다. <mark>정답이 하나가 아니라 **배포 주기, 릴리스 방식, 팀 규모, CI 성숙도**에 따라 달라집니다.</mark> 대표적인 **4가지** — Git Flow, GitHub Flow, GitLab Flow, Trunk-Based Development — 를 구조, 장단점, 적합 상황으로 비교합니다.
 
-## 먼저: 두 가지 기준으로 보기
+이 글은 다음 순서로 살펴봅니다.
+
+1. [먼저: 두 가지 기준으로 보기](#1-먼저-두-가지-기준으로-보기)
+2. [Git Flow — 버전 릴리스에 맞춘 정석](#2-git-flow--버전-릴리스에-맞춘-정석)
+3. [GitHub Flow — `main` 하나, PR로 배포](#3-github-flow--main-하나-pr로-배포)
+4. [GitLab Flow — GitHub Flow + 환경/릴리스 브랜치](#4-gitlab-flow--github-flow--환경릴리스-브랜치)
+5. [Trunk-Based Development — trunk 하나에 자주 통합](#5-trunk-based-development--trunk-하나에-자주-통합)
+6. [한눈에 비교](#6-한눈에-비교)
+7. [어떻게 선택할까](#7-어떻게-선택할까)
+
+## 1. 먼저: 두 가지 기준으로 보기
 
 브랜치 전략은 결국 두 가지 질문에 대한 답입니다.
 
@@ -20,7 +30,7 @@ description: "Git 브랜치 전략 네 가지(Git Flow, GitHub Flow, GitLab Flow
 
 <mark>브랜치가 많고 오래 유지할수록 **정식 버전을 단계적으로 관리**하기에 유리하고, 브랜치가 적고 수명이 짧을수록 **자주, 빠르게 배포**하기에 유리합니다.</mark> 아래 4가지 전략은 이 두 기준을 **서로 다르게 조합**한 것입니다 — 예를 들어 Git Flow는 "브랜치 많음 + 버전 릴리스", Trunk-Based는 "브랜치 최소 + 즉시 배포" 쪽입니다.
 
-## 1. Git Flow — 버전 릴리스에 맞춘 정석
+## 2. Git Flow — 버전 릴리스에 맞춘 정석
 
 2010년 Vincent Driessen이 정리한 모델([원문](https://nvie.com/posts/a-successful-git-branching-model/))로, 브랜치 역할을 가장 엄격하게 나눕니다.
 
@@ -100,7 +110,7 @@ description: "Git 브랜치 전략 네 가지(Git Flow, GitHub Flow, GitLab Flow
 
 <mark>Driessen은 2020년 원문 상단에 성찰 노트를 덧붙였습니다 — "지속 배포(continuous delivery)를 한다면 git-flow를 억지로 끼우지 말고 **GitHub flow 같은 더 단순한 방식**을 권한다. 다만 **명시적으로 버전을 매기거나 여러 버전을 유지**해야 한다면 git-flow가 여전히 잘 맞을 수 있다."</mark>
 
-## 2. GitHub Flow — `main` 하나, PR로 배포
+## 3. GitHub Flow — `main` 하나, PR로 배포
 
 GitHub이 제안한 단순한 모델([문서](https://docs.github.com/en/get-started/using-github/github-flow))입니다. <mark>오래 유지되는 브랜치는 **`main` 하나**뿐이고, `main`은 **항상 배포 가능한 상태**를 유지합니다.</mark>
 
@@ -157,7 +167,7 @@ GitHub이 제안한 단순한 모델([문서](https://docs.github.com/en/get-sta
 - **단점**: **환경, 버전 구분 개념이 없습니다**(병합 = 배포). 스테이징 승격이나 여러 버전 유지가 필요하면 부족합니다.
 - **언제**: **웹애플리케이션, SaaS**처럼 항상 최신 하나만 배포하고, 작은~중간 규모 팀이 지속 배포할 때.
 
-## 3. GitLab Flow — GitHub Flow + 환경/릴리스 브랜치
+## 4. GitLab Flow — GitHub Flow + 환경/릴리스 브랜치
 
 GitHub Flow는 "병합하면 곧 운영 배포"인데, 현실에선 **배포를 바로 못 하는** 경우가 많습니다(배포 윈도우, 승인 절차, 스테이징 검증). <mark>GitLab Flow는 여기에 **환경 브랜치**(main → staging → production, 한 방향 승격) 또는 **릴리스 브랜치**를 더해 배포 시점을 제어합니다.</mark>
 
@@ -216,7 +226,7 @@ GitHub Flow는 "병합하면 곧 운영 배포"인데, 현실에선 **배포를 
 - **단점**: 환경 브랜치를 사람이 관리해야 하고, 하위 브랜치로 병합하는 흐름을 지켜야 합니다.
 - **언제**: 병합 즉시 운영 배포가 **불가능**하고, **환경 승격 단계**나 가벼운 버전 릴리스가 필요한 팀. (배포를 Git 저장소 상태와 일치시키는 접근은 [쿠버네티스와 GitOps](./kubernetes-basics-to-gitops)와 함께 보면 좋습니다.)
 
-## 4. Trunk-Based Development — trunk 하나에 자주 통합
+## 5. Trunk-Based Development — trunk 하나에 자주 통합
 
 모두가 **하나의 브랜치(trunk = `main`)** 에 **하루 한 번 이상** 통합하는 방식입니다([trunkbaseddevelopment.com](https://trunkbaseddevelopment.com/)). 긴 수명 브랜치를 만들지 않는 것이 핵심입니다.
 
@@ -274,7 +284,7 @@ GitHub Flow는 "병합하면 곧 운영 배포"인데, 현실에선 **배포를 
 >
 > DevOps Research and Assessment의 약자로, 『Accelerate』(2018)의 저자 Nicole Forsgren, Jez Humble, Gene Kim이 이끈 데브옵스 연구입니다(현재 Google 산하). 수천 개 팀의 데이터로 **어떤 개발 관행이 배포 성과와 상관있는지**를 분석하며, 성과를 재는 **4대 지표** — 배포 빈도, 변경 리드타임, 변경 실패율, 복구 시간(MTTR) — 으로 잘 알려져 있습니다.
 
-## 한눈에 비교
+## 6. 한눈에 비교
 
 | 전략 | 오래 유지되는 브랜치 | 배포 방식 | 병합 부담 | 적합 상황 |
 |---|---|---|---|---|
@@ -283,7 +293,7 @@ GitHub Flow는 "병합하면 곧 운영 배포"인데, 현실에선 **배포를 
 | **GitLab Flow** | `main` + 환경/릴리스 | 환경 승격 | 중간 | 배포 시점 제어, 환경 승격 필요 |
 | **Trunk-Based** | 사실상 없음(짧은 브랜치) | trunk 배포 / release cut | 아주 작음 | 고빈도 배포, CI 성숙 |
 
-## 어떻게 선택할까
+## 7. 어떻게 선택할까
 
 전략을 일일이 따지기보다, 아래 질문에 **순서대로** 답하면 빠르게 정해집니다.
 
@@ -338,7 +348,7 @@ GitHub Flow는 "병합하면 곧 운영 배포"인데, 현실에선 **배포를 
 - 지속 배포를 하는데 **CI가 아직 성숙하지 않았다** → **GitHub Flow**로 시작.
 - **CI가 튼튼하고** 하루에도 여러 번 배포한다 → **Trunk-Based Development**.
 
-## 정리
+## 8. 정리
 
 - 브랜치 전략은 **브랜치 수명**과 **배포 방식** 두 기준으로 이해하면 명확해집니다.
 - **Git Flow**(버전 릴리스), **GitHub Flow**(단순 지속 배포), **GitLab Flow**(환경 승격), **Trunk-Based**(고빈도, CI 중심).

@@ -21,7 +21,14 @@ MySQL `InnoDB`에서 `UPDATE`, `DELETE`, `SELECT ... FOR UPDATE` 등으로 레�
 같은 row를 잠그게 되면,
 락 획득 순서가 엇갈리며 Deadlock이 발생할 수 있습니다.
 
-## MySQL의 락 동작 메커니즘
+이 글은 다음 순서로 살펴봅니다.
+
+1. [MySQL의 락 동작 메커니즘](#1-mysql의-락-동작-메커니즘)
+2. [예제 시나리오](#2-예제-시나리오)
+3. [트랜잭션 B는 PK로만 접근했는데 왜 세컨더리 인덱스(`idx_user`) 락을 기다릴까?](#3-트랜잭션-b는-pk로만-접근했는데-왜-세컨더리-인덱스idx_user-락을-기다릴까)
+4. [데드락 로그 확인 방법](#4-데드락-로그-확인-방법)
+
+## 1. MySQL의 락 동작 메커니즘
 `InnoDB`는 Row-Level Lock처럼 보이지만
 내부적으로는 <mark>**인덱스 레코드 기반 잠금 (Record Lock)**</mark>을 사용합니다.
 
@@ -31,7 +38,7 @@ MySQL `InnoDB`에서 `UPDATE`, `DELETE`, `SELECT ... FOR UPDATE` 등으로 레�
 
 입니다.
 
-## 예제 시나리오
+## 2. 예제 시나리오
 ```sql
 CREATE TABLE user_mission (
   id BIGINT PRIMARY KEY,
@@ -185,7 +192,7 @@ WHERE id = 10;
   </tbody>
 </table>
 
-## 트랜잭션 B는 PK로만 접근했는데 왜 세컨더리 인덱스(`idx_user`) 락을 기다릴까?
+## 3. 트랜잭션 B는 PK로만 접근했는데 왜 세컨더리 인덱스(`idx_user`) 락을 기다릴까?
 InnoDB는 UPDATE 시
 <mark>변경되는 컬럼이 세컨더리 인덱스 키에 포함되어 있다면 해당 인덱스 엔트리도 수정해야 합니다.</mark>
 
@@ -199,7 +206,7 @@ InnoDB는 UPDATE 시
 
 하게 됩니다.
 
-## 데드락 로그 확인 방법
+## 4. 데드락 로그 확인 방법
 ```sql
 SHOW ENGINE INNODB STATUS\G
 ```

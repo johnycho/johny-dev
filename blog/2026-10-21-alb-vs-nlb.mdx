@@ -67,7 +67,18 @@ AWS에서 로드밸런서를 도입할 때는 먼저 **ALB와 NLB 중 무엇을 
   <img src="/img/c4/alb-vs-nlb-scope.svg" alt="ALB는 TCP/IP 계층과 HTTP 계층을 모두 해석해 경로별 대상으로 분배하고, NLB는 IP와 포트만 보고 그대로 전달하는 차이" style={{width: '100%', maxWidth: '640px'}} />
 </figure>
 
-## L7 vs L4 — 무엇을 보고 분배하나
+이 글은 다음 순서로 살펴봅니다.
+
+1. [L7 vs L4 — 무엇을 보고 분배하나](#1-l7-vs-l4--무엇을-보고-분배하나)
+2. [한눈에 비교](#2-한눈에-비교)
+3. [ALB — L7의 강점](#3-alb--l7의-강점)
+4. [NLB — L4의 강점](#4-nlb--l4의-강점)
+5. [자주 헷갈리는 — 소스 IP와 고정 IP](#5-자주-헷갈리는--소스-ip와-고정-ip)
+6. [쿠버네티스(EKS)에서는 — Ingress vs Service](#6-쿠버네티스eks에서는--ingress-vs-service)
+7. [ALB와 Spring Cloud Gateway — 인프라 로드밸런서 vs 애플리케이션 게이트웨이](#7-alb와-spring-cloud-gateway--인프라-로드밸런서-vs-애플리케이션-게이트웨이)
+8. [선택 기준](#8-선택-기준)
+
+## 1. L7 vs L4 — 무엇을 보고 분배하나
 
 L4와 L7은 OSI 7계층 모델에서의 위치입니다.
 
@@ -76,7 +87,7 @@ L4와 L7은 OSI 7계층 모델에서의 위치입니다.
 
 <mark>그래서 NLB는 "연결을 그대로 넘기는" 단순, 고속 분배에, ALB는 "내용을 보고 똑똑하게 라우팅"하는 데 강합니다.</mark>
 
-## 한눈에 비교
+## 2. 한눈에 비교
 
 | 기준 | ALB (L7) | NLB (L4) |
 |---|---|---|
@@ -89,7 +100,7 @@ L4와 L7은 OSI 7계층 모델에서의 위치입니다.
 | 대표 기능 | WAF, 인증(Cognito/OIDC), 리다이렉트, 스티키 | 급격한 스파이크, PrivateLink |
 | 타깃 | 인스턴스, IP, **Lambda** | 인스턴스, IP, **ALB** |
 
-## ALB — L7의 강점
+## 3. ALB — L7의 강점
 
 ALB는 요청을 해석하므로 **내용 기반 라우팅**이 가능합니다. 하나의 진입점에서 경로와 호스트별로 서로 다른 서비스(타깃 그룹)에 보낼 수 있습니다.
 
@@ -101,7 +112,7 @@ ALB는 요청을 해석하므로 **내용 기반 라우팅**이 가능합니다.
 
 <mark>HTTP(S) 기반 마이크로서비스에서 경로와 호스트로 나눠 보내고, WAF, 인증까지 앞단에서 처리하고 싶다면 ALB입니다.</mark>
 
-## NLB — L4의 강점
+## 4. NLB — L4의 강점
 
 NLB는 연결을 해석하지 않고 그대로 넘기므로 **극한의 성능과 낮은 지연**을 보입니다. 사전 워밍업 없이 **급격한 트래픽 폭증**도 그대로 처리합니다.
 
@@ -113,14 +124,14 @@ NLB는 연결을 해석하지 않고 그대로 넘기므로 **극한의 성능�
 
 <mark>TCP/UDP, 극한 성능, 고정 IP, 소스 IP 보존과 PrivateLink가 필요하면 NLB입니다.</mark>
 
-## 자주 헷갈리는 — 소스 IP와 고정 IP
+## 5. 자주 헷갈리는 — 소스 IP와 고정 IP
 
 두 가지는 실무에서 선택을 결정하는 대표적인 기준입니다.
 
 - **소스 IP** — ALB는 연결을 종료(terminate)하므로 백엔드 입장에선 **ALB의 IP**가 출발지입니다. 실제 클라이언트 IP는 `X-Forwarded-For` 헤더로 전달되니, 애플리케이션이 그 헤더를 읽어야 합니다. NLB(인스턴스, IP 타깃)는 **클라이언트 IP가 패킷에 그대로** 남아, 백엔드가 별도 설정 없이 실제 IP를 봅니다.
 - **고정 IP** — ALB는 IP가 수시로 바뀌어 **DNS 이름으로만** 참조해야 합니다. 상대 방화벽에 "이 IP만 허용"을 넣어야 한다면 ALB로는 곤란하고, **고정 IP를 제공하는 NLB**가 맞습니다.
 
-## 쿠버네티스(EKS)에서는 — Ingress vs Service
+## 6. 쿠버네티스(EKS)에서는 — Ingress vs Service
 
 EKS에서는 **AWS Load Balancer Controller**가 쿠버네티스 리소스를 보고 로드밸런서를 만들어 줍니다. 리소스 종류로 나뉩니다.
 
@@ -199,7 +210,7 @@ spec:
   <img src="/img/c4/eks-target-type-paths.svg" alt="instance 모드는 LB에서 노드의 NodePort와 kube-proxy를 거쳐 다른 노드의 Pod으로 한 번 더 전달하고, ip 모드는 LB가 Pod IP로 바로 전달하는 경로 비교" style={{width: '100%', maxWidth: '640px'}} />
 </figure>
 
-## ALB와 Spring Cloud Gateway — 인프라 로드밸런서 vs 애플리케이션 게이트웨이
+## 7. ALB와 Spring Cloud Gateway — 인프라 로드밸런서 vs 애플리케이션 게이트웨이
 
 "ALB도 L7 라우팅을 하는데 Spring Cloud Gateway는 왜 사용하나?"라는 질문이 자주 나옵니다. ALB와 Spring Cloud Gateway는 **동작하는 위치**가 다릅니다.
 
@@ -219,7 +230,7 @@ spec:
 
 Spring Cloud Gateway는 기본이 WebFlux(리액티브) 기반이라, 비동기 처리 특성은 [WebFlux vs MVC](./spring-webflux-vs-mvc)를 참고하세요.
 
-## 선택 기준
+## 8. 선택 기준
 
 | 상황 | 선택 |
 |---|---|
@@ -233,7 +244,7 @@ Spring Cloud Gateway는 기본이 WebFlux(리액티브) 기반이라, 비동기 
 
 > 참고로 **CLB(Classic)** 는 L4/L7 혼합의 **레거시**라 신규에는 권장하지 않고, **GWLB(Gateway)** 는 방화벽 같은 네트워크 **어플라이언스**를 끼울 때 사용하는 L3 로드밸런서입니다.
 
-## 정리
+## 9. 정리
 
 - **ALB=L7, NLB=L4** — ALB는 요청 **내용**을 보고(경로, 호스트, 헤더) 똑똑하게 라우팅하고, NLB는 **연결**만 보고 빠르게 전달합니다.
 - **ALB**: HTTP(S), gRPC, WebSocket, 내용 기반 라우팅, WAF, 인증, 리다이렉트, Lambda 타깃.

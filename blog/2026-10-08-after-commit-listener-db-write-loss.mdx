@@ -13,11 +13,20 @@ description: "AFTER_COMMIT 리스너 안에서 DB 갱신이 매번 유실되던 
 
 <mark>핵심은 **"AFTER_COMMIT 시점엔 원 트랜잭션이 이미 커밋돼 있는데, 기본 전파(`REQUIRED`)로 DB를 갱신하면 그 끝난 트랜잭션에 합류만 할 뿐 자체 커밋이 없어 정리 단계에서 롤백된다"** 는 점입니다.</mark>
 
-## 상황 — 커밋 뒤에 외부 호출 + DB 갱신
+이 글은 다음 순서로 살펴봅니다.
+
+1. [상황 — 커밋 뒤에 외부 호출 + DB 갱신](#1-상황--커밋-뒤에-외부-호출--db-갱신)
+2. [증상 — 외부는 취소되는데 DB 표시는 0건](#2-증상--외부는-취소되는데-db-표시는-0건)
+3. [왜 AFTER_COMMIT에서 `REQUIRED` 쓰기는 커밋되지 않나](#3-왜-after_commit에서-required-쓰기는-커밋되지-않나)
+4. [왜 테스트로도 발견하지 못했나](#4-왜-테스트로도-발견하지-못했나)
+5. [해결 — AFTER_COMMIT에서 쓰려면 새 트랜잭션으로](#5-해결--after_commit에서-쓰려면-새-트랜잭션으로)
+6. [또 다른 문제 — 외부 호출은 멱등하지 않을 수 있다](#6-또-다른-문제--외부-호출은-멱등하지-않을-수-있다)
+
+## 1. 상황 — 커밋 뒤에 외부 호출 + DB 갱신
 
 상태 전환은 트랜잭션 안에서 발생하고, 전환이 **실제로 커밋된 뒤에만** 후속 처리(예약 취소)가 동작해야 합니다. 커밋 전에 외부로 취소를 보냈다가 트랜잭션이 롤백되면, 멀쩡한 예약을 삭제해 버리기 때문입니다. 그래서 후속 처리를 `AFTER_COMMIT` 리스너에 배치하는 건 자연스러운 선택입니다.
 
-**리스너**: 커밋 뒤에 외부 예약을 취소하고(①), 취소한 건을 DB에 표시하도록 어댑터를 호출합니다(②).
+**리스너**: 커밋 뒤에 외부 예약을 취소하고(1-①), 취소한 건을 DB에 표시하도록 어댑터를 호출합니다(1-②).
 
 ```java
 @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -32,7 +41,7 @@ public void cancelOnTransition(ItemTransitionedEvent event) {
 }
 ```
 
-**어댑터(`markCancelled`)**: ②에서 호출하는 메서드로, 전파 속성을 지정하지 않아 기본값 `REQUIRED`로 동작합니다.
+**어댑터(`markCancelled`)**: 1-②에서 호출하는 메서드로, 전파 속성을 지정하지 않아 기본값 `REQUIRED`로 동작합니다.
 
 ```java
 // 어댑터 — 전파는 기본값 REQUIRED
@@ -42,7 +51,7 @@ public void markCancelled(List<Long> ids, String reason) {
 }
 ```
 
-## 증상 — 외부는 취소되는데 DB 표시는 0건
+## 2. 증상 — 외부는 취소되는데 DB 표시는 0건
 
 운영 DB를 조사했더니, **"상태 전환으로 예약 취소" 사유를 가진 행이 테이블 전체에 단 한 건도 없었습니다.** `send_yn=false`인 행은 전부 *발송 실패*분이지 *취소*분이 아니었고, 취소 대상 행들의 `updated_at`은 **전부 `created_at`과 같아** 생성 후 한 번도 변경되지 않았습니다.
 
@@ -50,7 +59,7 @@ public void markCancelled(List<Long> ids, String reason) {
 >
 > 이 질문이 핵심을 정확히 가리켰습니다. 외부로는 취소가 나갔는데(알림은 실제로 사라졌는데) DB에는 취소 흔적이 전혀 없었습니다. 외부와 DB 사이의 이 비대칭이 "DB 쓰기만 유실된다"를 가리킵니다.
 
-## 왜 AFTER_COMMIT에서 `REQUIRED` 쓰기는 커밋되지 않나
+## 3. 왜 AFTER_COMMIT에서 `REQUIRED` 쓰기는 커밋되지 않나
 
 `markCancelled`가 한 번도 반영되지 않은 이유는 **실행 위치와 전파 속성**에 있었습니다.
 
@@ -138,11 +147,11 @@ public void markCancelled(List<Long> ids, String reason) {
 
 <mark>예외도 안 나고 조용히 사라지기 때문에 로그에도 남지 않아 오래 나타나지 않았습니다.</mark> 반면 외부 취소 호출은 **HTTP**라 DB 트랜잭션과 무관하게 즉시 반영됩니다. 그래서 **외부 알림은 실제로 삭제되는데 DB의 취소 표시만 유실**되는 비대칭이 생깁니다 — 운영 DB에서 본 "취소 사유 0건"과 정확히 맞습니다.
 
-## 왜 테스트로도 발견하지 못했나
+## 4. 왜 테스트로도 발견하지 못했나
 
 이 유실은 단위 테스트로 재현하기 어렵습니다. 리스너 핸들러를 **직접 호출**하면, `markCancelled`가 테스트 트랜잭션에 합류해 UPDATE가 그 안에서 적용된 것처럼 보이고, 애초에 **AFTER_COMMIT 정리 단계를 거치지 않습니다.** 그래서 **유실이 재현되지 않아 테스트는 초록불로 통과**합니다 — 테스트가 틀린 게 아니라, 이 경로로는 버그가 나타나지 않을 뿐입니다. 실제 **이벤트 발행 → 커밋 → 리스너(AFTER_COMMIT)** 전체 경로를 재현해야 유실이 나타납니다.
 
-## 해결 — AFTER_COMMIT에서 쓰려면 새 트랜잭션으로
+## 5. 해결 — AFTER_COMMIT에서 쓰려면 새 트랜잭션으로
 
 AFTER_COMMIT 시점의 "이미 끝난 트랜잭션"을 피하고, **자체적으로 커밋하는 트랜잭션**에서 DB를 갱신하면 됩니다.
 
@@ -162,7 +171,7 @@ public void markCancelled(List<Long> ids, String reason) {
 >
 > "커밋 전"에 쓰면 원 트랜잭션에 포함돼 함께 커밋됩니다. 하지만 이 경우엔 외부 취소를 **커밋이 확정된 뒤에** 보내야 하므로(롤백 시 멀쩡한 예약을 지우면 안 됨) `AFTER_COMMIT`이 맞고, 대신 DB 갱신만 새 트랜잭션으로 분리하는 게 안전합니다.
 
-## 또 다른 문제 — 외부 호출은 멱등하지 않을 수 있다
+## 6. 또 다른 문제 — 외부 호출은 멱등하지 않을 수 있다
 
 이 장애에는 다른 문제도 함께 있었습니다. 외부 예약 식별자(`scheduledId`)가 **여러 이력 행에 공유**되는 구조라, 취소 리스너가 행 단위로 처리하며 **같은 식별자를 반복 취소**했습니다. 첫 취소는 성공하지만 그다음 같은 식별자 취소는 "이미 사라진 예약"으로 거부됩니다. 여기에 위의 DB 쓰기 유실까지 함께 발생하니, 행이 영원히 "예약중"으로 남아 **중복 취소가 끝없이 재시도**됐습니다.
 
@@ -209,14 +218,14 @@ public void markCancelled(List<Long> ids, String reason) {
   <img src="/img/c4/two-bugs-interaction.svg" alt="markCancelled 유실로 행이 예약중으로 남고, 같은 식별자를 다시 취소하다 거부되어 에러가 반복되는 흐름" style={{width: '100%', maxWidth: '640px'}} />
 </figure>
 
-그래서 전파 수정(원인 ①)과 함께 다음을 적용했습니다.
+그래서 첫 번째 원인인 DB 쓰기 유실을 고친 전파 수정(5. 해결)과 함께 다음을 적용했습니다.
 
 - **식별자 단위로 중복 제거** — 같은 식별자는 **한 번만** 취소하고, 그 식별자를 공유하는 행은 **한꺼번에 취소 표시**합니다.
 - **"이미 처리됨" 응답을 정상으로 흡수** — 이미 사라진 예약을 다시 취소하면 나오는 거부 응답을 에러가 아니라 "이미 취소됨"으로 처리하고, 그 행들도 취소 표시합니다.
 
 핵심은 **외부 API가 멱등하다고(같은 요청을 여러 번 보내도 결과가 같다고) 가정하지 않는 것**입니다.
 
-## 정리
+## 7. 정리
 
 - `@TransactionalEventListener(AFTER_COMMIT)` 리스너는 **원 트랜잭션이 이미 커밋된 뒤** 실행됩니다.
 - 그 안에서 **기본 전파(`REQUIRED`)로 DB를 갱신하면** 끝난 트랜잭션에 합류만 할 뿐 자체 커밋이 없어 **정리 단계에서 롤백**됩니다 — 예외 없이 조용히 유실됩니다.
@@ -224,7 +233,7 @@ public void markCancelled(List<Long> ids, String reason) {
 - 해결은 **`REQUIRES_NEW`**(또는 `TransactionTemplate`, AFTER_COMMIT 밖 분리)로 DB 갱신을 **자체 커밋되는 새 트랜잭션**에서 수행합니다.
 - 핸들러를 직접 호출하는 테스트는 **AFTER_COMMIT 경로를 거치지 않아 이 유실을 재현하지 못한 채 통과**하니, 실제 이벤트→커밋→리스너 경로로 검증합니다.
 
-## 참고
+## 8. 참고
 
 - [Spring — `@TransactionalEventListener` (Transaction-bound Events)](https://docs.spring.io/spring-framework/reference/data-access/transaction/event.html)
 - [Spring — Transaction Propagation](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/tx-propagation.html)

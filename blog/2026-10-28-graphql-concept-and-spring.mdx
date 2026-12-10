@@ -11,7 +11,17 @@ description: "GraphQL이 REST의 과다, 과소 조회를 어떻게 해결하는
 
 REST로 화면 하나를 그리려다 보면, 필요 없는 필드까지 받아 오거나(**과다 조회**) 연관 데이터를 받으려 여러 엔드포인트를 **여러 번** 부르게 됩니다(**과소 조회**). <mark>GraphQL은 **단일 엔드포인트(`/graphql`)** 에 클라이언트가 **필요한 필드만 지정한 쿼리**를 보내면, 서버가 딱 그만큼을 **한 번에** 돌려주는 API 방식입니다.</mark> 개념부터 Spring for GraphQL 설정까지 정리합니다.
 
-## GraphQL이란 — 클라이언트가 필요한 만큼만
+이 글은 다음 순서로 살펴봅니다.
+
+1. [GraphQL이란 — 클라이언트가 필요한 만큼만](#1-graphql이란--클라이언트가-필요한-만큼만)
+2. [구조 — 스키마, 단일 엔드포인트, 리졸버](#2-구조--스키마-단일-엔드포인트-리졸버)
+3. [스키마 정의 (SDL)](#3-스키마-정의-sdl)
+4. [Spring for GraphQL 설정과 코드](#4-spring-for-graphql-설정과-코드)
+5. [N+1 문제와 DataLoader](#5-n1-문제와-dataloader)
+6. [REST와 비교 — 장단점](#6-rest와-비교--장단점)
+7. [주의점](#7-주의점)
+
+## 1. GraphQL이란 — 클라이언트가 필요한 만큼만
 
 GraphQL은 API를 위한 **쿼리 언어**이자 그걸 실행하는 **런타임**입니다. REST가 "URL(자원)마다 고정된 응답"을 준다면, GraphQL은 **스키마**로 가능한 데이터의 형태를 정의해 두고, **클라이언트가 그중 필요한 필드만 선택해** 요청합니다.
 
@@ -27,7 +37,7 @@ query {
 
 <mark>핵심은 **과다 조회, 과소 조회를 함께 줄이는 것** — 클라이언트가 응답 모양을 정하므로 딱 필요한 만큼만, 한 번의 요청으로 받습니다.</mark>
 
-## 구조 — 스키마, 단일 엔드포인트, 리졸버
+## 2. 구조 — 스키마, 단일 엔드포인트, 리졸버
 
 GraphQL API는 세 가지로 구성됩니다.
 
@@ -67,7 +77,7 @@ GraphQL API는 세 가지로 구성됩니다.
   <img src="/img/c4/graphql-flow.svg" alt="클라이언트가 필요한 필드만 지정한 쿼리를 단일 엔드포인트 /graphql로 보내면 리졸버가 데이터 소스에서 값을 가져오는 흐름" style={{width: '100%', maxWidth: '640px'}} />
 </figure>
 
-## 스키마 정의 (SDL)
+## 3. 스키마 정의 (SDL)
 
 Spring에서는 `src/main/resources/graphql/`에 `.graphqls` 스키마 파일을 배치합니다.
 
@@ -93,7 +103,7 @@ type Customer {
 
 `!`는 **필수(non-null)** 표시입니다. `Order.customer`처럼 연관 타입을 정의하면, 클라이언트가 원할 때만 그 필드를 채웁니다.
 
-## Spring for GraphQL 설정과 코드
+## 4. Spring for GraphQL 설정과 코드
 
 `spring-boot-starter-graphql` 의존성을 추가하고, 컨트롤러에 **애너테이션으로 리졸버**를 붙입니다.
 
@@ -117,7 +127,7 @@ public class OrderController {
 - **`@MutationMapping`** — 변경 작업(`Mutation`)용.
 - **`@Argument`** — 쿼리 인자를 메서드 파라미터로 주입합니다.
 
-## N+1 문제와 DataLoader
+## 5. N+1 문제와 DataLoader
 
 연관 필드를 리졸버로 채우면 흔히 **N+1**이 생깁니다. 주문 10건을 조회하고 각 주문의 `customer`를 따로 조회하면, 목록 1번 + 회원 10번 = 11번 조회가 실행됩니다. <mark>Spring for GraphQL은 **`@BatchMapping`** 으로 부모 목록을 **한꺼번에 받아 한 번에** 로딩해 N+1을 없앱니다(내부적으로 DataLoader로 배치, 캐싱).</mark>
 
@@ -133,7 +143,7 @@ public Map<Order, Customer> customer(List<Order> orders) {
 }
 ```
 
-## REST와 비교 — 장단점
+## 6. REST와 비교 — 장단점
 
 | | REST | GraphQL |
 |---|---|---|
@@ -145,14 +155,14 @@ public Map<Order, Customer> customer(List<Order> orders) {
 
 <mark>클라이언트마다 필요한 데이터가 제각각인 화면(모바일, 대시보드)이나 **연관이 많은 데이터**엔 GraphQL이 강하고, 단순 CRUD, 강한 HTTP 캐싱엔 REST가 편합니다.</mark>
 
-## 주의점
+## 7. 주의점
 
 - **N+1** — 연관 필드는 **`@BatchMapping`/DataLoader**로 배치 로딩합니다(위 예시). 안 그러면 조회 수가 급격히 늘어납니다.
 - **쿼리 비용과 깊이 제한** — 클라이언트가 임의로 깊고 넓은 쿼리를 보낼 수 있어, **깊이와 복잡도 한도**를 설정해 과부하와 악용을 막습니다.
 - **캐싱** — 단일 POST라 HTTP 레벨 캐시가 어렵습니다. 영속 쿼리(persisted query), 필드 캐시 등 별도 전략이 필요합니다.
 - **에러 모델** — HTTP 200에 `errors` 배열로 부분 실패를 전달하는 방식이라, 클라이언트가 `errors`를 반드시 확인해야 합니다.
 
-## 정리
+## 8. 정리
 
 - GraphQL은 **단일 엔드포인트 + 스키마 + 리졸버**로, **클라이언트가 필요한 필드만 한 번에** 받아 과다, 과소 조회를 줄입니다.
 - Spring for GraphQL은 `.graphqls` 스키마 + **`@QueryMapping`, `@MutationMapping`, `@Argument`** 컨트롤러로 구현합니다.
@@ -160,7 +170,7 @@ public Map<Order, Customer> customer(List<Order> orders) {
 - **캐싱, 쿼리 비용 제한**은 REST보다 신경 써야 합니다 — 깊이와 복잡도 한도를 설정합니다.
 - 내부 고성능 통신이 목적이라면 [gRPC](./grpc-concept-and-spring)와 성격이 다르니 용도에 따라 구분해 선택하세요.
 
-## 참고
+## 9. 참고
 
 - [GraphQL 공식 — Learn](https://graphql.org/learn/)
 - [Spring for GraphQL — Annotated Controllers](https://docs.spring.io/spring-graphql/reference/controllers.html)

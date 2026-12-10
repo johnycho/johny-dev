@@ -13,7 +13,17 @@ description: "Spring Boot 4로 올리며 Hibernate가 6.2 → 7.x로 함께 올�
 
 <mark>Hibernate 7.x는 flush마다 JSON 컬럼 값을 **직렬화했다가 다시 역직렬화해** 스냅샷을 만듭니다(deep copy). 이때 값 객체에 `equals`가 없으면 **값이 같아도 서로 다른 객체로 취급**되어, 조회만 했는데도 매번 변경(dirty)으로 판정됩니다.</mark>
 
-## 현상
+이 글은 다음 순서로 살펴봅니다.
+
+1. [현상](#1-현상)
+2. [원인 — 스냅샷을 뜨는 방식이 바뀌었다](#2-원인--스냅샷을-뜨는-방식이-바뀌었다)
+3. [연쇄 — 조회 한 번이 version을 1 올린다](#3-연쇄--조회-한-번이-version을-1-올린다)
+4. [검증](#4-검증)
+5. [해결 — 스냅샷 비교를 값 기반으로 되돌린다](#5-해결--스냅샷-비교를-값-기반으로-되돌린다)
+6. [점검 — 내 서비스도 해당되는가](#6-점검--내-서비스도-해당되는가)
+7. [관련 이슈 — 같은 전환에서 나온 다른 JSON 이슈](#7-관련-이슈--같은-전환에서-나온-다른-json-이슈)
+
+## 1. 현상
 
 에러 로그에 같은 문구가 반복됐습니다. 실패한 SQL은 JSON 컬럼(`items`) 하나와 감사 컬럼, `version`만 변경하는 UPDATE인데, 해당 코드는 조회해서 판정만 합니다.
 
@@ -26,7 +36,7 @@ Unexpected row count (expected row count 1 but was 0)
 
 표면적으로는 "다른 트랜잭션과의 버전 경합"이지만, 경합의 한쪽이 **존재하지 않아야 할 UPDATE**였다는 점이 핵심입니다. 전환 이후 `version` 평균 증가량도 뚜렷하게 늘었습니다.
 
-## 원인 — 스냅샷을 뜨는 방식이 바뀌었다
+## 2. 원인 — 스냅샷을 뜨는 방식이 바뀌었다
 
 Hibernate는 엔티티를 로딩할 때 필드별 **스냅샷**을 떠 두고, flush 시점에 현재 값과 비교해 변경 여부(dirty)를 판정합니다. JSON 컬럼에 매핑된 값(예: `List<OrderItem>`)의 스냅샷을 만드는 방식이 두 버전 사이에서 달라졌습니다.
 
@@ -45,7 +55,7 @@ Hibernate는 엔티티를 로딩할 때 필드별 **스냅샷**을 떠 두고, f
 
 이를 고치려고 **FormatMapper(Jackson)로 deep copy**하도록 바꿨습니다. Hibernate 공식 블로그 [*Hibernate JSON dirty checking performance*](https://in.relation.to/2026/05/29/hibernate-json-dirty-checking-performance/)의 설명대로, flush마다 `FormatMapperBasedJavaType.deepCopy`가 값을 문자열로 직렬화했다가 다시 역직렬화해 스냅샷을 만듭니다. 그 부작용이 바로 **"`equals` 없는 원소는 항상 dirty"** 이고, 반대 방향으로는 [HHH-18971](https://hibernate.atlassian.net/browse/HHH-18971) "`@JdbcTypeCode(SqlTypes.JSON)`가 불필요한 SQL을 만든다"로도 보고됐습니다.
 
-## 연쇄 — 조회 한 번이 version을 1 올린다
+## 3. 연쇄 — 조회 한 번이 version을 1 올린다
 
 이 유령 UPDATE가 왜 장애로 이어졌는지, 콜백 처리 흐름으로 따라가 봅니다.
 
@@ -143,7 +153,7 @@ Hibernate는 엔티티를 로딩할 때 필드별 **스냅샷**을 떠 두고, f
 - **`items` UPDATE + `version` 증가.** `@DynamicUpdate`라 바뀐 컬럼만 포함되지만, `version`은 항상 SET, WHERE 양쪽에 포함됩니다.
 - **컨슈머의 정상 UPDATE와 충돌.** 같은 트랜잭션 안에서 발행한 메시지를 컨슈머가 먼저 처리해 행을 갱신하면, 뒤늦게 커밋되는 콜백 트랜잭션은 옛 `version`으로 0건을 맞습니다. **자기가 트리거한 작업과 자기가 충돌하는** 구조입니다.
 
-## 검증
+## 4. 검증
 
 전환 직전 커밋으로 worktree를 만들어 같은 테스트를 두 버전에서 돌렸습니다. 저장 → 영속성 컨텍스트 비움 → 재조회 → **아무것도 건드리지 않고 flush**.
 
@@ -154,7 +164,7 @@ Hibernate는 엔티티를 로딩할 때 필드별 **스냅샷**을 떠 두고, f
 | 7.x, `items` 빈 리스트(대조군) | 1 → 1 | 원인이 `items`임을 분리 확인 |
 | 7.x, `OrderItem`에 `equals` 추가 | 1 → 1 | 통과 |
 
-## 해결 — 스냅샷 비교를 값 기반으로 되돌린다
+## 5. 해결 — 스냅샷 비교를 값 기반으로 되돌린다
 
 두 가지 방향이 있습니다. **값을 제자리에서 변경하지 않고 항상 새 참조로 교체**한다면 deep copy 자체를 끌 수 있고, 그렇지 않다면 값 비교가 되도록 `equals`를 넣습니다.
 
@@ -201,7 +211,7 @@ public int hashCode() {
 - **읽기 경로는 `@Transactional(readOnly = true)`로.** 읽기만 하는 메서드가 쓰기 트랜잭션에 포함돼 있으면 flush가 발생해 이 부류의 문제에 노출됩니다. readOnly면 flush 자체가 없어 유령 UPDATE가 원천 차단됩니다. (이력 INSERT 하나 때문에 클래스 전체 `@Transactional`이 적용되지 않은 상태였다면, 그 메서드만 분리하는 게 낫습니다.)
 - **낙관적 락 재시도.** 정당한 경합은 언제든 생깁니다. 쓰기 경로에 `@Retryable(OptimisticLockingFailureException.class)` 같은 재시도를 적용하면, 실제 경합이 예외로 그대로 올라오는 것을 막습니다.
 
-## 점검 — 내 서비스도 해당되는가
+## 6. 점검 — 내 서비스도 해당되는가
 
 Hibernate가 deep-copy 방식으로 바뀐 버전(6.2 후기, 6.3, 6.4 이상, 7.x 포함)으로 올라간(또는 올라갈) 서비스는 아래 셋을 확인하면 됩니다.
 
@@ -216,7 +226,7 @@ Hibernate가 deep-copy 방식으로 바뀐 버전(6.2 후기, 6.3, 6.4 이상, 7
 
 <mark>증상으로 찾는 법 — 읽기만 하는 API를 호출한 뒤 `version`이 올라가거나, 특정 JSON 컬럼만 SET하는 UPDATE가 반복되면 같은 건입니다. 전환 전후로 `version` 평균 증가량을 비교하면 빠르게 나타납니다.</mark>
 
-## 관련 이슈 — 같은 전환에서 나온 다른 JSON 이슈
+## 7. 관련 이슈 — 같은 전환에서 나온 다른 JSON 이슈
 
 원인은 다르지만 문제가 발생하는 지점이 같은(`@JdbcTypeCode(JSON)` 컬럼) 사례가 또 있습니다. **Spring Boot 4는 애플리케이션 JSON 라이브러리를 Jackson 3로 바꾸지만, Hibernate의 JSON 컬럼 매퍼는 여전히 Jackson 2 기반**입니다. 이 과정에서 `spring-boot-starter-web`이 `jackson-datatype-jsr310`을 더 이상 전이(transitive) 의존성으로 넘겨주지 않는 경우가 있어, JSON 컬럼 안에 `LocalDate`/`LocalDateTime`이 있으면 `Java 8 date/time type not supported`로 실패할 수 있습니다.
 
@@ -226,7 +236,7 @@ implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
 
 전이 의존성에 기대지 말고 `build.gradle`에 **명시적으로** 추가하는 게 안전합니다. (Swagger/springdoc가 있는 모듈은 우연히 이 의존성을 갖고 있어 증상이 가려지기도 합니다.)
 
-## 정리
+## 8. 정리
 
 - Hibernate가 JSON 컬럼 스냅샷을 **deep copy(직렬화 왕복)** 로 뜨도록 바뀌면서, 값 객체에 `equals`가 없으면 **조회만 해도 dirty**로 판정됩니다.
 - 이는 원래 있던 "in-place 변경 미감지" 버그([HHH-16682])를 고치며 생긴 부작용([HHH-18971])입니다. 결함(값 객체 `equals` 부재)은 전부터 있었고 버전업이 드러냈을 뿐입니다.

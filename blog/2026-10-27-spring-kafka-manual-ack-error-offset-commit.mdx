@@ -25,11 +25,21 @@ public void onMessageAll(String message, Acknowledgment acknowledgment) {
 
 직관적으로는 "`acknowledge()`를 호출하지 못했으니 커밋도 안 되겠지" 싶습니다. <mark>하지만 이 설정에서는 **커밋됩니다** — 예외가 `DefaultErrorHandler`로 넘어가 복구(recover)되면, 그 레코드의 오프셋이 커밋되며 건너뛰어지기 때문입니다.</mark>
 
-## 전체 설정 — 어디에 무엇이 있나
+이 글은 다음 순서로 살펴봅니다. 코드 블록과 단계는 "섹션 번호-①" 형식으로 가리킵니다(예: 1-② 에러 핸들러).
 
-일부만 보면 헷갈리니, `@KafkaListener`의 `containerFactory = "plainMessageContainerFactory"`가 가리키는 **① 컨테이너 팩토리**와 거기에 연결된 **② 에러 핸들러**까지 함께 봅니다.
+1. [전체 설정 — 어디에 무엇이 있나](#1-전체-설정--어디에-무엇이-있나)
+2. [MANUAL ack의 흔한 오해 — "내가 ack해야만 커밋"은 정상 경로 한정](#2-manual-ack의-흔한-오해--내가-ack해야만-커밋은-정상-경로-한정)
+3. [예외를 받는 DefaultErrorHandler — 복구하면 오프셋 커밋](#3-예외를-받는-defaulterrorhandler--복구하면-오프셋-커밋)
+4. [더 큰 문제 — `addNotRetryableExceptions(RuntimeException.class)`](#4-더-큰-문제--addnotretryableexceptionsruntimeexceptionclass)
+5. [그래서 이 코드에서 실제로 벌어지는 일](#5-그래서-이-코드에서-실제로-벌어지는-일)
+6. [그럼 어떻게 해야 하나](#6-그럼-어떻게-해야-하나)
+7. [정리](#7-정리)
 
-**① 컨테이너 팩토리**: ack 모드를 `MANUAL`로 지정하고, ② 에러 핸들러를 연결합니다.
+## 1. 전체 설정 — 어디에 무엇이 있나
+
+일부만 보면 헷갈리니, `@KafkaListener`의 `containerFactory = "plainMessageContainerFactory"`가 가리키는 **1-① 컨테이너 팩토리**와 거기에 연결된 **1-② 에러 핸들러**까지 함께 봅니다.
+
+**1-① 컨테이너 팩토리**: ack 모드를 `MANUAL`로 지정하고, 1-② 에러 핸들러를 연결합니다.
 
 ```java
 // ① 컨테이너 팩토리 — ackMode와 에러 핸들러를 여기서 연결한다
@@ -45,7 +55,7 @@ public ConcurrentKafkaListenerContainerFactory<String, Object> newContainerFacto
 }
 ```
 
-**② 에러 핸들러**: 재시도 간격, 복구기(recoverer) 람다, 재시도하지 않을 예외를 지정합니다.
+**1-② 에러 핸들러**: 재시도 간격, 복구기(recoverer) 람다, 재시도하지 않을 예외를 지정합니다.
 
 ```java
 // ② 에러 핸들러 — 재시도(BackOff) + 복구기(recoverer) + 비재시도 분류
@@ -73,19 +83,19 @@ public DefaultErrorHandler defaultErrorHandler() {
 }
 ```
 
-연결 고리는 이렇습니다 — <mark>`@KafkaListener`(**`plainMessageContainerFactory`**) → **①** 팩토리(`AckMode.MANUAL` + `setCommonErrorHandler`) → **②** `DefaultErrorHandler`(recoverer + `addNotRetryableExceptions`).</mark> 즉 리스너에서 던진 예외는 결국 **②의 recoverer까지 전달됩니다.**
+연결 고리는 이렇습니다 — <mark>`@KafkaListener`(**`plainMessageContainerFactory`**) → **1-①** 팩토리(`AckMode.MANUAL` + `setCommonErrorHandler`) → **1-②** `DefaultErrorHandler`(recoverer + `addNotRetryableExceptions`).</mark> 즉 리스너에서 던진 예외는 결국 **1-②의 recoverer까지 전달됩니다.**
 
-여기서 **recoverer(복구기)** 는 따로 떨어진 객체가 아니라, ②에서 `new DefaultErrorHandler(recoverer, backOff)`의 **첫 번째 인자로 넘긴 람다**(`(consumerRecord, exception) -> { 로그 + Slack }`)입니다. 재시도가 끝났거나 예외가 비재시도로 분류되면, **컨테이너가 이 람다를 호출**해 "이 레코드는 복구(포기)했다"고 처리합니다. 아래부터는 이 ①, ②를 기준으로 설명합니다.
+여기서 **recoverer(복구기)** 는 따로 떨어진 객체가 아니라, 1-②에서 `new DefaultErrorHandler(recoverer, backOff)`의 **첫 번째 인자로 넘긴 람다**(`(consumerRecord, exception) -> { 로그 + Slack }`)입니다. 재시도가 끝났거나 예외가 비재시도로 분류되면, **컨테이너가 이 람다를 호출**해 "이 레코드는 복구(포기)했다"고 처리합니다. 아래부터는 이 1-①, 1-②를 기준으로 설명합니다.
 
-## MANUAL ack의 흔한 오해 — "내가 ack해야만 커밋"은 정상 경로 한정
+## 2. MANUAL ack의 흔한 오해 — "내가 ack해야만 커밋"은 정상 경로 한정
 
 `AckMode.MANUAL`에서 **정상적으로 메서드가 끝나는** 경우라면, 오프셋은 `acknowledge()`를 호출할 때만 커밋됩니다. 여기까지는 맞습니다. 그래서 위 코드에서 **피처 플래그가 꺼져 있으면**(예외 없이 `if`를 건너뜀) `acknowledge()`가 호출되지 않아 그 레코드는 커밋되지 않고, 재시작, 리밸런스 때 다시 전달됩니다.
 
 <mark>문제는 "예외로 끝나는" 경우입니다.</mark> 예외는 `acknowledge()`를 건너뛰는 것으로 끝나지 않고, **리스너 밖으로 전파되어 컨테이너의 에러 핸들러로** 전달됩니다. 그다음은 내 `acknowledge()`가 아니라 **에러 핸들러**가 오프셋을 좌우합니다.
 
-## 예외는 DefaultErrorHandler가 받는다 — 복구하면 오프셋이 커밋된다
+## 3. 예외를 받는 DefaultErrorHandler — 복구하면 오프셋 커밋
 
-**①** 에서 `setCommonErrorHandler(errorHandler.defaultErrorHandler())`로 연결한 그 `DefaultErrorHandler`가 여기서 핵심입니다. 공식 문서는 동작을 이렇게 설명합니다.
+**1-①** 에서 `setCommonErrorHandler(errorHandler.defaultErrorHandler())`로 연결한 그 `DefaultErrorHandler`가 여기서 핵심입니다. 공식 문서는 동작을 이렇게 설명합니다.
 
 > If retries are exhausted, attempt recovery of the failed record (default log only) and perform seeks so that the remaining records (excluding the failed record) will be redelivered. **The recovered record's offset is committed.**
 
@@ -154,17 +164,17 @@ public void ackCurrent(final ConsumerRecord<K, V> cRecord, boolean commitRecover
 
 정리하면, recoverer가 예외 없이 종료된 경우 커밋 여부는 `isAckAfterHandle()`과 AckMode로 정해집니다.
 
-- **`isAckAfterHandle()`이 `false`**: ②의 첫 `if` 조건을 통과하지 못하므로 커밋되지 않습니다.
-- **`AckMode.MANUAL`**: ②에서 `ackCurrent(cRecord, true)`가 호출되어 레코드가 커밋 대기열에 들어가고, 다음 커밋 처리 때 커밋됩니다. `acknowledge()`를 호출하지 않았어도 커밋됩니다.
-- **`AckMode.MANUAL_IMMEDIATE`**: ②에서는 커밋되지 않습니다. 에러 핸들러에 `setCommitRecovered(true)`를 설정한 경우에만, 에러 핸들러가 복구 직후 그 레코드의 오프셋을 직접 커밋합니다([`SeekUtils.seekOrRecover()`](https://github.com/spring-projects/spring-kafka/blob/main/spring-kafka/src/main/java/org/springframework/kafka/listener/SeekUtils.java)).
+- **`isAckAfterHandle()`이 `false`**: 3-②(`commitOffsetsIfNeededAfterHandlingError`)의 첫 `if` 조건을 통과하지 못하므로 커밋되지 않습니다.
+- **`AckMode.MANUAL`**: 3-②에서 `ackCurrent(cRecord, true)`가 호출되어 레코드가 커밋 대기열에 들어가고, 다음 커밋 처리 때 커밋됩니다. `acknowledge()`를 호출하지 않았어도 커밋됩니다.
+- **`AckMode.MANUAL_IMMEDIATE`**: 3-②에서는 커밋되지 않습니다. 에러 핸들러에 `setCommitRecovered(true)`를 설정한 경우에만, 에러 핸들러가 복구 직후 그 레코드의 오프셋을 직접 커밋합니다([`SeekUtils.seekOrRecover()`](https://github.com/spring-projects/spring-kafka/blob/main/spring-kafka/src/main/java/org/springframework/kafka/listener/SeekUtils.java)).
 
 `ackCurrent()`의 두 번째 매개변수 이름도 `commitRecovered`라 헷갈리기 쉽지만, 둘은 다른 값입니다. 매개변수에는 컨테이너의 `isManualAck`(`AckMode.MANUAL`일 때만 `true`)가 전달됩니다. 에러 핸들러의 `commitRecovered` 설정은 `AckMode.MANUAL_IMMEDIATE`가 아니면 무시됩니다.
 
-## 더 큰 문제 — `addNotRetryableExceptions(RuntimeException.class)`
+## 4. 더 큰 문제 — `addNotRetryableExceptions(RuntimeException.class)`
 
-**②** 의 `FixedBackOff(INTERVAL, MAX_ATTEMPTS)`는 "3초 간격 최대 2번"을 의도했습니다. 그런데 바로 아래 `errorHandler.addNotRetryableExceptions(RuntimeException.class)` 한 줄이 그걸 무력화합니다. 공식 문서상 비재시도(non-retryable)로 분류된 예외는 **첫 실패에 곧바로 recoverer가 호출**됩니다(재시도 건너뜀). <mark>그런데 `RuntimeException` 전체를 비재시도로 지정했으니, 그 하위인 **대부분의 애플리케이션 예외가 전부 "재시도 없이 즉시 복구/건너뜀"** 대상이 됩니다.</mark> `featureFlagClient.isEnabled(...)`가 던지는 예외도 거의 확실히 `RuntimeException` 계열이라, **`FixedBackOff` 재시도는 한 번도 일어나지 않고** 바로 복구 경로를 탑니다.
+**1-②** 의 `FixedBackOff(INTERVAL, MAX_ATTEMPTS)`는 "3초 간격 최대 2번"을 의도했습니다. 그런데 바로 아래 `errorHandler.addNotRetryableExceptions(RuntimeException.class)` 한 줄이 그걸 무력화합니다. 공식 문서상 비재시도(non-retryable)로 분류된 예외는 **첫 실패에 곧바로 recoverer가 호출**됩니다(재시도 건너뜀). <mark>그런데 `RuntimeException` 전체를 비재시도로 지정했으니, 그 하위인 **대부분의 애플리케이션 예외가 전부 "재시도 없이 즉시 복구/건너뜀"** 대상이 됩니다.</mark> `featureFlagClient.isEnabled(...)`가 던지는 예외도 거의 확실히 `RuntimeException` 계열이라, **`FixedBackOff` 재시도는 한 번도 일어나지 않고** 바로 복구 경로를 탑니다.
 
-## 그래서 이 코드에서 실제로 벌어지는 일
+## 5. 그래서 이 코드에서 실제로 벌어지는 일
 
 <details>
 <summary>SVG 코드</summary>
@@ -229,11 +239,11 @@ public void ackCurrent(final ConsumerRecord<K, V> cRecord, boolean commitRecover
 
 결과적으로 <mark>그 메시지는 **처리되지도, 재시도되지도, DLT로 보존되지도 않은 채 건너뛰어집니다** — Slack 알림만 남고 메시지는 유실됩니다.</mark> "MANUAL ack라 `acknowledge()` 안 하면 안전하다"는 가정이 성립하지 않는 지점입니다. 오프셋, 전달 보장의 기본은 [Kafka 전달 시맨틱](./kafka-delivery-semantics)에 정리돼 있습니다.
 
-## 그럼 어떻게 해야 하나
+## 6. 그럼 어떻게 해야 하나
 
 의도가 "일시적 오류는 재시도하고, 그래도 안 되면 보존"이라면 설정을 이렇게 바로잡습니다.
 
-### ① 비재시도 범위를 좁힌다
+### 해결 1. 비재시도 범위를 좁힌다
 
 `addNotRetryableExceptions`는 **넘긴 예외와 그 하위 클래스**를 "재시도 안 함"으로 분류합니다. 그래서 `RuntimeException`을 넣으면 그 아래 거의 모든 예외가 걸려 `FixedBackOff`가 무의미해집니다. 정말 재시도가 의미 없는 예외(잘못된 입력, 역직렬화 오류 등)만 지정하세요.
 
@@ -244,7 +254,7 @@ errorHandler.addNotRetryableExceptions(IllegalArgumentException.class, Deseriali
 
 역직렬화 예외 등 몇 가지는 **기본으로 이미 비재시도**로 분류돼 있습니다. 분류 전체를 교체하려면 `setClassifications(...)`를 사용합니다. → [DefaultErrorHandler 예외 분류](https://docs.spring.io/spring-kafka/reference/kafka/annotation-error-handling.html#default-eh)
 
-### ② 유실이 문제면 recoverer를 DLT로 교체한다
+### 해결 2. 유실이 문제면 recoverer를 DLT로 교체한다
 
 지금 recoverer는 로그, Slack뿐이라 메시지가 사라집니다. Spring이 제공하는 **`DeadLetterPublishingRecoverer`** 는 실패 레코드를 **데드 레터 토픽(dead-letter topic, 기본 `<원본토픽>.DLT`)으로 다시 발행**해 보존합니다(발행용 `KafkaTemplate`이 필요).
 
@@ -273,7 +283,7 @@ var recoverer = new DeadLetterPublishingRecoverer(kafkaTemplate,
 
 이러면 재시도 후에도 실패한 레코드가 DLT에 남아, 원인을 고친 뒤 그 토픽을 재처리할 수 있습니다. → [Dead-letter topics](https://docs.spring.io/spring-kafka/reference/kafka/annotation-error-handling.html#dead-letters)
 
-### ③ 건너뛰면 안 되는 치명 오류는 멈춘다
+### 해결 3. 건너뛰면 안 되는 치명 오류는 멈춘다
 
 외부 의존성 장애처럼 "지금 스킵하면 데이터가 유실된다"면, 복구로 넘겨 오프셋을 전진시키면 안 됩니다. 두 가지 선택이 있습니다.
 
@@ -304,9 +314,9 @@ factory.setCommonErrorHandler(containerStoppingErrorHandler());
 
 → [Container stopping error handler](https://docs.spring.io/spring-kafka/reference/kafka/annotation-error-handling.html#container-stopping-error-handlers)
 
-### ④ 커밋 시점을 명시한다
+### 해결 4. 커밋 시점을 명시한다
 
-복구 레코드의 오프셋을 **즉시** 커밋할지 분명히 하려면, **①의 팩토리에서 ack 모드**를, **②의 에러 핸들러에서 `commitRecovered`** 를 각각 설정합니다.
+복구 레코드의 오프셋을 **즉시** 커밋할지 분명히 하려면, **1-①의 팩토리에서 ack 모드**를, **1-②의 에러 핸들러에서 `commitRecovered`** 를 각각 설정합니다.
 
 ```java
 // ① 팩토리(newContainerFactory) 내부 — 복구 레코드를 즉시 커밋하는 ack 모드
@@ -334,14 +344,14 @@ public void onMessageAll(String message, Acknowledgment acknowledgment) {
 }
 ```
 
-## 정리
+## 7. 정리
 
 - `AckMode.MANUAL`에서 **정상 종료**는 `acknowledge()`를 호출해야만 커밋되지만, **예외로 끝나면** 오프셋은 `DefaultErrorHandler`가 좌우합니다.
 - `DefaultErrorHandler`는 재시도 소진(또는 **비재시도 예외는 첫 실패**)에 **recoverer를 호출하고 실패 레코드의 오프셋을 커밋**해 건너뜁니다 — `acknowledge()`와 무관하게.
 - `addNotRetryableExceptions(RuntimeException.class)`는 **거의 모든 예외를 재시도 없이 즉시 건너뛰게** 만들어, `FixedBackOff` 재시도를 사실상 무력화합니다.
 - 그래서 `isEnabled(...)` 예외는 **재시도 없이 복구, 스킵 → 오프셋 커밋 → 메시지 유실**로 이어집니다. 보존이 필요하면 **DLT**, 재시도가 필요하면 **비재시도 범위를 좁혀야** 합니다.
 
-## 참고
+## 8. 참고
 
 - [Spring for Apache Kafka — Handling Exceptions (`DefaultErrorHandler`)](https://docs.spring.io/spring-kafka/reference/kafka/annotation-error-handling.html)
 - [Spring for Apache Kafka — Dead-Letter Topics](https://docs.spring.io/spring-kafka/reference/kafka/annotation-error-handling.html#dead-letters)

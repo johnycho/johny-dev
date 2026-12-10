@@ -252,6 +252,9 @@ def load_allow():
 # 그림은 손수 SVG만 쓴다(blog-authoring 4절). PlantUML, Mermaid, Archify가 새로 생기면 지적한다.
 # 보관 중인 방식을 꼭 써야 하는 글(예: C4 모델 글의 C4-PlantUML 코드 예시)은 --allow로 예외 등록한다.
 SVG_BLOCK = re.compile(r"```svg\n(.*?)\n```(?:(?!```svg).)*?/img/c4/([\w.-]+)\.svg", re.S)
+SECTION_NO = re.compile(r"^## \d+\. ")
+# 도입부 순서 안내 항목 "1. [섹션 제목](#앵커)"는 제목을 옮긴 줄이라 제목처럼 다룬다(지양어만 검사, 앵커와 평서체 검사 제외).
+INTRO_LINK = re.compile(r"^\d+\. \[((?:`[^`]*`|[^\]`])*)\]\(#[^)]*\)")
 DIAGRAM_FMT = re.compile(r"^```(plantuml|puml|mermaid)\b|<ArchifyEmbed\b|<AnatomyEmbed\b")
 
 def scan_file(f, terms):
@@ -270,6 +273,9 @@ def scan_file(f, terms):
             elif m.group(1).strip() != open(p, encoding="utf-8").read().strip():
                 hits.append((n, "그림불일치(블록≠파일)", m.group(2), "그림"))
     for n, line in body_lines(f):
+        im = INTRO_LINK.match(line)
+        if im:
+            line = im.group(1) + line[im.end():]
         # 지양어를 부분문자열로 포함하는 별개 단어(부담을→담을 등)는 가려서 오탐을 막는다.
         masked = MASK.sub(lambda m: "□" * len(m.group()), line)
         for t in terms:
@@ -288,6 +294,21 @@ def scan_file(f, terms):
             hits.append((n, "평서체", line.strip()[:70], "문장-평서"))
         if PYEONG_LABEL.search(line):
             hits.append((n, "평서체-볼드라벨", line.strip()[:70], "문장-평서"))
+    # 게시글의 ## 섹션 제목은 1부터 번호를 붙인다(blog-authoring 2절 섹션 번호).
+    if os.path.basename(os.path.dirname(os.path.abspath(f))) == "blog" and f.endswith(".mdx"):
+        fence, seen_heading, seen_intro = False, False, False
+        for n, raw in enumerate(open(f, encoding="utf-8"), 1):
+            if raw.startswith("```"):
+                fence = not fence
+                continue
+            if not fence and raw.startswith("## ") and not SECTION_NO.match(raw):
+                hits.append((n, "섹션번호누락", raw.strip()[:60], "구조"))
+            if not fence and raw.startswith("## ") and not seen_heading:
+                seen_heading = True
+                if not seen_intro:
+                    hits.append((n, "순서안내누락", "첫 섹션 앞에 '1. [섹션 제목](#앵커)' 목록이 없음", "구조"))
+            if not fence and not seen_heading and INTRO_LINK.match(raw):
+                seen_intro = True
     return hits
 
 def cmd_allow(argv):

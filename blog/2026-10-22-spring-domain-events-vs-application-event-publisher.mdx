@@ -11,7 +11,17 @@ description: "Spring의 @DomainEvents(Spring Data 애그리거트 이벤트)와 
 
 Spring에서 이벤트를 발행하는 방법을 찾아보면 `ApplicationEventPublisher.publishEvent(...)`를 직접 호출하는 코드도 있고, 엔티티에 `@DomainEvents`를 붙여 두는 코드도 보입니다. 둘을 "어느 쪽이 맞나"로 비교하기 쉽지만, 사실 **둘은 경쟁 관계가 아니라 한쪽이 다른 한쪽을 바탕으로 동작합니다.** <mark>`@DomainEvents`는 별도의 발행 엔진이 아니라, **결국 `ApplicationEventPublisher`를 통해 발행되는** Spring Data의 편의 기능입니다.</mark> 그래서 차이를 이해하는 핵심은 "누가, 언제 발행하는가"입니다.
 
-## 공통 바탕 — Spring의 이벤트 메커니즘
+이 글은 다음 순서로 살펴봅니다.
+
+1. [공통 바탕 — Spring의 이벤트 메커니즘](#1-공통-바탕--spring의-이벤트-메커니즘)
+2. [ApplicationEventPublisher — 직접과 명시적으로 발행](#2-applicationeventpublisher--직접과-명시적으로-발행)
+3. [@DomainEvents — 애그리거트에 모아 두고 save 때 자동 발행](#3-domainevents--애그리거트에-모아-두고-save-때-자동-발행)
+4. [핵심 차이 한눈에](#4-핵심-차이-한눈에)
+5. [장단점](#5-장단점)
+6. [사용 시 실제로 겪는 이슈](#6-사용-시-실제로-겪는-이슈)
+7. [그래서 무엇을 언제 쓰나](#7-그래서-무엇을-언제-쓰나)
+
+## 1. 공통 바탕 — Spring의 이벤트 메커니즘
 
 두 방식 모두 바탕은 같습니다. 발행자가 `ApplicationEventPublisher`로 이벤트를 발행하면, `@EventListener`를 단 메서드가 그 이벤트를 받습니다. 여기엔 두 가지 **기본 동작**이 있는데, 뒤의 이슈들이 전부 여기서 나옵니다.
 
@@ -20,7 +30,7 @@ Spring에서 이벤트를 발행하는 방법을 찾아보면 `ApplicationEventP
 
 즉 리스너는 **별도 스레드가 아니라 발행한 그 스레드에서, 발행한 그 트랜잭션 안에서** 실행되는 것이 기본입니다.
 
-## ApplicationEventPublisher — 직접과 명시적으로 발행
+## 2. ApplicationEventPublisher — 직접과 명시적으로 발행
 
 코어 방식은 발행자를 주입받아 원하는 지점에서 직접 `publishEvent`를 호출합니다.
 
@@ -59,7 +69,7 @@ public class OrderPlacedListener {
 
 <mark>장점은 **어디서든 원하는 시점에** 발행할 수 있다는 점입니다</mark> — 영속과 무관한 이벤트(로그인 성공, 캐시 갱신, 스케줄러 트리거)도 자유롭게 발행합니다. 대신 발행 시점을 **직접 챙겨야** 하고(커밋 전/후 실수가 여기서 나옵니다), 발행하는 코드가 `ApplicationEventPublisher`에 의존하게 됩니다.
 
-## @DomainEvents — 애그리거트에 모아 두고 save 때 자동 발행
+## 3. @DomainEvents — 애그리거트에 모아 두고 save 때 자동 발행
 
 DDD에서는 "주문이 생성됐다" 같은 사건을 **도메인 객체(애그리거트 루트)** 가 스스로 기록하게 두고 싶습니다. Spring Data는 이를 위해, 애그리거트에 이벤트를 모아 두면 **repository가 저장될 때 알아서 발행**해 주는 기능을 제공합니다. 보통 `AbstractAggregateRoot`를 상속해 `registerEvent()`로 모읍니다.
 
@@ -159,7 +169,7 @@ JPA `@Entity`의 영속 매핑은 Hibernate가 하므로 여기서는 **JPA 쪽�
   <img src="/img/c4/domain-events-publish.svg" alt="서비스 코드의 직접 발행과 애그리거트 registerEvent가 repository.save() 시 자동 발행되는 경로가 모두 ApplicationEventPublisher로 모여 리스너를 동기 호출하는 구조" style={{width: '100%', maxWidth: '640px'}} />
 </figure>
 
-## 핵심 차이 한눈에
+## 4. 핵심 차이 한눈에
 
 | 구분 | ApplicationEventPublisher | @DomainEvents |
 |---|---|---|
@@ -171,7 +181,7 @@ JPA `@Entity`의 영속 매핑은 Hibernate가 하므로 여기서는 **JPA 쪽�
 
 정리하면, **무엇을 쓰든 최종 발행 엔진과 리스너 처리 방식은 동일**합니다. 차이는 **이벤트를 도메인과 서비스 중 어디에서 발행하는지**, 그리고 **save에 묶이는지, 호출 시점을 자유롭게 정할 수 있는지**입니다.
 
-## 장단점
+## 5. 장단점
 
 **ApplicationEventPublisher**
 
@@ -183,7 +193,7 @@ JPA `@Entity`의 영속 매핑은 Hibernate가 하므로 여기서는 **JPA 쪽�
 - 장점 — 도메인 모델이 발행자를 **알 필요가 없어**(DDD 순수성), 이벤트가 애그리거트의 상태 변화와 자연히 함께 발행됩니다. 서비스는 `save`만 하면 됩니다.
 - 단점 — **`save`를 거쳐야만** 발행되고(아래 이슈), `@Transient`라 재로딩 시 유실되며, 목록을 비우지 않으면 중복 발행됩니다. Spring Data repository에 묶입니다.
 
-## 사용 시 실제로 겪는 이슈
+## 6. 사용 시 실제로 겪는 이슈
 
 ### ① 기본이 동기 — 리스너 실패가 원 작업을 되돌린다
 
@@ -215,13 +225,13 @@ JPA `@Entity`의 영속 매핑은 Hibernate가 하므로 여기서는 **JPA 쪽�
 
 동기 발행이 부담스러워 `@Async`를 붙이면 처리 방식이 달라집니다. 공식 문서 기준으로 비동기 리스너는 **예외가 호출자에게 전파되지 않고**(로그만 남습니다), 반환값으로 다음 이벤트를 발행할 수 없으며, `ThreadLocal`, 로깅 컨텍스트도 기본적으로 전파되지 않습니다. 비동기는 "실패해도 본 흐름과 무관한" 작업에만 사용하고, 실패 처리와 재시도는 리스너가 **스스로** 책임져야 합니다.
 
-## 그래서 무엇을 언제 쓰나
+## 7. 그래서 무엇을 언제 쓰나
 
 - **`@DomainEvents`** — 이벤트가 **애그리거트의 상태 변화에서 비롯**되고, 도메인 모델을 Spring 인프라에서 깨끗하게 떼어 두고 싶을 때. "애그리거트를 저장하면 그 사건이 함께 발행된다"가 자연스러운 경우입니다. DDD 레이어링과 함께 사용하면 잘 맞습니다([DDD 레이어드 멀티모듈](./ddd-layered-multimodule)).
 - **`ApplicationEventPublisher`** — 이벤트가 **특정 저장과 묶이지 않거나**(로그인, 스케줄러, 캐시), 발행 시점을 **명시적으로 통제**해야 하거나, Spring Data repository를 거치지 않는 경로일 때.
 - **공통** — 커밋 이후의 후속 처리는 어느 쪽이든 `@TransactionalEventListener(AFTER_COMMIT)`와 조합하고, 그 안에서의 DB 쓰기는 전파를 함께 점검합니다([커밋 타이밍 글](./after-commit-listener-db-write-loss)).
 
-## 정리
+## 8. 정리
 
 - `@DomainEvents`는 `ApplicationEventPublisher`의 **대안이 아니라 그 위에서 동작하는** Spring Data 편의 기능입니다 — 최종 발행 엔진과 리스너 처리 방식은 같습니다.
 - 차이는 **발행 주체(도메인 vs 서비스)** 와 **발행 시점(save 자동 vs 명시 호출)** 입니다.
@@ -229,7 +239,7 @@ JPA `@Entity`의 영속 매핑은 Hibernate가 하므로 여기서는 **JPA 쪽�
 - `@DomainEvents`는 **`save`를 거쳐야 발행**되고(더티 체킹, `deleteById` 제외), `@Transient` 목록이라 **비우지 않으면 중복, 재로딩하면 유실**됩니다.
 - `@Async` 리스너는 **예외가 전파되지 않으니**, 실패 처리를 스스로 해야 합니다.
 
-## 참고
+## 9. 참고
 
 - [Spring Data — Publishing Events from Aggregate Roots](https://docs.spring.io/spring-data/jpa/reference/repositories/core-domain-events.html)
 - [Spring Data Commons — `AbstractAggregateRoot` API](https://docs.spring.io/spring-data/commons/docs/current/api/org/springframework/data/domain/AbstractAggregateRoot.html)

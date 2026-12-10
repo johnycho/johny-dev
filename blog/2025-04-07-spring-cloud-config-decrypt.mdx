@@ -13,7 +13,13 @@ Spring Cloud Config Server를 사용하다 보면,
 
 오늘은 그 내부 메커니즘을 코어 코드 레벨에서까지 뜯어보려 합니다.
 
-## 암호화된 설정이 서버에 전달되는 구조
+이 글은 다음 순서로 살펴봅니다.
+
+1. [암호화된 설정이 서버에 전달되는 구조](#1-암호화된-설정이-서버에-전달되는-구조)
+2. [복호화 실패 시 `invalid.*` 키로 무효화 처리](#2-복호화-실패-시-invalid-키로-무효화-처리)
+3. [클라이언트에서 `invalid.*` 가 무시되는 이유](#3-클라이언트에서-invalid-가-무시되는-이유)
+
+## 1. 암호화된 설정이 서버에 전달되는 구조
 Config Server는 Git, FileSystem, Vault 등에서 설정 파일을 읽고,
 `EnvironmentRepository.findOne()`을 통해 클라이언트에 `Environment` 객체(JSON)를 반환합니다.
 
@@ -40,7 +46,7 @@ public Environment findOne(String name, String profiles, String label, boolean i
 * `CipherEnvironmentEncryptor` (기본 RSA/Key 기반 복호화)
 * `VaultEnvironmentEncryptor` (HashiCorp Vault 연동 시)
 
-## 복호화 실패 시 `invalid.*` 키로 무효화 처리
+## 2. 복호화 실패 시 `invalid.*` 키로 무효화 처리
 `CipherEnvironmentEncryptor.decrypt()` 내부를 보면,
 각 `PropertySource`의 키/값을 순회하며 `{cipher}` 접두어가 붙은 항목을 복호화합니다.
 
@@ -108,7 +114,7 @@ map.put(name, value);
   <img src="/img/c4/spring-cloud-config-decrypt-server-flow.svg" alt="설정 저장소의 cipher 값을 Config Server가 복호화하고, 실패하면 키 이름이 invalid.my.secret으로 바뀌어 클라이언트에 반환되는 흐름" style={{width: '100%', maxWidth: '640px'}} />
 </figure>
 
-## 클라이언트에서 `invalid.*` 가 무시되는 이유
+## 3. 클라이언트에서 `invalid.*` 가 무시되는 이유
 Config Client가 서버로부터 받은 설정을 `Environment`로 머지할 때,
 `PropertySourcesPropertyResolver`가 순서대로 `PropertySource`를 순회하며 값을 찾습니다.
 

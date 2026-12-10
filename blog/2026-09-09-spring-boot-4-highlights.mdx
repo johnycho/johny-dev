@@ -16,6 +16,15 @@ date: 2026-09-09T12:00:00
 
 <mark>4.0은 기능 추가보다 "구조를 정리한" 릴리스입니다 — jar를 나누고, 널 가능성을 타입으로 나타내고, REST 관례를 프레임워크가 떠안습니다.</mark>
 
+이 글은 다음 순서로 살펴봅니다.
+
+1. [모듈화 — 하나의 비대해진 jar를 나눴다](#1-모듈화--하나의-비대해진-jar를-나눴다)
+2. [JSpecify null-safety — NPE를 컴파일 타임으로 당긴다](#2-jspecify-null-safety--npe를-컴파일-타임으로-당긴다)
+3. [API 버저닝 — 프레임워크가 버전 라우팅을 떠안는다](#3-api-버저닝--프레임워크가-버전-라우팅을-떠안는다)
+4. [HTTP Service Client — 인터페이스만 선언하면 클라이언트가 된다](#4-http-service-client--인터페이스만-선언하면-클라이언트가-된다)
+5. [그 밖에](#5-그-밖에)
+6. [언제, 어떻게 올릴까](#6-언제-어떻게-올릴까)
+
 ## 1. 모듈화 — 하나의 비대해진 jar를 나눴다
 
 가장 큰 구조 변화입니다. 배경은 이렇습니다. 모든 자동설정을 포함하던 **`spring-boot-autoconfigure` jar 하나**가 계속 커졌습니다 — 2014년 1.0에선 182KiB였는데 3.5에선 **약 2MiB**입니다. 사용하지 않는 기술의 자동설정까지 전부 들어 있으니, 클래스패스가 무거워지고 IDE 자동완성 후보도 지저분해졌습니다.
@@ -95,7 +104,7 @@ public interface PaymentClient {
 
 `RestClient`(3.2 도입)를 밑단으로 사용하면서, 반복적인 호출 코드를 인터페이스 선언으로 대체합니다.
 
-## 그 밖에
+## 5. 그 밖에
 
 **Jackson 3**가 기본이 됐고, **Jackson 2는 deprecated** 형태로만 남습니다. 핵심은 **패키지와 좌표가 전부 바뀐다**는 점입니다 — `com.fasterxml.jackson.*` → **`tools.jackson.*`**. 다만 **애너테이션(`com.fasterxml.jackson.annotation.*`)은 그대로**라 `@JsonProperty` 같은 건 안 고쳐도 됩니다. `ObjectMapper`를 직접 설정하던 코드는 새 패키지 + `JsonMapper.builder()`로 옮깁니다.
 
@@ -166,7 +175,7 @@ client.get().uri("/orders/{id}", 1)
             .expectBody().jsonPath("$.id").isEqualTo(1);
 ```
 
-## 언제, 어떻게 올릴까
+## 6. 언제, 어떻게 올릴까
 
 4.0은 major라 **모듈 이름, 패키지, Jackson 3** 같은 breaking이 있습니다. 판단 기준:
 
@@ -174,7 +183,7 @@ client.get().uri("/orders/{id}", 1)
 - **운영 중인 3.x**라면 3.5(3.x의 마지막 라인)에서 안정화해 두고, 4.0 마이그레이션은 **classic 스타터로 우선 기동 → 모듈, Jackson 3, 패키지 import를 순차 정리**하는 방식이 안전합니다.
 - null-safety는 **IDE 경고부터** 적용해 익숙해진 뒤, 팀 합의가 되면 NullAway로 빌드 강제 단계로 올립니다.
 
-## 정리
+## 7. 정리
 
 - **모듈화**: `spring-boot-autoconfigure`를 기술별 모듈로 분리(작은 jar). 스타터 rename(`web`→`webmvc`), 새 스타터(`flyway`), 패키지 이동. classic 스타터로 점진 이관.
 - **JSpecify null-safety**: `@NullMarked`/`@Nullable`로 널 가능성을 타입에 명시 → IDE 경고 → NullAway로 컴파일 강제.

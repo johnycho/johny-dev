@@ -15,7 +15,13 @@ import {AnimatedBars} from '@site/src/components/blog/MonitorCharts';
 
 <mark>Valkey는 Redis 7.2.4에서 포크해 나온 오픈소스 포크이고, Redis는 결국 다시 오픈소스(AGPLv3)로 복귀했습니다 — 둘은 명령어 호환은 높지만 거버넌스, 라이선스, 기능 방향이 다릅니다.</mark>
 
-## 무슨 일이 있었나 — 라이선스 타임라인
+이 글은 다음 순서로 살펴봅니다.
+
+1. [무슨 일이 있었나 — 라이선스 타임라인](#1-무슨-일이-있었나--라이선스-타임라인)
+2. [무엇이 어떻게 다른가](#2-무엇이-어떻게-다른가)
+3. [실무에선 무엇을 선택해야 하나](#3-실무에선-무엇을-선택해야-하나)
+
+## 1. 무슨 일이 있었나 — 라이선스 타임라인
 
 핵심 사건을 시간순으로 봅니다.
 
@@ -68,7 +74,7 @@ import {AnimatedBars} from '@site/src/components/blog/MonitorCharts';
 
 <mark>정리하면, Redis는 "오픈소스 → 소스공개(비OSI) → 다시 오픈소스(AGPL)"로 한 차례 순환했고, 그 사이 생긴 Valkey는 BSD로 계속 남았습니다.</mark>
 
-## 무엇이 어떻게 다른가
+## 2. 무엇이 어떻게 다른가
 
 명령어와 프로토콜은 Valkey가 Redis 7.2.4 포크라 **높은 호환성**을 유지합니다(기존 클라이언트, 자료구조 대부분 그대로). 차이는 라이선스, 거버넌스, 그리고 이후 달라진 기능, 성능입니다.
 
@@ -94,7 +100,7 @@ import {AnimatedBars} from '@site/src/components/blog/MonitorCharts';
 
 실제로 **비용**이 이동을 이끄는 경우가 많습니다. 매니지드 Valkey가 대개 더 저렴하게 책정돼, 한 사례에서는 캐시 인프라의 상당 부분을 ElastiCache Valkey로 이관해 **캐싱 비용을 약 60% 절감**한 보고도 있습니다(환경마다 다르므로 참고용).
 
-## 실무에선 무엇을 선택해야 하나
+## 3. 실무에선 무엇을 선택해야 하나
 
 대부분의 애플리케이션 코드는 둘 중 무엇을 사용해도 **거의 그대로 동작**합니다(명령어 호환). 그래서 선택은 성능보다 **라이선스, 운영, 기능** 관점에서 결정됩니다.
 
@@ -107,7 +113,7 @@ import {AnimatedBars} from '@site/src/components/blog/MonitorCharts';
 
 Redis의 자료구조 자체(무엇을 언제 사용하나)는 [Redis 자료구조 10가지](./redis-data-structures)에서, 싱글스레드인데 빠른 이유는 [Redis는 왜 싱글스레드인데 빠른가](./redis-single-thread-fast)에서 정리했습니다 — 이 내용은 Valkey에도 그대로 적용됩니다.
 
-## 정리
+## 4. 정리
 
 - **2024.3** Redis가 BSD→SSPL/RSAL로 바꾸자 커뮤니티가 **Valkey**(Redis 7.2.4 포크, BSD, Linux Foundation)를 만들었습니다.
 - **2025.5** Redis 8이 **AGPLv3**를 추가해 오픈소스로 복귀했습니다(3중 라이선스). antirez 복귀가 계기입니다.
@@ -115,7 +121,7 @@ Redis의 자료구조 자체(무엇을 언제 사용하나)는 [Redis 자료구�
 - 매니지드로 사용하면 대개 **가격과 성능이 유리한 Valkey**가 무난하고, 라이선스 자유도가 중요하면 **BSD(Valkey)**, Redis 전용 기능(벡터 셋 등)이 필요하면 **Redis 8**입니다.
 - 성능은 버전과 워크로드에 따라 다르니 **우리 서비스의 실제 트래픽으로 직접 측정**해 비교하는 게 맞습니다.
 
-## 참고
+## 5. 참고
 
 - [Redis is open source again — antirez](https://antirez.com/news/151)
 - [Redis 8 GA: Fast, scalable, and feature-rich (Redis Blog)](https://redis.io/blog/redis-8-ga/)
