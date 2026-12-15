@@ -41,12 +41,71 @@ johny-dev 기술 블로그 작업 규칙을 **wiki(참조) · skill(절차) · h
     ├── guard-approval.sh     · Claude가 승인 실행, 원장, 승인 도장 파일을 건드리면 차단(PreToolUse)
     ├── worktree_state.py     · 작업 트리 상태 해시(승인 도장과 비교용)
     └── restore-git-account.sh · push 후 기본 계정 johny-cho로 자동 원복(PostToolUse)
-.claude/                   ← Claude Code 전용: settings.json(hook 등록, 실행 대상은 .ai-agent-common/hooks/), skills/<이름> 링크
-.codex/                    ← Codex 전용: hooks.json, hooks/claude-bridge.sh(.claude/settings.json 의 훅을 같은 순서로 실행), rules/(확인 창)
-.agents/skills/            ← Codex 가 읽는 skill 위치: <이름> 링크(ego-browser 만 외부 도구가 설치한 실제 폴더)
-.githooks/pre-commit       ← git 훅(core.hooksPath). 어느 경로로 커밋하든 폴리싱 스캔과 rule-sync 검사
 ```
-skill 본문의 경로는 레포 루트 기준이다(`.claude/skills`, `.agents/skills` 링크를 거쳐 읽어도 그대로 맞도록 `../../` 상대 경로를 쓰지 않는다).
+에이전트별 폴더와 설정은 아래 [에이전트 설정 구조](#에이전트-설정-구조)에 정리한다.
+
+## 에이전트 설정 구조
+내용은 `.ai-agent-common/` 에만 작성하고, 에이전트별 폴더에는 등록 설정과 링크만 배치한다.
+
+### 폴더
+표시: **원본** 내용을 고치는 곳, **등록** 원본을 에이전트와 git 에 연결하는 설정, **링크** 심볼릭 링크, **로컬** git 미추적
+```
+johny-dev/
+├── CLAUDE.md                    링크 → .ai-agent-common/RULES.md
+├── AGENTS.md                    링크 → .ai-agent-common/RULES.md
+├── .ai-agent-common/
+│   ├── RULES.md                 원본  규칙 색인
+│   ├── README.md                원본  이 문서
+│   ├── skills/<이름>/           원본  SKILL.md, 검사 스크립트(scan-polishing.py, feedback.py, approve.sh)
+│   ├── hooks/                   원본  훅 검사 스크립트(*.sh, worktree_state.py)
+│   ├── wiki/                    원본  참조 규칙
+│   └── state/                   로컬  피드백 원장, 승인 도장
+├── .claude/
+│   ├── settings.json            등록  Claude 훅 목록
+│   ├── settings.local.json      로컬  개인 권한 허용 목록
+│   └── skills/<이름>            링크 → ../../.ai-agent-common/skills/<이름>
+│       └── ego-browser          링크 → ../../.agents/skills/ego-browser (로컬)
+├── .codex/
+│   ├── hooks.json               등록  Codex 훅 목록(모든 이벤트를 claude-bridge.sh 로 보낸다)
+│   ├── hooks/claude-bridge.sh   원본  Codex 전용 입출력 변환(실제 처리는 claude_bridge.py)
+│   └── rules/johny-dev.rules    등록  확인 창(prompt)을 띄울 명령
+├── .agents/skills/<이름>        링크 → ../../.ai-agent-common/skills/<이름>
+│   └── ego-browser/             로컬  외부 도구(skills.sh)가 설치한 실제 폴더(skills-lock.json)
+└── .githooks/pre-commit         등록  git 훅(core.hooksPath=.githooks)
+```
+
+### 참조 관계
+| 참조하는 쪽 | 방식 | 가리키는 곳 | 사용하는 쪽 |
+|---|---|---|---|
+| `CLAUDE.md` | 링크 | `.ai-agent-common/RULES.md` | Claude |
+| `AGENTS.md` | 링크 | `.ai-agent-common/RULES.md` | Codex |
+| `.claude/skills/<이름>` | 링크 | `.ai-agent-common/skills/<이름>` | Claude |
+| `.agents/skills/<이름>` | 링크 | `.ai-agent-common/skills/<이름>` | Codex |
+| `.claude/settings.json` | 설정 안 경로 | `.ai-agent-common/hooks/*.sh` | Claude |
+| `.codex/hooks.json` | 설정 안 경로 | `.codex/hooks/claude-bridge.sh` | Codex |
+| `.codex/hooks/claude_bridge.py` | 설정 읽기 → 실행 | `.claude/settings.json` 의 같은 훅 목록을 같은 순서로 실행 | Codex |
+| `.ai-agent-common/hooks/guard-approval.sh` | 훅 결과 `ask` | `approve.sh` 실행 전 확인 창 | Claude |
+| `.codex/rules/johny-dev.rules` | 설정 안 명령 형태 | `approve.sh` 실행 전 확인 창 | Codex |
+| `hooks/require-polishing.sh`, `hooks/require-rule-sync.sh` | 실행 | `skills/blog-polishing/scan-polishing.py`, `skills/rule-sync/feedback.py` | Claude, Codex(브리지) |
+| `.githooks/pre-commit` | 실행 | 위와 같은 두 검사 스크립트 | git(에이전트 무관) |
+
+### 무엇을 고칠 때 어디를 고치나
+| 고칠 것 | 고치는 곳 |
+|---|---|
+| 규칙, skill, wiki, 훅 내용 | `.ai-agent-common/` 원본만. `.claude/skills`, `.agents/skills` 링크는 건드리지 않는다 |
+| 훅 추가, 순서 | `.ai-agent-common/hooks/` 에 스크립트 + `.claude/settings.json` 에 등록. Codex 는 브리지가 같은 목록을 읽으므로 `.codex/hooks.json` 은 고치지 않는다 |
+| 확인 창이 필요한 명령 | Codex 는 `.codex/rules/johny-dev.rules` 에 `prompt` 로 등록. Claude 는 훅이 `ask` 를 내도록 `guard-approval.sh` 에 추가 |
+| 새 skill | `.ai-agent-common/skills/<이름>/SKILL.md`(머리말 `name`, `description` 필수) + `.claude/skills/<이름>`, `.agents/skills/<이름>` 링크 추가. 본문 경로는 레포 루트 기준으로 작성한다(링크를 거쳐 읽히므로 `../../` 상대 경로는 `.claude/`, `.agents/` 기준으로 해석되어 대상 파일을 찾지 못한다) |
+
+### 레포 밖(사용자 범위) 설정
+| 설정 | 위치 | 언제 |
+|---|---|---|
+| Codex 프로젝트 신뢰 | `~/.codex/config.toml` 의 `[projects."<레포 경로>"] trust_level = "trusted"` | 처음 한 번 |
+| Codex 훅 신뢰(`/hooks`) | `~/.codex/config.toml` 의 `[hooks.state."<레포 경로>/.codex/hooks.json:<이벤트>:…"] trusted_hash` | 처음 한 번, `.codex/hooks.json` 이 바뀌면 다시 |
+| git 훅 경로 | 레포의 `.git/config`(`git config core.hooksPath .githooks`) | 새 클론마다 한 번 |
+
+### 에이전트별 호출 차이
+skill 호출은 Claude `/이름`, Codex `$이름`. 사용자 확인은 Claude `AskUserQuestion` 선택지 창, Codex 번호 선택지 텍스트(상세는 [RULES.md](RULES.md) 의 "에이전트별 차이").
 
 ## 사용
 - **게시글 작성**: `/blog-post` 스킬 호출 또는 "블로그 글 추가해줘" → skill이 wiki 규칙을 따름.
