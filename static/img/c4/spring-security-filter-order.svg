@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="470" viewBox="0 0 440 470" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="470" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" font-size="13" fill="#222" text-anchor="middle" font-weight="bold">기본 필터 15개의 실행 순서 (위에서 아래로)</text>
+  <rect x="8" y="34" width="424" height="23" rx="4" fill="#F7F7F7" stroke="#999999"/>
+  <text x="22" y="49.5" font-size="10" fill="#555" text-anchor="middle" font-weight="bold">1</text>
+  <text x="36" y="49.5" font-size="10" fill="#333333" text-anchor="start" font-weight="bold">DisableEncodeUrlFilter</text>
+  <text x="426" y="49.5" font-size="9.5" fill="#555" text-anchor="end">URL에 세션 ID 포함 방지</text>
+  <rect x="8" y="60" width="424" height="23" rx="4" fill="#F7F7F7" stroke="#999999"/>
+  <text x="22" y="75.5" font-size="10" fill="#555" text-anchor="middle" font-weight="bold">2</text>
+  <text x="36" y="75.5" font-size="10" fill="#333333" text-anchor="start" font-weight="bold">WebAsyncManagerIntegrationFilter</text>
+  <text x="426" y="75.5" font-size="9.5" fill="#555" text-anchor="end">비동기 처리에 인증 정보 연결</text>
+  <rect x="8" y="86" width="424" height="23" rx="4" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="22" y="101.5" font-size="10" fill="#555" text-anchor="middle" font-weight="bold">3</text>
+  <text x="36" y="101.5" font-size="10" fill="#26508F" text-anchor="start" font-weight="bold">SecurityContextHolderFilter</text>
+  <text x="426" y="101.5" font-size="9.5" fill="#555" text-anchor="end">저장된 인증 결과 조회</text>
+  <rect x="8" y="112" width="424" height="23" rx="4" fill="#F7F7F7" stroke="#999999"/>
+  <text x="22" y="127.5" font-size="10" fill="#555" text-anchor="middle" font-weight="bold">4</text>
+  <text x="36" y="127.5" font-size="10" fill="#333333" text-anchor="start" font-weight="bold">HeaderWriterFilter</text>
+  <text x="426" y="127.5" font-size="9.5" fill="#555" text-anchor="end">보안 응답 헤더 추가</text>
+  <rect x="8" y="138" width="424" height="23" rx="4" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="22" y="153.5" font-size="10" fill="#555" text-anchor="middle" font-weight="bold">5</text>
+  <text x="36" y="153.5" font-size="10" fill="#222" text-anchor="start" font-weight="bold">CsrfFilter</text>
+  <text x="426" y="153.5" font-size="9.5" fill="#555" text-anchor="end">CSRF 토큰 확인</text>
+  <rect x="8" y="164" width="424" height="23" rx="4" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="22" y="179.5" font-size="10" fill="#555" text-anchor="middle" font-weight="bold">6</text>
+  <text x="36" y="179.5" font-size="10" fill="#2E6B2E" text-anchor="start" font-weight="bold">LogoutFilter</text>
+  <text x="426" y="179.5" font-size="9.5" fill="#555" text-anchor="end">로그아웃 요청 처리</text>
+  <rect x="8" y="190" width="424" height="23" rx="4" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="22" y="205.5" font-size="10" fill="#555" text-anchor="middle" font-weight="bold">7</text>
+  <text x="36" y="205.5" font-size="10" fill="#2E6B2E" text-anchor="start" font-weight="bold">UsernamePasswordAuthenticationFilter</text>
+  <text x="426" y="205.5" font-size="9.5" fill="#555" text-anchor="end">폼 로그인 처리</text>
+  <rect x="8" y="216" width="424" height="23" rx="4" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="22" y="231.5" font-size="10" fill="#555" text-anchor="middle" font-weight="bold">8</text>
+  <text x="36" y="231.5" font-size="10" fill="#2E6B2E" text-anchor="start" font-weight="bold">DefaultLoginPageGeneratingFilter</text>
+  <text x="426" y="231.5" font-size="9.5" fill="#555" text-anchor="end">기본 로그인 페이지 생성</text>
+  <rect x="8" y="242" width="424" height="23" rx="4" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="22" y="257.5" font-size="10" fill="#555" text-anchor="middle" font-weight="bold">9</text>
+  <text x="36" y="257.5" font-size="10" fill="#2E6B2E" text-anchor="start" font-weight="bold">DefaultLogoutPageGeneratingFilter</text>
+  <text x="426" y="257.5" font-size="9.5" fill="#555" text-anchor="end">기본 로그아웃 페이지 생성</text>
+  <rect x="8" y="268" width="424" height="23" rx="4" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="22" y="283.5" font-size="10" fill="#555" text-anchor="middle" font-weight="bold">10</text>
+  <text x="36" y="283.5" font-size="10" fill="#2E6B2E" text-anchor="start" font-weight="bold">BasicAuthenticationFilter</text>
+  <text x="426" y="283.5" font-size="9.5" fill="#555" text-anchor="end">HTTP Basic 인증 처리</text>
+  <rect x="8" y="294" width="424" height="23" rx="4" fill="#F7F7F7" stroke="#999999"/>
+  <text x="22" y="309.5" font-size="10" fill="#555" text-anchor="middle" font-weight="bold">11</text>
+  <text x="36" y="309.5" font-size="10" fill="#333333" text-anchor="start" font-weight="bold">RequestCacheAwareFilter</text>
+  <text x="426" y="309.5" font-size="9.5" fill="#555" text-anchor="end">저장해 둔 요청 복원</text>
+  <rect x="8" y="320" width="424" height="23" rx="4" fill="#F7F7F7" stroke="#999999"/>
+  <text x="22" y="335.5" font-size="10" fill="#555" text-anchor="middle" font-weight="bold">12</text>
+  <text x="36" y="335.5" font-size="10" fill="#333333" text-anchor="start" font-weight="bold">SecurityContextHolderAwareRequestFilter</text>
+  <text x="426" y="335.5" font-size="9.5" fill="#555" text-anchor="end">서블릿 API에 인증 정보 연결</text>
+  <rect x="8" y="346" width="424" height="23" rx="4" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="22" y="361.5" font-size="10" fill="#555" text-anchor="middle" font-weight="bold">13</text>
+  <text x="36" y="361.5" font-size="10" fill="#26508F" text-anchor="start" font-weight="bold">AnonymousAuthenticationFilter</text>
+  <text x="426" y="361.5" font-size="9.5" fill="#555" text-anchor="end">인증 없으면 익명 사용자 지정</text>
+  <rect x="8" y="372" width="424" height="23" rx="4" fill="#FCE4EC" stroke="#D06A86"/>
+  <text x="22" y="387.5" font-size="10" fill="#555" text-anchor="middle" font-weight="bold">14</text>
+  <text x="36" y="387.5" font-size="10" fill="#9E3A57" text-anchor="start" font-weight="bold">ExceptionTranslationFilter</text>
+  <text x="426" y="387.5" font-size="9.5" fill="#555" text-anchor="end">보안 예외를 응답으로 변환</text>
+  <rect x="8" y="398" width="424" height="23" rx="4" fill="#FCE4EC" stroke="#D06A86"/>
+  <text x="22" y="413.5" font-size="10" fill="#555" text-anchor="middle" font-weight="bold">15</text>
+  <text x="36" y="413.5" font-size="10" fill="#9E3A57" text-anchor="start" font-weight="bold">AuthorizationFilter</text>
+  <text x="426" y="413.5" font-size="9.5" fill="#555" text-anchor="end">접근 허용 여부 판단</text>
+  <rect x="10" y="428" width="12" height="12" rx="2" fill="#F7F7F7" stroke="#999999"/>
+  <text x="26" y="438" font-size="9.5" fill="#555" text-anchor="start">준비, 정리</text>
+  <rect x="96" y="428" width="12" height="12" rx="2" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="112" y="438" font-size="9.5" fill="#555" text-anchor="start">인증 정보 조회</text>
+  <rect x="182" y="428" width="12" height="12" rx="2" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="198" y="438" font-size="9.5" fill="#555" text-anchor="start">공격 방어</text>
+  <rect x="268" y="428" width="12" height="12" rx="2" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="284" y="438" font-size="9.5" fill="#555" text-anchor="start">인증 처리</text>
+  <rect x="354" y="428" width="12" height="12" rx="2" fill="#FCE4EC" stroke="#D06A86"/>
+  <text x="370" y="438" font-size="9.5" fill="#555" text-anchor="start">예외, 인가</text>
+</svg>

@@ -85,7 +85,7 @@ public DefaultErrorHandler defaultErrorHandler() {
 
 연결 고리는 이렇습니다 — <mark>`@KafkaListener`(**`plainMessageContainerFactory`**) → **1-①** 팩토리(`AckMode.MANUAL` + `setCommonErrorHandler`) → **1-②** `DefaultErrorHandler`(recoverer + `addNotRetryableExceptions`).</mark> 즉 리스너에서 던진 예외는 결국 **1-②의 recoverer까지 전달됩니다.**
 
-여기서 **recoverer(복구기)** 는 따로 떨어진 객체가 아니라, 1-②에서 `new DefaultErrorHandler(recoverer, backOff)`의 **첫 번째 인자로 넘긴 람다**(`(consumerRecord, exception) -> { 로그 + Slack }`)입니다. 재시도가 끝났거나 예외가 비재시도로 분류되면, **컨테이너가 이 람다를 호출**해 "이 레코드는 복구(포기)했다"고 처리합니다. 아래부터는 이 1-①, 1-②를 기준으로 설명합니다.
+여기서 **recoverer(복구기)** 는 따로 떨어진 객체가 아니라, 1-②에서 `DefaultErrorHandler`를 생성할 때 **첫 번째 인자로 넘긴 람다**(`(consumerRecord, exception) -> { 로그 + Slack }`)입니다. 재시도가 끝났거나 예외가 비재시도로 분류되면, **컨테이너가 이 람다를 호출**해 "이 레코드는 복구(포기)했다"고 처리합니다. 아래부터는 이 1-①, 1-②를 기준으로 설명합니다.
 
 ## 2. MANUAL ack의 흔한 오해 — "내가 ack해야만 커밋"은 정상 경로 한정
 

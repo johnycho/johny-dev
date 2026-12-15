@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="340" viewBox="0 0 440 340" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="340" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" font-size="13" fill="#222" text-anchor="middle" font-weight="600">로그인 뒤 주문 조회 요청을 처리하는 두 방식</text>
+  <rect x="104" y="34" width="162" height="26" rx="6" fill="#EEF3FB" stroke="#4C7FE0" stroke-width="1.2"/>
+  <text x="185" y="51" font-size="12" fill="#26508F" text-anchor="middle" font-weight="600">세션 방식</text>
+  <rect x="272" y="34" width="160" height="26" rx="6" fill="#FCE4EC" stroke="#D06A86" stroke-width="1.2"/>
+  <text x="352" y="51" font-size="12" fill="#9E3A57" text-anchor="middle" font-weight="600">JWT 방식</text>
+  <rect x="8" y="68" width="90" height="58" rx="6" fill="#F7F7F7" stroke="#999999" stroke-width="1"/>
+  <text x="53" y="94" font-size="10.5" fill="#333" text-anchor="middle" font-weight="600">로그인 응답으로</text>
+  <text x="53" y="109" font-size="10.5" fill="#333" text-anchor="middle" font-weight="600">받는 것</text>
+  <rect x="104" y="68" width="162" height="58" rx="6" fill="#FFFFFF" stroke="#4C7FE0" stroke-width="1"/>
+  <text x="185.0" y="93" font-size="9" fill="#26508F" text-anchor="middle" font-family="Menlo, Consolas, monospace">Set-Cookie: JSESSIONID=A1B2</text>
+  <text x="185.0" y="111" font-size="10" fill="#555" text-anchor="middle">뜻이 없는 임의 문자열</text>
+  <rect x="272" y="68" width="160" height="58" rx="6" fill="#FFFFFF" stroke="#D06A86" stroke-width="1"/>
+  <text x="352.0" y="93" font-size="9" fill="#9E3A57" text-anchor="middle" font-family="Menlo, Consolas, monospace">accessToken: eyJhbGci...</text>
+  <text x="352.0" y="111" font-size="10" fill="#555" text-anchor="middle">사용자, 권한, 만료 시각 포함</text>
+  <rect x="8" y="134" width="90" height="58" rx="6" fill="#F7F7F7" stroke="#999999" stroke-width="1"/>
+  <text x="53" y="160" font-size="10.5" fill="#333" text-anchor="middle" font-weight="600">서버가</text>
+  <text x="53" y="175" font-size="10.5" fill="#333" text-anchor="middle" font-weight="600">보관하는 것</text>
+  <rect x="104" y="134" width="162" height="58" rx="6" fill="#FFFFFF" stroke="#4C7FE0" stroke-width="1"/>
+  <text x="185.0" y="159" font-size="11" fill="#26508F" text-anchor="middle" font-weight="600">세션 저장소</text>
+  <text x="185.0" y="177" font-size="10" fill="#555" text-anchor="middle">A1B2 → kim, ROLE_USER</text>
+  <rect x="272" y="134" width="160" height="58" rx="6" fill="#FFFFFF" stroke="#D06A86" stroke-width="1"/>
+  <text x="352.0" y="159" font-size="11" fill="#9E3A57" text-anchor="middle" font-weight="600">서명 검증용 키</text>
+  <text x="352.0" y="177" font-size="10" fill="#555" text-anchor="middle">사용자별 기록 없음</text>
+  <rect x="8" y="200" width="90" height="58" rx="6" fill="#F7F7F7" stroke="#999999" stroke-width="1"/>
+  <text x="53" y="226" font-size="10.5" fill="#333" text-anchor="middle" font-weight="600">다음 요청에</text>
+  <text x="53" y="241" font-size="10.5" fill="#333" text-anchor="middle" font-weight="600">보내는 것</text>
+  <rect x="104" y="200" width="162" height="58" rx="6" fill="#FFFFFF" stroke="#4C7FE0" stroke-width="1"/>
+  <text x="185.0" y="225" font-size="9" fill="#26508F" text-anchor="middle" font-family="Menlo, Consolas, monospace">Cookie: JSESSIONID=A1B2</text>
+  <text x="185.0" y="243" font-size="10" fill="#555" text-anchor="middle">브라우저가 자동으로 첨부</text>
+  <rect x="272" y="200" width="160" height="58" rx="6" fill="#FFFFFF" stroke="#D06A86" stroke-width="1"/>
+  <text x="352.0" y="225" font-size="9" fill="#9E3A57" text-anchor="middle" font-family="Menlo, Consolas, monospace">Authorization: Bearer eyJ...</text>
+  <text x="352.0" y="243" font-size="10" fill="#555" text-anchor="middle">클라이언트 코드가 첨부</text>
+  <rect x="8" y="266" width="90" height="58" rx="6" fill="#F7F7F7" stroke="#999999" stroke-width="1"/>
+  <text x="53" y="292" font-size="10.5" fill="#333" text-anchor="middle" font-weight="600">사용자를</text>
+  <text x="53" y="307" font-size="10.5" fill="#333" text-anchor="middle" font-weight="600">확인하는 방법</text>
+  <rect x="104" y="266" width="162" height="58" rx="6" fill="#FFFFFF" stroke="#4C7FE0" stroke-width="1"/>
+  <text x="185.0" y="291" font-size="11" fill="#26508F" text-anchor="middle" font-weight="600">세션 저장소에서 A1B2 조회</text>
+  <text x="185.0" y="309" font-size="10" fill="#555" text-anchor="middle">요청마다 저장소 접근</text>
+  <rect x="272" y="266" width="160" height="58" rx="6" fill="#FFFFFF" stroke="#D06A86" stroke-width="1"/>
+  <text x="352.0" y="291" font-size="11" fill="#9E3A57" text-anchor="middle" font-weight="600">서명과 만료 시각 검증</text>
+  <text x="352.0" y="309" font-size="10" fill="#555" text-anchor="middle">저장소 접근 없음</text>
+</svg>

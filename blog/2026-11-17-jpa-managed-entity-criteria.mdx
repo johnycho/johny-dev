@@ -32,7 +32,7 @@ JPA에서는 엔티티를 조회한 뒤 필드만 변경하면 커밋 시점에 
 
 | 상태 | 설명 | 들어가는 방법 |
 |---|---|---|
-| 비영속(new/transient) | `new`로 만들었을 뿐, 컨텍스트와 무관 | `new Order()` |
+| 비영속(new/transient) | `new`로 만들었을 뿐, 컨텍스트와 무관 | `new`로 만든 `Order` 객체 |
 | 영속(managed) | 컨텍스트가 관리 | `persist`, 조회 결과, `merge`의 반환값 |
 | 준영속(detached) | 한때 영속이었지만 지금은 관리되지 않음 | `detach`, `clear`, `close`, 트랜잭션 종료 |
 | 삭제(removed) | 삭제 예정 | `remove` |

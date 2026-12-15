@@ -1,0 +1,834 @@
+---
+slug: spring-security-session-auth
+title: "스프링 시큐리티의 인증과 인가 - 세션"
+authors: [ johnycho ]
+tags: [ spring ]
+date: 2026-12-15T09:30:00+09:00
+description: "스프링 시큐리티 7.2 기준으로 세션 방식의 로그인 유지 과정, 세션 고정 보호, 동시 세션 제어, 직접 만든 로그인 API의 saveContext, CSRF 보호, 인가 규칙, 여러 서버 구성과 로그아웃을 코드와 그림으로 정리합니다."
+---
+
+<!-- truncate -->
+
+로그인 기능을 만들 때 먼저 정해야 하는 것은 "로그인에 성공한 사용자를 다음 요청에서 어떻게 다시 확인할 것인가"입니다. HTTP 요청은 서로 이어져 있지 않아서, 서버는 요청마다 누가 보낸 것인지 새로 확인해야 합니다. 스프링 시큐리티가 기본으로 사용하는 방법이 **세션 방식**입니다.
+
+이 글은 회원 `kim`(권한 `ROLE_USER`)이 로그인한 뒤 주문 목록(`GET /orders`)을 조회하는 요청을 예시로, 세션 방식의 인증과 인가를 로그인부터 로그아웃까지 순서대로 설명합니다. 이 글은 다음 순서로 살펴봅니다.
+
+1. [전체 흐름](#1-전체-흐름)
+2. [로그인 요청의 인증](#2-로그인-요청의-인증)
+3. [다음 요청의 인증](#3-다음-요청의-인증)
+4. [인가](#4-인가)
+5. [로그아웃](#5-로그아웃)
+6. [추가로 정할 것](#6-추가로-정할-것)
+7. [실무 적용 예시](#7-실무-적용-예시)
+
+코드와 동작 설명은 스프링 시큐리티 7.2 공식 문서를 근거로 했습니다. 필터 체인, `AuthenticationManager`, `SecurityContextHolder`가 무엇인지는 [스프링 시큐리티의 동작 구조를 설명한 글](/blog/spring-security-architecture)에 있으므로, 이 글에서는 해당 섹션으로 링크합니다.
+
+용어 두 개를 먼저 정의합니다.
+
+- **인증(Authentication)**: 요청을 보낸 사람이 누구인지 확인하는 일입니다. 아이디와 비밀번호 확인, 세션 조회가 여기에 속합니다.
+- **인가(Authorization)**: 확인된 사용자가 그 요청을 실행할 권한이 있는지 판단하는 일입니다. "관리자만 `/admin`에 접근할 수 있다"가 인가 규칙입니다.
+
+## 1. 전체 흐름
+
+세션 방식에서 서버는 로그인에 성공한 사용자의 인증 결과를 자기 쪽 저장소(세션)에 보관하고, 브라우저에는 그 저장 위치를 찾는 번호표(세션 ID)만 돌려줍니다. 세션 ID 자체에는 아무 정보가 없습니다. 브라우저가 다음 요청에 세션 ID를 보내면 서버가 저장소에서 인증 결과를 조회합니다.
+
+<mark>세션 방식은 인증 결과를 서버가 보관하고, 브라우저에는 그 위치를 찾는 세션 ID만 전달합니다.</mark>
+
+요청은 두 종류로 나뉩니다. 로그인 요청에서는 인증을 하고 권한 목록을 준비해 세션에 저장합니다. 이후 요청에서는 세션에서 인증 결과를 조회한 뒤 인가를 판단합니다. 다음 그림은 이 흐름을 한 장으로 나타낸 것입니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="318" viewBox="0 0 440 318" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="318" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" font-size="13" fill="#222" text-anchor="middle" font-weight="bold">세션 방식의 인증과 인가 흐름 (화살표 = 실행 순서)</text>
+  <rect x="8" y="34" width="424" height="112" rx="8" fill="#F7F7F7" stroke="#999999"/>
+  <circle cx="24" cy="51" r="8" fill="#4C7FE0"/>
+  <text x="24" y="54.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">1</text>
+  <text x="38" y="55" font-size="11.5" fill="#222" text-anchor="start" font-weight="bold">로그인 요청: POST /login</text>
+  <rect x="16" y="66" width="128" height="70" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="80.0" y="97.8" font-size="10" fill="#2E6B2E" text-anchor="middle" font-weight="bold">인증</text>
+  <text x="80.0" y="111.2" font-size="9.5" fill="#555" text-anchor="middle">아이디, 비밀번호 확인</text>
+  <line x1="145" y1="101" x2="155" y2="101" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="156" y="66" width="128" height="70" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="220.0" y="91.0" font-size="10" fill="#2E6B2E" text-anchor="middle" font-weight="bold">권한 목록 준비</text>
+  <text x="220.0" y="104.5" font-size="9.5" fill="#555" text-anchor="middle">인증 결과에 ROLE_USER</text>
+  <text x="220.0" y="118.0" font-size="9.5" fill="#555" text-anchor="middle">포함</text>
+  <line x1="285" y1="101" x2="295" y2="101" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="296" y="66" width="128" height="70" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="360.0" y="97.8" font-size="10" fill="#26508F" text-anchor="middle" font-weight="bold">세션에 저장</text>
+  <text x="360.0" y="111.2" font-size="9.5" fill="#555" text-anchor="middle">세션 ID 쿠키 응답</text>
+  <rect x="8" y="154" width="424" height="112" rx="8" fill="#F7F7F7" stroke="#999999"/>
+  <circle cx="24" cy="171" r="8" fill="#4C7FE0"/>
+  <text x="24" y="174.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">2</text>
+  <text x="38" y="175" font-size="11.5" fill="#222" text-anchor="start" font-weight="bold">이후 요청: GET /orders + 세션 쿠키</text>
+  <rect x="16" y="186" width="128" height="70" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="80.0" y="211.0" font-size="10" fill="#26508F" text-anchor="middle" font-weight="bold">인증 결과 조회</text>
+  <text x="80.0" y="224.5" font-size="9.5" fill="#555" text-anchor="middle">세션에서 조회</text>
+  <text x="80.0" y="238.0" font-size="9.5" fill="#555" text-anchor="middle">(비밀번호 확인 없음)</text>
+  <line x1="145" y1="221" x2="155" y2="221" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="156" y="186" width="128" height="70" rx="6" fill="#FCE4EC" stroke="#D06A86"/>
+  <text x="220.0" y="211.0" font-size="10" fill="#9E3A57" text-anchor="middle" font-weight="bold">인가</text>
+  <text x="220.0" y="224.5" font-size="9.5" fill="#555" text-anchor="middle">권한 목록과</text>
+  <text x="220.0" y="238.0" font-size="9.5" fill="#555" text-anchor="middle">규칙을 비교</text>
+  <line x1="285" y1="221" x2="295" y2="221" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="296" y="186" width="128" height="70" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="360.0" y="217.5" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">허용: 컨트롤러 실행</text>
+  <text x="360.0" y="231.5" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">거부: 401 또는 403</text>
+  <rect x="8" y="276" width="424" height="32" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220.0" y="295.5" font-size="10" fill="#333333" text-anchor="middle">인증 결과를 서버의 세션에 저장하고, 이후 요청은 세션에서 조회합니다</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/security-auth-session-overview.svg" alt="로그인 요청에서 아이디와 비밀번호를 확인하고 권한 목록을 인증 결과에 포함해 세션에 저장하고, 이후 요청에서 세션의 인증 결과를 조회한 뒤 권한 목록과 규칙을 비교해 허용하거나 401 또는 403으로 거부하는 흐름" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+그림의 상자를 순서대로 정리하면 다음과 같습니다.
+
+| 요청 | 그림의 상자 | 구분 | 설명하는 곳 |
+|---|---|---|---|
+| 로그인 요청 | 인증, 권한 목록 준비, 세션에 저장 | 인증 | [2번 섹션](#2-로그인-요청의-인증) |
+| 이후 요청 | 인증 결과 조회 | 인증 | [3번 섹션](#3-다음-요청의-인증) |
+| 이후 요청 | 인가, 허용 또는 거부 | 인가 | [4번 섹션](#4-인가) |
+
+## 2. 로그인 요청의 인증
+
+스프링 시큐리티는 설정을 따로 하지 않으면 세션 방식으로 동작합니다. 다음 그림은 폼 로그인(`formLogin`)을 사용할 때 로그인 요청(①\~④)과 그다음 요청(⑤\~⑦)이 처리되는 순서입니다. 이 섹션은 ①\~④를 설명합니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="450" viewBox="0 0 440 450" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="450" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" font-size="13" fill="#222" text-anchor="middle" font-weight="600">세션 방식의 로그인과 다음 요청</text>
+  <line x1="66" y1="64" x2="66" y2="416" stroke="#BBBBBB" stroke-width="1" stroke-dasharray="4 4"/>
+  <rect x="8" y="36" width="116" height="28" rx="6" fill="#F7F7F7" stroke="#999999" stroke-width="1.2"/>
+  <text x="66" y="54" font-size="11" fill="#333333" text-anchor="middle" font-weight="600">브라우저</text>
+  <line x1="220" y1="64" x2="220" y2="416" stroke="#BBBBBB" stroke-width="1" stroke-dasharray="4 4"/>
+  <rect x="162" y="36" width="116" height="28" rx="6" fill="#EEF3FB" stroke="#4C7FE0" stroke-width="1.2"/>
+  <text x="220" y="54" font-size="11" fill="#26508F" text-anchor="middle" font-weight="600">스프링 시큐리티</text>
+  <line x1="374" y1="64" x2="374" y2="416" stroke="#BBBBBB" stroke-width="1" stroke-dasharray="4 4"/>
+  <rect x="316" y="36" width="116" height="28" rx="6" fill="#FFF3E0" stroke="#E8C98F" stroke-width="1.2"/>
+  <text x="374" y="54" font-size="11" fill="#222222" text-anchor="middle" font-weight="600">세션 저장소</text>
+  <text x="143.0" y="76" font-size="10" fill="#333" text-anchor="middle">① POST /login</text>
+  <text x="143.0" y="88" font-size="10" fill="#333" text-anchor="middle">아이디, 비밀번호</text>
+  <polyline points="69,94 217,94" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="144" y="116" width="152" height="36" rx="5" fill="#FFFBEA" stroke="#E0A000" stroke-width="1.2"/>
+  <text x="220" y="130" font-size="10" fill="#333" text-anchor="middle">② 인증 성공</text>
+  <text x="220" y="143" font-size="10" fill="#333" text-anchor="middle">세션 ID를 새 값으로 변경</text>
+  <text x="297.0" y="174" font-size="10" fill="#333" text-anchor="middle">③ SecurityContext 저장</text>
+  <text x="297.0" y="186" font-size="10" fill="#333" text-anchor="middle">세션 ID: A1B2</text>
+  <polyline points="223,192 371,192" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <text x="143.0" y="220" font-size="10" fill="#333" text-anchor="middle">④ Set-Cookie:</text>
+  <text x="143.0" y="232" font-size="10" fill="#333" text-anchor="middle">JSESSIONID=A1B2</text>
+  <polyline points="217,238 69,238" fill="none" stroke="#666" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#ah)"/>
+  <line x1="12" y1="266" x2="428" y2="266" stroke="#E0A000" stroke-width="1" stroke-dasharray="5 4"/>
+  <rect x="12" y="256" width="66" height="18" rx="4" fill="#FFFBEA" stroke="#E0A000" stroke-width="1"/>
+  <text x="20" y="269" font-size="9.5" fill="#7A5A00" text-anchor="start">다음 요청</text>
+  <text x="143.0" y="292" font-size="10" fill="#333" text-anchor="middle">⑤ GET /orders</text>
+  <text x="143.0" y="304" font-size="10" fill="#333" text-anchor="middle">Cookie: JSESSIONID=A1B2</text>
+  <polyline points="69,310 217,310" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <text x="297.0" y="338" font-size="10" fill="#333" text-anchor="middle">⑥ A1B2로</text>
+  <text x="297.0" y="350" font-size="10" fill="#333" text-anchor="middle">SecurityContext 조회</text>
+  <polyline points="223,356 371,356" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <text x="143.0" y="384" font-size="10" fill="#333" text-anchor="middle">⑦ 인가 통과 뒤 200 응답</text>
+  <polyline points="217,390 69,390" fill="none" stroke="#666" stroke-width="1.3" stroke-dasharray="5 3" marker-end="url(#ah)"/>
+  <text x="220" y="438" font-size="9.5" fill="#888" text-anchor="middle">실선 = 요청과 호출, 점선 = 응답. 위에서 아래로 실행 순서입니다.</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/security-auth-session-flow.svg" alt="브라우저, 스프링 시큐리티, 세션 저장소 사이에서 로그인 요청과 다음 주문 조회 요청이 처리되는 일곱 단계 시퀀스" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+그림의 번호를 순서대로 설명하면 다음과 같습니다.
+
+| 번호 | 처리 내용 | 담당하는 구성 요소 |
+|---|---|---|
+| ① | 브라우저가 아이디와 비밀번호를 `POST /login`으로 보냅니다 | `UsernamePasswordAuthenticationFilter` |
+| ② | 인증에 성공하면 [세션 ID를 새 값으로 변경](#세션-고정-보호)합니다 | `SessionAuthenticationStrategy` |
+| ③ | 인증 결과가 들어 있는 `SecurityContext`를 세션에 저장합니다 | `HttpSessionSecurityContextRepository` |
+| ④ | 새 세션 ID를 `JSESSIONID` 쿠키로 응답합니다 | 서블릿 컨테이너 |
+| ⑤ | 브라우저가 다음 요청에 쿠키를 자동으로 첨부합니다 | 브라우저 |
+| ⑥ | 쿠키의 세션 ID로 `SecurityContext`를 조회합니다 | `SecurityContextHolderFilter` |
+| ⑦ | 인가 검사를 통과하면 컨트롤러가 실행되고 응답합니다 | `AuthorizationFilter` |
+
+①의 인증 과정(`AuthenticationManager`가 `UserDetailsService`와 `PasswordEncoder`로 비밀번호를 확인하는 과정)은 [동작 구조 글의 인증 처리 구조 섹션](/blog/spring-security-architecture#4-인증-처리-구조)에서, ⑥의 `SecurityContext` 조회는 [SecurityContext 섹션](/blog/spring-security-architecture#5-인증-결과를-보관하는-securitycontext)에서 설명했습니다.
+
+### 폼 로그인 설정
+
+**설정 1. 세션 방식의 `SecurityFilterChain`**
+
+폼 로그인, [세션 고정 보호](#세션-고정-보호), [동시 세션 제어](#동시-세션-제어), [로그아웃](#5-로그아웃)을 사용하는 설정입니다.
+
+```java
+@Bean
+SecurityFilterChain sessionChain(HttpSecurity http) throws Exception {
+    http.authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
+        .formLogin(Customizer.withDefaults())
+        .sessionManagement(session -> session.sessionFixation(fixation -> fixation.changeSessionId())
+                                             .maximumSessions(1))
+        .logout(Customizer.withDefaults());
+    return http.build();
+}
+```
+
+`formLogin` 한 줄이 로그인 페이지, 로그인 요청 처리, 세션 저장을 모두 설정합니다. `sessionFixation`과 `maximumSessions`는 [6번 섹션](#6-추가로-정할-것)에서 설명합니다.
+
+### 권한이 설정되는 위치
+
+로그인할 때 하는 일은 인증이고, 인증 결과에 권한 목록을 함께 넣는 것까지입니다. <mark>로그인 때는 권한 목록을 준비하기만 하고, 요청을 허용할지 판단하는 인가는 이후 요청마다 따로 실행됩니다.</mark> 출입증에 비유하면 로그인은 출입증을 발급하면서 "일반 직원"이라고 적는 일이고, 인가는 문 앞에서 출입증을 확인해 통과시킬지 정하는 일입니다.
+
+권한은 로그인할 때 `UserDetailsService`가 반환하는 `UserDetails`에서 정해집니다. 순서는 다음과 같습니다.
+
+1. `UserDetailsService.loadUserByUsername()`이 회원 정보를 조회해 `UserDetails`를 만들면서 권한을 넣습니다.
+2. `DaoAuthenticationProvider`가 비밀번호를 확인한 뒤, `UserDetails`의 권한을 인증된 `Authentication`에 복사합니다([동작 구조 글의 인증 처리 구조 섹션](/blog/spring-security-architecture#4-인증-처리-구조)).
+3. `Authentication`이 `SecurityContext`에 들어가 세션에 저장됩니다. 이후 요청에서는 세션에서 조회한 권한을 그대로 사용하고, `UserDetailsService`를 다시 호출하지 않습니다.
+
+다음 그림은 `kim`의 권한 값이 회원 테이블에서 인가 판단까지 전달되는 경로입니다. 1\~4번은 로그인 요청에서, 5\~6번은 이후 요청에서 실행됩니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="410" viewBox="0 0 440 410" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="410" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" font-size="13" fill="#222" text-anchor="middle" font-weight="bold">권한 값이 전달되는 경로 (화살표 = 실행 순서)</text>
+  <rect x="8" y="34" width="424" height="224" rx="8" fill="#F7F7F7" stroke="#999999" stroke-dasharray="5 4"/>
+  <text x="20" y="50" font-size="10.5" fill="#555" text-anchor="start" font-weight="bold">로그인 요청 (인증)</text>
+  <rect x="16" y="58" width="408" height="38" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <circle cx="32" cy="77" r="8" fill="#4C7FE0"/>
+  <text x="32" y="80.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">1</text>
+  <text x="48" y="81" font-size="10" fill="#222" text-anchor="start" font-weight="bold">회원 테이블</text>
+  <text x="416" y="81" font-size="9.5" fill="#555" text-anchor="end">role = USER</text>
+  <line x1="220" y1="96" x2="220" y2="107" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="16" y="108" width="408" height="38" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <circle cx="32" cy="127" r="8" fill="#4C7FE0"/>
+  <text x="32" y="130.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">2</text>
+  <text x="48" y="131" font-size="10" fill="#222" text-anchor="start" font-weight="bold">UserDetailsService</text>
+  <text x="416" y="131" font-size="9.5" fill="#555" text-anchor="end">UserDetails 권한: ROLE_USER</text>
+  <line x1="220" y1="146" x2="220" y2="157" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="16" y="158" width="408" height="38" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <circle cx="32" cy="177" r="8" fill="#4C7FE0"/>
+  <text x="32" y="180.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">3</text>
+  <text x="48" y="181" font-size="10" fill="#222" text-anchor="start" font-weight="bold">DaoAuthenticationProvider</text>
+  <text x="416" y="181" font-size="9.5" fill="#555" text-anchor="end">권한: ROLE_USER, FACTOR_PASSWORD</text>
+  <line x1="220" y1="196" x2="220" y2="207" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="16" y="208" width="408" height="38" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <circle cx="32" cy="227" r="8" fill="#4C7FE0"/>
+  <text x="32" y="230.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">4</text>
+  <text x="48" y="231" font-size="10" fill="#222" text-anchor="start" font-weight="bold">세션</text>
+  <text x="416" y="231" font-size="9.5" fill="#555" text-anchor="end">SecurityContext 저장</text>
+  <line x1="220" y1="258" x2="220" y2="269" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="8" y="270" width="424" height="124" rx="8" fill="#F7F7F7" stroke="#999999" stroke-dasharray="5 4"/>
+  <text x="20" y="286" font-size="10.5" fill="#555" text-anchor="start" font-weight="bold">이후 요청</text>
+  <rect x="16" y="294" width="408" height="38" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <circle cx="32" cy="313" r="8" fill="#4C7FE0"/>
+  <text x="32" y="316.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">5</text>
+  <text x="48" y="317" font-size="10" fill="#222" text-anchor="start" font-weight="bold">SecurityContextHolderFilter</text>
+  <text x="416" y="317" font-size="9.5" fill="#555" text-anchor="end">세션에서 조회: ROLE_USER</text>
+  <line x1="220" y1="332" x2="220" y2="343" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="16" y="344" width="408" height="38" rx="6" fill="#FCE4EC" stroke="#D06A86"/>
+  <circle cx="32" cy="363" r="8" fill="#4C7FE0"/>
+  <text x="32" y="366.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">6</text>
+  <text x="48" y="367" font-size="10" fill="#222" text-anchor="start" font-weight="bold">AuthorizationFilter</text>
+  <text x="416" y="367" font-size="9.5" fill="#555" text-anchor="end">규칙과 비교 (인가)</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/security-auth-session-authority.svg" alt="회원 테이블의 role 값이 UserDetailsService, DaoAuthenticationProvider를 거쳐 ROLE_USER 권한으로 세션에 저장되고, 이후 요청에서 SecurityContextHolderFilter가 세션에서 조회해 AuthorizationFilter가 규칙과 비교하는 경로" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+**코드. 회원의 역할을 권한으로 지정하는 `UserDetailsService`**
+
+```java
+@Service
+@RequiredArgsConstructor
+class MemberUserDetailsService implements UserDetailsService {
+
+    private final MemberRepository memberRepository;
+
+    @Override
+    public UserDetails loadUserByUsername(String username) {
+        Member member = memberRepository.findByLoginId(username)
+                                        .orElseThrow(() -> new UsernameNotFoundException(username));
+
+        return User.withUsername(member.getLoginId())
+                   .password(member.getPassword())
+                   .roles(member.getRole())   // "USER" → ROLE_USER, "ADMIN" → ROLE_ADMIN
+                   .build();
+    }
+}
+```
+
+`roles("USER")`는 `ROLE_` 접두사를 붙여 `ROLE_USER` 권한을 만듭니다. 접두사 없이 이름을 그대로 사용하려면 `authorities("ORDER_READ")`처럼 `authorities`를 사용합니다.
+
+**내부 코드. `UserDetails`의 권한을 `Authentication`에 넣는 부분(스프링 시큐리티 7.2.0)**
+
+권한을 인증 결과에 넣는 코드는 직접 작성하지 않습니다. `DaoAuthenticationProvider`의 상위 클래스가 비밀번호 확인을 마친 뒤 다음 메서드에서 처리합니다.
+
+```java
+// AbstractUserDetailsAuthenticationProvider
+protected Authentication createSuccessAuthentication(Object principal, Authentication authentication,
+        UserDetails user) {
+    ...
+    Collection<GrantedAuthority> authorities = new LinkedHashSet<>(
+            this.authoritiesMapper.mapAuthorities(user.getAuthorities()));
+    authorities.add(FactorGrantedAuthority.fromAuthority(AUTHORITY));
+    UsernamePasswordAuthenticationToken result = UsernamePasswordAuthenticationToken.authenticated(principal,
+            authentication.getCredentials(), authorities);
+    ...
+    return result;
+}
+```
+
+→ `user.getAuthorities()`가 위 `UserDetailsService`가 넣은 권한(`ROLE_USER`)입니다. 이 목록에 비밀번호로 인증했다는 표시(`FACTOR_PASSWORD`)를 추가해 인증된 `UsernamePasswordAuthenticationToken`을 만듭니다. 여기에는 규칙과 비교하는 코드가 없고, 권한 목록을 복사하기만 합니다.
+
+출처: [AbstractUserDetailsAuthenticationProvider.java](https://github.com/spring-projects/spring-security/blob/7.2.0/core/src/main/java/org/springframework/security/authentication/dao/AbstractUserDetailsAuthenticationProvider.java)
+
+이후 요청에서는 `UserDetailsService`를 다시 호출하지 않고 세션에 저장된 권한을 사용하기 때문에 확인할 점이 있습니다. 로그인한 뒤 회원 테이블에서 `kim`의 역할을 `ADMIN`으로 변경해도, 세션에 저장된 권한은 로그인 시점의 `ROLE_USER` 그대로입니다. 변경한 권한은 다시 로그인하거나 해당 세션을 만료시킨 뒤에 반영됩니다.
+
+### 인증 결과를 세션에 저장
+
+인증에 성공하면 `formLogin`의 필터가 그림의 ②\~④를 처리합니다. [세션 ID를 새 값으로 변경](#세션-고정-보호)하고, `Authentication`(사용자 정보와 권한 목록)이 들어 있는 `SecurityContext`를 세션에 저장한 뒤, 세션 ID를 `JSESSIONID` 쿠키로 응답합니다. 로그인 요청의 처리는 여기서 끝나고, 인가 판단은 아직 실행되지 않았습니다.
+
+## 3. 다음 요청의 인증
+
+로그인한 뒤의 요청(`GET /orders`)에는 아이디와 비밀번호가 없습니다. 브라우저가 자동으로 첨부한 `JSESSIONID` 쿠키만 있습니다([2번 섹션 그림](#2-로그인-요청의-인증)의 ⑤). `SecurityContextHolderFilter`가 쿠키의 세션 ID로 세션을 찾아 저장해 둔 `SecurityContext`를 조회하고 `SecurityContextHolder`에 넣습니다(그림의 ⑥).
+
+<mark>이후 요청의 인증은 비밀번호를 다시 확인하는 것이 아니라, 로그인 때 저장한 인증 결과를 세션에서 조회하는 것입니다.</mark> `UserDetailsService`도 다시 호출하지 않으므로 회원 테이블 조회가 발생하지 않습니다.
+
+| 요청의 상태 | `SecurityContextHolder`에 들어가는 값 | 이후 처리 |
+|---|---|---|
+| 유효한 세션 ID 쿠키가 있음 | 로그인 때 저장한 `Authentication`(`kim`, `ROLE_USER`) | 인가 판단으로 진행합니다 |
+| 쿠키가 없거나 세션이 만료됨 | [익명 사용자](/blog/spring-security-architecture#3-기본-필터의-순서와-역할) | 인가에서 거부되어 [로그인 페이지로 이동](#401과-403)합니다 |
+
+`SecurityContext`를 조회하는 구조는 [동작 구조 글의 SecurityContext 섹션](/blog/spring-security-architecture#5-인증-결과를-보관하는-securitycontext)에서 설명했습니다.
+
+## 4. 인가
+
+[3번 섹션](#3-다음-요청의-인증)의 조회가 끝나면 `SecurityContextHolder`에 `kim`의 `Authentication`(권한 `ROLE_USER`)이 들어 있습니다. 세션 방식에서 이 권한 목록은 로그인할 때 `UserDetailsService`가 조회한 것을 세션에 저장해 둔 값입니다([2번 섹션](#권한이-설정되는-위치)). 인가를 담당하는 `AuthorizationFilter`는 이 권한 목록과 규칙을 비교합니다([동작 구조 글의 인가 처리 구조 섹션](/blog/spring-security-architecture#6-인가-처리-구조)).
+
+### URL 규칙
+
+**설정 2. URL 인가 규칙**
+
+```java
+http.authorizeHttpRequests(auth -> auth.requestMatchers("/login", "/css/**").permitAll()
+                                       .requestMatchers("/admin/**").hasRole("ADMIN")
+                                       .anyRequest().authenticated());
+```
+
+다음 그림은 `ROLE_USER` 권한을 가진 `kim`이 `GET /admin/orders`를 요청했을 때 설정 2의 규칙이 적용되는 순서입니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="372" viewBox="0 0 440 372" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="372" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" font-size="13" fill="#222" text-anchor="middle" font-weight="bold">인가 규칙은 위에서부터 비교해 처음 맞은 하나만 적용</text>
+  <rect x="40" y="34" width="360" height="44" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="220.0" y="52.8" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">요청: GET /admin/orders</text>
+  <text x="220.0" y="66.2" font-size="9.5" fill="#555" text-anchor="middle">현재 사용자의 권한: ROLE_USER</text>
+  <line x1="220" y1="78" x2="220" y2="96" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="12" y="98" width="416" height="170" rx="8" fill="#F7F7F7" stroke="#999999" stroke-dasharray="5 4"/>
+  <text x="24" y="115" font-size="10.5" fill="#555" text-anchor="start" font-weight="bold">AuthorizationFilter가 확인하는 규칙 (작성한 순서)</text>
+  <rect x="24" y="124" width="392" height="42" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <circle cx="40" cy="145" r="8" fill="#666"/>
+  <text x="40" y="148.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">1</text>
+  <text x="56" y="141" font-size="10" fill="#222" text-anchor="start" font-weight="bold">/login, /css/ 아래 경로</text>
+  <text x="56" y="156" font-size="9.5" fill="#555" text-anchor="start">permitAll()</text>
+  <text x="408" y="149" font-size="9.5" fill="#555" text-anchor="end">경로가 다름, 다음 규칙으로</text>
+  <rect x="24" y="170" width="392" height="42" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <circle cx="40" cy="191" r="8" fill="#D9822B"/>
+  <text x="40" y="194.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">2</text>
+  <text x="56" y="187" font-size="10" fill="#222" text-anchor="start" font-weight="bold">/admin/ 아래 경로</text>
+  <text x="56" y="202" font-size="9.5" fill="#555" text-anchor="start">hasRole("ADMIN")</text>
+  <text x="408" y="195" font-size="9.5" fill="#8A4B00" text-anchor="end" font-weight="bold">경로가 맞음, 이 규칙 적용</text>
+  <rect x="24" y="216" width="392" height="42" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <circle cx="40" cy="237" r="8" fill="#666"/>
+  <text x="40" y="240.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">3</text>
+  <text x="56" y="233" font-size="10" fill="#222" text-anchor="start" font-weight="bold">anyRequest()</text>
+  <text x="56" y="248" font-size="9.5" fill="#555" text-anchor="start">authenticated()</text>
+  <text x="408" y="241" font-size="9.5" fill="#555" text-anchor="end">확인하지 않음</text>
+  <line x1="220" y1="268" x2="220" y2="286" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="40" y="288" width="360" height="36" rx="6" fill="#FCE4EC" stroke="#D06A86"/>
+  <text x="220.0" y="309.5" font-size="10" fill="#9E3A57" text-anchor="middle" font-weight="bold">ROLE_ADMIN 권한이 없음 → AccessDeniedException</text>
+  <line x1="220" y1="324" x2="220" y2="340" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <text x="220" y="356" font-size="10.5" fill="#555" text-anchor="middle">ExceptionTranslationFilter가 받아 403으로 응답</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/spring-security-authorization.svg" alt="ROLE_USER 권한을 가진 사용자의 GET /admin/orders 요청을 permitAll, hasRole ADMIN, authenticated 규칙에 작성한 순서대로 비교해 두 번째 규칙이 적용되고 ROLE_ADMIN이 없어 403으로 응답하는 흐름" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+규칙을 읽을 때 알아야 할 점은 두 가지입니다.
+
+- **위에서부터 비교해 먼저 맞은 규칙 하나만 적용합니다.** `GET /admin/orders` 요청은 둘째 줄에 맞으므로 `ADMIN` 역할이 필요하고, 셋째 줄은 비교하지 않습니다. 그래서 범위가 좁은 규칙을 위에, `anyRequest()`를 마지막에 배치합니다.
+- **`hasRole("ADMIN")`은 권한 이름 `ROLE_ADMIN`을 찾습니다.** `hasRole`은 `ROLE_` 접두사를 붙여 `hasAuthority`를 호출하는 축약입니다.
+
+<mark>권한을 저장하는 쪽([`UserDetailsService`가 반환하는 권한 이름](#권한이-설정되는-위치))과 규칙이 찾는 이름이 같아야 합니다.</mark> `UserDetailsService`가 `ADMIN`이라는 이름으로 권한을 반환하면 `hasRole("ADMIN")`이 찾는 `ROLE_ADMIN`과 달라서, 로그인은 성공하는데 인가에서 항상 거부됩니다.
+
+### 메서드 규칙
+
+URL로 표현하기 어려운 조건은 메서드에 붙입니다. "자기 주문만 조회할 수 있다"처럼 요청 값과 로그인한 사용자를 비교하는 규칙이 대표적입니다.
+
+**설정 3. 메서드 보안 활성화**
+
+스프링 부트의 시큐리티 스타터는 메서드 보안을 기본으로 활성화하지 않으므로, 설정 클래스에 애너테이션을 직접 붙입니다.
+
+```java
+@Configuration
+@EnableMethodSecurity
+class MethodSecurityConfig {
+}
+```
+
+**코드 1. 메서드에 붙인 인가 규칙**
+
+```java
+@Service
+class OrderService {
+
+    // 로그인한 사용자 이름과 조회 대상 회원이 같을 때만 실행
+    @PreAuthorize("#memberId == authentication.name")
+    List<Order> findOrders(String memberId) { ... }
+
+    // ADMIN 역할이 있을 때만 실행
+    @PreAuthorize("hasRole('ADMIN')")
+    void cancelOrder(Long orderId) { ... }
+}
+```
+
+`authentication.name`은 로그인 아이디(`kim`)입니다. 메서드 보안은 스프링 AOP로 구현돼 있어서, 메서드가 실행되기 전에 규칙을 검사하고 통과하지 못하면 `AccessDeniedException`을 던집니다.
+
+### 401과 403
+
+요청이 거부될 때 응답은 "인증된 사용자인가"에 따라 정해집니다. 다음 그림은 그 판단 순서입니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="372" viewBox="0 0 440 372" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="372" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" font-size="13" fill="#222" text-anchor="middle" font-weight="600">요청이 거부될 때 401과 403을 정하는 기준</text>
+  <rect x="16" y="44" width="234" height="50" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-width="1.2"/>
+  <text x="133.0" y="65.5" font-size="11" fill="#333333" text-anchor="middle" font-weight="600">URL 규칙을 통과하는가?</text>
+  <text x="133.0" y="80.5" font-size="10" fill="#555" text-anchor="middle">authorizeHttpRequests</text>
+  <rect x="16" y="136" width="234" height="50" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-width="1.2"/>
+  <text x="133.0" y="157.5" font-size="11" fill="#333333" text-anchor="middle" font-weight="600">메서드 규칙을 통과하는가?</text>
+  <text x="133.0" y="172.5" font-size="10" fill="#555" text-anchor="middle">@PreAuthorize</text>
+  <rect x="16" y="228" width="234" height="44" rx="6" fill="#E9F2E9" stroke="#8FBF8F" stroke-width="1.2"/>
+  <text x="133.0" y="254.0" font-size="11" fill="#2E6B2E" text-anchor="middle" font-weight="600">컨트롤러, 서비스 실행</text>
+  <polyline points="133,94 133,136" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <text x="145" y="119" font-size="11" fill="#333" text-anchor="middle" font-weight="600">Y</text>
+  <polyline points="133,186 133,228" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <text x="145" y="211" font-size="11" fill="#333" text-anchor="middle" font-weight="600">Y</text>
+  <rect x="286" y="214" width="146" height="50" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-width="1.2"/>
+  <text x="359.0" y="243.0" font-size="11" fill="#333333" text-anchor="middle" font-weight="600">인증된 사용자인가?</text>
+  <polyline points="250,69 400,69 400,214" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <text x="266" y="63" font-size="11" fill="#333" text-anchor="middle" font-weight="600">N</text>
+  <polyline points="250,161 330,161 330,214" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <text x="266" y="155" font-size="11" fill="#333" text-anchor="middle" font-weight="600">N</text>
+  <rect x="226" y="304" width="100" height="48" rx="6" fill="#FCE4EC" stroke="#D06A86" stroke-width="1.2"/>
+  <text x="276.0" y="324.5" font-size="11" fill="#9E3A57" text-anchor="middle" font-weight="600">401</text>
+  <text x="276.0" y="339.5" font-size="10" fill="#555" text-anchor="middle">인증 필요</text>
+  <rect x="338" y="304" width="94" height="48" rx="6" fill="#FCE4EC" stroke="#D06A86" stroke-width="1.2"/>
+  <text x="385.0" y="324.5" font-size="11" fill="#9E3A57" text-anchor="middle" font-weight="600">403</text>
+  <text x="385.0" y="339.5" font-size="10" fill="#555" text-anchor="middle">권한 부족</text>
+  <polyline points="306,264 306,304" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <text x="296" y="288" font-size="11" fill="#333" text-anchor="middle" font-weight="600">N</text>
+  <polyline points="400,264 400,304" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <text x="410" y="288" font-size="11" fill="#333" text-anchor="middle" font-weight="600">Y</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/security-auth-401-403.svg" alt="URL 규칙과 메서드 규칙을 통과하지 못한 요청이 인증 여부에 따라 401 또는 403으로 응답되는 판단 흐름" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+- **401(인증 필요)**: 인증 정보가 없습니다. 로그인하지 않았거나 세션이 만료된 경우입니다. `formLogin`을 사용하면 401로 응답하는 대신 로그인 페이지로 이동시킵니다.
+- **403(권한 부족)**: 인증은 됐지만 권한이 부족합니다. `ROLE_USER`인 `kim`이 `/admin/orders`를 요청한 경우입니다. 다시 로그인해도 결과가 같습니다.
+
+이 판단을 실행하는 `ExceptionTranslationFilter`의 동작은 [동작 구조 글의 예외 처리 섹션](/blog/spring-security-architecture#7-예외-처리와-401-403)에서 설명했습니다.
+
+## 5. 로그아웃
+
+[설정 1](#폼-로그인-설정)의 `logout`은 `POST /logout` 요청을 받으면 세션을 무효로 만들고 `SecurityContext`를 비웁니다. 세션이 삭제되면 브라우저에 남아 있는 `JSESSIONID`로는 더 이상 인증 정보를 찾을 수 없습니다. <mark>서버가 세션을 삭제한 시점부터 그 사용자는 로그아웃 상태입니다.</mark> 관리자가 특정 계정의 세션을 삭제해 강제로 로그아웃시키는 기능도 같은 원리로 구현합니다.
+
+## 6. 추가로 정할 것
+
+인증과 인가의 흐름은 [5번 섹션](#5-로그아웃)까지입니다. 이 섹션은 세션 방식을 사용할 때 함께 정해야 하는 보안, 운영 항목을 설명합니다.
+
+### 세션 고정 보호
+
+**세션 고정(session fixation)** 은 공격자가 자신이 아는 세션 ID를 피해자의 브라우저에 미리 넣어 두고, 피해자가 그 세션 ID로 로그인하면 같은 ID로 접속해 로그인 상태를 가로채는 공격입니다. 로그인 전후로 세션 ID가 같을 때만 성립합니다. 그래서 스프링 시큐리티는 로그인에 성공하면 세션 ID를 새 값으로 변경합니다([2번 섹션 그림](#2-로그인-요청의-인증)의 ②). 서블릿 3.1 이상 컨테이너에서는 `changeSessionId`가 기본값이므로 설정 1의 `sessionFixation` 줄은 생략해도 동작이 같습니다.
+
+다음 그림은 세션 ID를 변경하지 않는 경우와 변경하는 경우를 비교한 것입니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="294" viewBox="0 0 440 294" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="294" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" font-size="13" fill="#222" text-anchor="middle" font-weight="bold">세션 고정 공격과 세션 ID 변경 (화살표 = 실행 순서)</text>
+  <rect x="40" y="34" width="360" height="36" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="220.0" y="48.5" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">① 공격자가 자신이 아는 세션 ID X를</text>
+  <text x="220.0" y="62.5" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">피해자의 브라우저에 삽입</text>
+  <line x1="220" y1="70" x2="220" y2="81" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="40" y="82" width="360" height="36" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="220.0" y="103.5" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">② 피해자가 세션 ID X인 상태로 로그인</text>
+  <path d="M150,118 L112,132" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <path d="M290,118 L328,132" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="8" y="134" width="208" height="24" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="112.0" y="149.5" font-size="10" fill="#26508F" text-anchor="middle" font-weight="bold">세션 ID를 변경하지 않으면</text>
+  <rect x="224" y="134" width="208" height="24" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="328.0" y="149.5" font-size="10" fill="#222222" text-anchor="middle" font-weight="bold">세션 ID를 변경하면 (기본)</text>
+  <rect x="8" y="164" width="208" height="50" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="112.0" y="185.5" font-size="9.5" fill="#555" text-anchor="middle">세션 ID가 X 그대로</text>
+  <text x="112.0" y="199.0" font-size="9.5" fill="#555" text-anchor="middle">X가 로그인 상태가 됨</text>
+  <rect x="224" y="164" width="208" height="50" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="328.0" y="185.5" font-size="9.5" fill="#555" text-anchor="middle">세션 ID를 새 값 Y로 변경</text>
+  <text x="328.0" y="199.0" font-size="9.5" fill="#555" text-anchor="middle">X는 로그인되지 않은 세션</text>
+  <line x1="112" y1="214" x2="112" y2="221" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <line x1="328" y1="214" x2="328" y2="221" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="8" y="222" width="208" height="50" rx="6" fill="#FCE4EC" stroke="#D06A86"/>
+  <text x="112.0" y="243.8" font-size="10" fill="#9E3A57" text-anchor="middle" font-weight="bold">공격자가 X로 접속</text>
+  <text x="112.0" y="257.2" font-size="9.5" fill="#555" text-anchor="middle">피해자로 인식됨</text>
+  <rect x="224" y="222" width="208" height="50" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="328.0" y="243.8" font-size="10" fill="#2E6B2E" text-anchor="middle" font-weight="bold">공격자가 X로 접속</text>
+  <text x="328.0" y="257.2" font-size="9.5" fill="#555" text-anchor="middle">로그인 페이지로 이동</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/security-auth-session-fixation.svg" alt="공격자가 세션 ID X를 피해자 브라우저에 삽입하고 피해자가 로그인했을 때, 세션 ID를 변경하지 않으면 공격자가 X로 접속해 피해자로 인식되고, 변경하면 X는 로그인되지 않은 세션이라 로그인 페이지로 이동하는 비교" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+### 동시 세션 제어
+
+**동시 세션 제어**는 한 계정으로 동시에 유지할 수 있는 세션 수를 제한하는 기능입니다. 서버가 세션을 보관하므로 "이 계정의 세션이 지금 몇 개인가"를 셀 수 있습니다.
+
+다음 그림은 기기 A에서 로그인한 계정으로 기기 B에서 다시 로그인했을 때 두 설정의 결과를 비교한 것입니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="294" viewBox="0 0 440 294" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="294" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" font-size="13" fill="#222" text-anchor="middle" font-weight="bold">같은 계정으로 두 번째 로그인을 했을 때 (화살표 = 실행 순서)</text>
+  <rect x="40" y="34" width="360" height="36" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="220.0" y="55.5" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">① 기기 A에서 로그인: 세션 S1</text>
+  <line x1="220" y1="70" x2="220" y2="81" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="40" y="82" width="360" height="36" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="220.0" y="103.5" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">② 기기 B에서 같은 계정으로 로그인 시도</text>
+  <path d="M150,118 L112,132" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <path d="M290,118 L328,132" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="8" y="134" width="208" height="24" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="112.0" y="149.5" font-size="10" fill="#26508F" text-anchor="middle" font-weight="bold">maximumSessions(1)</text>
+  <rect x="224" y="134" width="208" height="24" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="328.0" y="149.5" font-size="10" fill="#222222" text-anchor="middle" font-weight="bold">+ maxSessionsPreventsLogin(true)</text>
+  <rect x="8" y="164" width="208" height="50" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="112.0" y="185.8" font-size="10" fill="#2E6B2E" text-anchor="middle" font-weight="bold">기기 B: 로그인 성공</text>
+  <text x="112.0" y="199.2" font-size="9.5" fill="#555" text-anchor="middle">세션 S2 생성</text>
+  <rect x="224" y="164" width="208" height="50" rx="6" fill="#FCE4EC" stroke="#D06A86"/>
+  <text x="328.0" y="192.5" font-size="10" fill="#9E3A57" text-anchor="middle" font-weight="bold">기기 B: 로그인 거부</text>
+  <line x1="112" y1="214" x2="112" y2="221" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <line x1="328" y1="214" x2="328" y2="221" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="8" y="222" width="208" height="50" rx="6" fill="#FCE4EC" stroke="#D06A86"/>
+  <text x="112.0" y="243.8" font-size="10" fill="#9E3A57" text-anchor="middle" font-weight="bold">기기 A: 세션 S1 무효</text>
+  <text x="112.0" y="257.2" font-size="9.5" fill="#555" text-anchor="middle">다음 요청에서 다시 로그인</text>
+  <rect x="224" y="222" width="208" height="50" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="328.0" y="250.5" font-size="10" fill="#2E6B2E" text-anchor="middle" font-weight="bold">기기 A: 세션 S1 유지</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/security-auth-session-concurrent.svg" alt="기기 A에서 로그인한 계정으로 기기 B에서 로그인을 시도했을 때 maximumSessions(1)은 기기 B가 성공하고 기기 A의 세션이 무효가 되며, maxSessionsPreventsLogin(true)를 추가하면 기기 B의 로그인이 거부되고 기기 A의 세션이 유지되는 비교" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+| 설정 | 두 번째 기기에서 로그인했을 때 |
+|---|---|
+| `maximumSessions(1)` | 두 번째 로그인이 성공하고, 먼저 로그인한 세션이 무효가 됩니다 |
+| `maximumSessions(1)`과 `maxSessionsPreventsLogin(true)` | 두 번째 로그인이 거부됩니다 |
+
+동시 세션 제어를 사용하려면 세션이 생성되고 삭제되는 시점을 스프링 시큐리티에 알려 주는 `HttpSessionEventPublisher`를 빈으로 등록해야 합니다. 직접 만든 `UserDetails` 클래스를 사용한다면 `equals()`와 `hashCode()`를 재정의해야 같은 사용자의 세션으로 집계됩니다.
+
+**설정 4. 세션 이벤트를 전달하는 빈**
+
+```java
+@Bean
+HttpSessionEventPublisher httpSessionEventPublisher() {
+    return new HttpSessionEventPublisher();
+}
+```
+
+### CSRF 보호를 기본으로 사용하는 이유
+
+세션 방식에서 브라우저는 요청마다 `JSESSIONID` 쿠키를 **자동으로** 첨부합니다. 사용자가 로그인한 상태로 다른 사이트를 열었고, 그 사이트의 페이지가 쇼핑몰 서버로 `POST /orders/1/cancel` 요청을 보내도록 만들어져 있다면, 브라우저는 이 요청에도 쿠키를 첨부합니다. 서버에서 보면 정상 로그인 사용자의 요청과 구분되지 않습니다. 이것이 CSRF(사이트 간 요청 위조) 공격이고, 공격 방식과 방어 방법은 [CSRF 위키 문서](/wiki/computer-science/cs-csrf)에 정리돼 있습니다.
+
+다음 그림은 이 요청이 서버에 도달했을 때 `CsrfFilter`가 판단하는 순서입니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="330" viewBox="0 0 440 330" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="330" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" font-size="13" fill="#222" text-anchor="middle" font-weight="bold">CSRF 공격 요청과 CSRF 토큰 확인 (화살표 = 실행 순서)</text>
+  <rect x="8" y="36" width="132" height="56" rx="6" fill="#FCE4EC" stroke="#D06A86"/>
+  <text x="74.0" y="54.0" font-size="10" fill="#9E3A57" text-anchor="middle" font-weight="bold">다른 사이트의 페이지</text>
+  <text x="74.0" y="67.5" font-size="9.5" fill="#555" text-anchor="middle">주문 취소 요청을</text>
+  <text x="74.0" y="81.0" font-size="9.5" fill="#555" text-anchor="middle">보내도록 작성됨</text>
+  <rect x="154" y="36" width="132" height="56" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="220.0" y="60.8" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">kim의 브라우저</text>
+  <text x="220.0" y="74.2" font-size="9.5" fill="#555" text-anchor="middle">쇼핑몰에 로그인한 상태</text>
+  <rect x="300" y="36" width="132" height="56" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="366.0" y="67.5" font-size="10" fill="#26508F" text-anchor="middle" font-weight="bold">쇼핑몰 서버</text>
+  <line x1="140" y1="64" x2="153" y2="64" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <line x1="286" y1="64" x2="299" y2="64" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="8" y="104" width="424" height="46" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="220.0" y="123.8" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">브라우저가 서버로 보내는 요청: POST /orders/1/cancel</text>
+  <text x="220.0" y="137.2" font-size="9.5" fill="#555" text-anchor="middle">JSESSIONID 쿠키: 자동으로 첨부됨 / CSRF 토큰: 없음</text>
+  <line x1="220" y1="150" x2="220" y2="166" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="8" y="168" width="424" height="44" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="220.0" y="193.5" font-size="10" fill="#222222" text-anchor="middle" font-weight="bold">CsrfFilter: 요청에 CSRF 토큰이 있는가?</text>
+  <path d="M112,212 L112,232" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <text x="120" y="226" font-size="11" fill="#222" text-anchor="start" font-weight="bold">N</text>
+  <path d="M328,212 L328,232" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <text x="336" y="226" font-size="11" fill="#222" text-anchor="start" font-weight="bold">Y</text>
+  <rect x="8" y="234" width="208" height="44" rx="6" fill="#FCE4EC" stroke="#D06A86"/>
+  <text x="112.0" y="252.8" font-size="10" fill="#9E3A57" text-anchor="middle" font-weight="bold">요청 거부 (403)</text>
+  <text x="112.0" y="266.2" font-size="9.5" fill="#555" text-anchor="middle">다른 사이트가 보낸 요청</text>
+  <rect x="224" y="234" width="208" height="44" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="328.0" y="252.8" font-size="10" fill="#2E6B2E" text-anchor="middle" font-weight="bold">다음 필터로 진행</text>
+  <text x="328.0" y="266.2" font-size="9.5" fill="#555" text-anchor="middle">쇼핑몰 화면이 보낸 요청</text>
+  <rect x="8" y="290" width="424" height="30" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220.0" y="308.5" font-size="10" fill="#333333" text-anchor="middle">CSRF 토큰은 서버가 발급하며 다른 사이트는 이 값을 읽을 수 없습니다</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/security-auth-session-csrf.svg" alt="다른 사이트의 페이지가 로그인한 사용자의 브라우저로 주문 취소 요청을 보내게 하면 세션 쿠키는 자동으로 첨부되지만 CSRF 토큰이 없어 CsrfFilter가 403으로 거부하고, 쇼핑몰 화면이 보낸 요청은 토큰이 있어 다음 필터로 진행하는 흐름" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+스프링 시큐리티는 이 공격을 막으려고 `POST`처럼 데이터를 변경하는 요청에 CSRF 토큰을 요구하는 보호 기능을 기본으로 사용합니다. CSRF 토큰은 서버가 발급한 값으로, 기본 설정에서는 세션에 저장됩니다(`HttpSessionCsrfTokenRepository`). 다른 사이트는 이 값을 읽을 수 없으므로 위조한 요청에는 토큰이 없고, 서버가 요청을 거부합니다. <mark>브라우저가 자동으로 첨부하는 값(쿠키)으로 인증한다면 CSRF 보호가 필요합니다.</mark> 세션 ID 쿠키뿐 아니라 [JWT를 쿠키에 보관하는 경우](/blog/spring-security-jwt-auth#토큰을-어디에-보관하는가)에도 같은 기준이 적용됩니다.
+
+### 서버가 여러 대일 때
+
+세션은 기본 설정에서 서버 한 대의 메모리에 저장됩니다. 서버가 두 대이고 `kim`이 서버 A에서 로그인했다면 세션 `A1B2`는 서버 A에만 있습니다. 다음 요청이 로드 밸런서를 거쳐 서버 B로 전달되면 서버 B는 `A1B2`를 찾지 못하고 로그인하지 않은 요청으로 처리합니다.
+
+다음 그림은 세션을 서버의 메모리에 저장한 구성과 공용 저장소에 저장한 구성을 비교한 것입니다.
+
+<details>
+<summary>SVG 코드</summary>
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="356" viewBox="0 0 440 356" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="356" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" font-size="13" fill="#222" text-anchor="middle" font-weight="bold">서버가 두 대일 때 세션의 저장 위치</text>
+  <rect x="8" y="34" width="424" height="150" rx="8" fill="#F7F7F7" stroke="#999999"/>
+  <text x="20" y="52" font-size="11" fill="#222" text-anchor="start" font-weight="bold">서버의 메모리에 저장 (기본)</text>
+  <rect x="150" y="60" width="140" height="26" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="220.0" y="76.5" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">로드 밸런서</text>
+  <path d="M190,86 L120,100" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <path d="M250,86 L320,100" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="20" y="102" width="196" height="70" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="118.0" y="127.0" font-size="10" fill="#2E6B2E" text-anchor="middle" font-weight="bold">서버 A</text>
+  <text x="118.0" y="140.5" font-size="9.5" fill="#555" text-anchor="middle">세션 A1B2 있음</text>
+  <text x="118.0" y="154.0" font-size="9.5" fill="#555" text-anchor="middle">kim으로 인식</text>
+  <rect x="224" y="102" width="196" height="70" rx="6" fill="#FCE4EC" stroke="#D06A86"/>
+  <text x="322.0" y="127.0" font-size="10" fill="#9E3A57" text-anchor="middle" font-weight="bold">서버 B</text>
+  <text x="322.0" y="140.5" font-size="9.5" fill="#555" text-anchor="middle">세션 A1B2 없음</text>
+  <text x="322.0" y="154.0" font-size="9.5" fill="#555" text-anchor="middle">로그인하지 않은 요청으로 처리</text>
+  <rect x="8" y="196" width="424" height="150" rx="8" fill="#F7F7F7" stroke="#999999"/>
+  <text x="20" y="214" font-size="11" fill="#222" text-anchor="start" font-weight="bold">공용 저장소에 저장 (Spring Session)</text>
+  <rect x="150" y="222" width="140" height="26" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="220.0" y="238.5" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">로드 밸런서</text>
+  <path d="M190,248 L120,262" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <path d="M250,248 L320,262" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="20" y="264" width="120" height="36" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="80.0" y="285.5" font-size="10" fill="#2E6B2E" text-anchor="middle" font-weight="bold">서버 A</text>
+  <rect x="300" y="264" width="120" height="36" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="360.0" y="285.5" font-size="10" fill="#2E6B2E" text-anchor="middle" font-weight="bold">서버 B</text>
+  <rect x="160" y="306" width="120" height="34" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="220.0" y="319.8" font-size="10" fill="#26508F" text-anchor="middle" font-weight="bold">Redis</text>
+  <text x="220.0" y="333.2" font-size="9.5" fill="#555" text-anchor="middle">세션 A1B2</text>
+  <path d="M80,300 L158,318" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <path d="M360,300 L282,318" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <text x="220" y="290" font-size="9.5" fill="#888" text-anchor="middle">두 서버 모두 조회 가능</text>
+</svg>
+```
+
+</details>
+
+<figure style={{textAlign: 'center', margin: '1.5rem 0'}}>
+  <img src="/img/c4/security-auth-session-multi.svg" alt="세션을 서버 메모리에 저장하면 서버 A에만 세션이 있어 서버 B는 로그인하지 않은 요청으로 처리하고, Redis 같은 공용 저장소에 저장하면 두 서버 모두 세션을 조회할 수 있는 비교" style={{width: '100%', maxWidth: '640px'}} />
+</figure>
+
+해결 방법은 같은 사용자의 요청을 항상 같은 서버로 보내거나, 세션을 서버 밖의 공용 저장소(Redis 등)에 저장하는 것입니다. 방법별 장단점은 [다중 서버 환경의 세션 기반 인증 방식 위키 문서](/wiki/computer-science/cs-session-based-authentication)에 있습니다. 스프링에서는 Spring Session을 사용하면 `HttpSession`의 저장 위치를 공용 저장소로 변경할 수 있습니다. 이 경우 [설정 1](#폼-로그인-설정)과 [코드 2](#로그인-api를-직접-만들-때)은 수정하지 않습니다.
+
+### 로그인 API를 직접 만들 때
+
+화면을 프런트엔드가 따로 그리고 서버는 JSON API만 제공한다면, `formLogin` 대신 로그인 컨트롤러를 직접 만들기도 합니다. 이때 주의할 점이 하나 있습니다. 요청마다 `SecurityContext`를 조회하는 [`SecurityContextHolderFilter`](/blog/spring-security-architecture#5-인증-결과를-보관하는-securitycontext)는 **조회만 하고 저장하지 않습니다.**
+
+> ... only loads the SecurityContext it does not save the SecurityContext.
+
+→ 인증 결과를 세션에 저장하는 일은 인증을 수행한 코드가 직접 해야 한다는 뜻입니다. `formLogin`은 필터가 대신 저장하지만, 직접 만든 컨트롤러에서는 저장 코드를 작성해야 합니다.
+
+출처: [Persisting Authentication](https://docs.spring.io/spring-security/reference/servlet/authentication/persistence.html)
+
+**코드 2. 인증 결과를 세션에 직접 저장하는 로그인 컨트롤러**
+
+공식 문서의 예시를 요약한 코드입니다. 마지막 줄의 `saveContext`가 빠지면 로그인 응답은 성공하지만 다음 요청에서 인증 정보를 찾지 못합니다.
+
+```java
+@RestController
+class LoginController {
+
+    private final AuthenticationManager authenticationManager;
+    private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
+    private final SecurityContextHolderStrategy securityContextHolderStrategy = SecurityContextHolder.getContextHolderStrategy();
+
+    LoginController(AuthenticationManager authenticationManager) {
+        this.authenticationManager = authenticationManager;
+    }
+
+    @PostMapping("/login")
+    void login(@RequestBody LoginRequest loginRequest, HttpServletRequest request, HttpServletResponse response) {
+        // 1) 아이디와 비밀번호를 확인
+        Authentication authentication = authenticationManager.authenticate(
+                UsernamePasswordAuthenticationToken.unauthenticated(loginRequest.username(), loginRequest.password()));
+
+        // 2) 현재 요청의 SecurityContext에 인증 결과를 설정
+        SecurityContext context = securityContextHolderStrategy.createEmptyContext();
+        context.setAuthentication(authentication);
+        securityContextHolderStrategy.setContext(context);
+
+        // 3) 다음 요청에서 조회할 수 있도록 세션에 저장
+        securityContextRepository.saveContext(context, request, response);
+    }
+}
+```
+
+출처: [Storing the Authentication manually](https://docs.spring.io/spring-security/reference/servlet/authentication/session-management.html#store-authentication-manually)
+
+코드 2이 주입받는 `AuthenticationManager`는 자동으로 빈이 되지 않으므로 다음과 같이 등록합니다. 스프링 시큐리티가 `UserDetailsService`와 `PasswordEncoder`로 구성한 `AuthenticationManager`를 그대로 빈으로 노출하는 설정입니다.
+
+**설정 5. `AuthenticationManager` 빈 등록([코드 2](#로그인-api를-직접-만들-때)에서 사용)**
+
+```java
+@Bean
+AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
+    return configuration.getAuthenticationManager();
+}
+```
+
+`formLogin`의 필터는 인증에 성공하면 `SessionAuthenticationStrategy`를 호출해 세션 ID 변경과 동시 세션 검사를 실행합니다. 직접 만든 컨트롤러는 이 필터를 거치지 않으므로, [세션 고정 보호](#세션-고정-보호)와 [동시 세션 제어](#동시-세션-제어)가 필요하면 컨트롤러에서 같은 전략을 호출하도록 작성해야 합니다.
+
+## 7. 실무 적용 예시
+
+다음은 가정한 상황입니다. 수치와 구성은 설명을 위한 예시입니다.
+
+**상황.** 쇼핑몰의 관리자 화면을 만듭니다. 운영자 약 50명이 브라우저로 접속하고, 서버는 2대입니다. 요구 사항은 세 가지입니다.
+
+- 운영자 한 계정을 여러 명이 함께 사용하지 못하게 합니다.
+- 퇴사하거나 권한이 변경된 운영자의 접속을 즉시 차단합니다.
+- 서버 2대 어느 쪽으로 요청이 전달되어도 로그인이 유지됩니다.
+
+**설정 6. 관리자 화면의 `SecurityFilterChain`**
+
+```java
+@Bean
+SecurityFilterChain adminChain(HttpSecurity http, SessionRegistry sessionRegistry) throws Exception {
+    http.securityMatcher("/admin/**")
+        .authorizeHttpRequests(auth -> auth.anyRequest().hasRole("ADMIN"))
+        .formLogin(form -> form.loginPage("/admin/login").permitAll())
+        .sessionManagement(session -> session.maximumSessions(1)
+                                             .sessionRegistry(sessionRegistry))
+        .logout(logout -> logout.logoutUrl("/admin/logout"));
+    return http.build();
+}
+```
+
+`SessionRegistry`는 "어느 계정이 어떤 세션을 가지고 있는가"를 기록하는 객체입니다. [동시 세션 제어](#동시-세션-제어)가 이 기록을 사용하고, 다음 코드처럼 특정 계정의 세션을 찾아 만료시킬 때도 사용합니다.
+
+**코드 3. 특정 운영자의 세션을 모두 만료시키는 코드**
+
+```java
+void expireSessions(UserDetails operator) {
+    sessionRegistry.getAllSessions(operator, false)
+                   .forEach(SessionInformation::expireNow);
+}
+```
+
+**결과.** 요구 사항별 처리 방법은 다음과 같습니다.
+
+| 요구 사항 | 처리 방법 |
+|---|---|
+| 운영자 계정 공유 방지 | `maximumSessions(1)`로 나중에 로그인한 세션만 유지합니다([6번 섹션](#동시-세션-제어)) |
+| 퇴사한 운영자 즉시 차단 | 코드 3으로 해당 계정의 세션을 만료시킵니다. 다음 요청부터 [로그인 페이지로 이동](#3-다음-요청의-인증)합니다 |
+| 서버 2대에서 로그인 유지 | Spring Session으로 세션을 공용 저장소에 저장합니다([6번 섹션](#서버가-여러-대일-때)) |
+
+세션을 공용 저장소에 저장하면 `SessionRegistry`도 그 저장소를 조회하는 구현(Spring Session의 `SpringSessionBackedSessionRegistry`)으로 등록해야 서버 2대의 세션을 함께 집계합니다. <mark>즉시 차단과 동시 접속 제한은 서버가 세션을 보관하기 때문에 설정과 코드 몇 줄로 구현됩니다.</mark> 세션을 사용하지 않는 [JWT 방식](/blog/spring-security-jwt-auth#로그아웃과-강제-만료)에서는 이 두 기능을 직접 구현해야 합니다.
+
+## 8. 정리
+
+- 세션 방식은 인증 결과를 서버의 세션에 보관하고 브라우저에는 세션 ID 쿠키만 전달합니다. 다음 요청에서는 `SecurityContextHolderFilter`가 세션에서 인증 결과를 조회합니다.
+- 로그인에 성공하면 세션 ID를 변경해 세션 고정 공격을 막고, `maximumSessions`로 계정별 세션 수를 제한할 수 있습니다.
+- `formLogin`은 세션 저장까지 처리합니다. 로그인 API를 직접 만들면 `SecurityContextRepository.saveContext`를 직접 호출해야 합니다.
+- 브라우저가 쿠키를 자동으로 첨부하므로 CSRF 보호가 필요하고, 기본으로 사용됩니다.
+- 인가 규칙은 위에서부터 비교해 먼저 맞은 하나만 적용하고, `hasRole`은 `ROLE_` 접두사를 붙여 권한을 찾습니다.
+- 서버가 여러 대이면 세션을 공용 저장소에 저장합니다. 세션을 삭제하면 그 시점부터 로그아웃 상태가 됩니다.
