@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="400" viewBox="0 0 440 400" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="400" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" font-size="13" fill="#222" text-anchor="middle" font-weight="bold">인증 결과의 보관 구조와 요청 한 번의 수명</text>
+  <rect x="12" y="34" width="416" height="196" rx="8" fill="#F7F7F7" stroke="#999999"/>
+  <text x="24" y="52" font-size="10.5" fill="#333" text-anchor="start" font-weight="bold">SecurityContextHolder (기본: 스레드마다 하나, ThreadLocal)</text>
+  <rect x="24" y="60" width="392" height="160" rx="8" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="36" y="78" font-size="10.5" fill="#26508F" text-anchor="start" font-weight="bold">SecurityContext</text>
+  <rect x="36" y="86" width="368" height="124" rx="8" fill="#FFFFFF" stroke="#999999"/>
+  <text x="48" y="104" font-size="10.5" fill="#333" text-anchor="start" font-weight="bold">Authentication (현재 사용자)</text>
+  <rect x="46" y="114" width="112" height="84" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="102.0" y="146.0" font-size="10" fill="#2E6B2E" text-anchor="middle" font-weight="bold">principal</text>
+  <text x="102.0" y="159.5" font-size="9.5" fill="#555" text-anchor="middle">사용자 정보</text>
+  <text x="102.0" y="173.0" font-size="9.5" fill="#555" text-anchor="middle">(UserDetails)</text>
+  <rect x="164" y="114" width="112" height="84" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="220.0" y="146.0" font-size="10" fill="#222222" text-anchor="middle" font-weight="bold">credentials</text>
+  <text x="220.0" y="159.5" font-size="9.5" fill="#555" text-anchor="middle">비밀번호</text>
+  <text x="220.0" y="173.0" font-size="9.5" fill="#555" text-anchor="middle">(인증 후 삭제)</text>
+  <rect x="282" y="114" width="112" height="84" rx="6" fill="#FCE4EC" stroke="#D06A86"/>
+  <text x="338.0" y="146.0" font-size="10" fill="#9E3A57" text-anchor="middle" font-weight="bold">authorities</text>
+  <text x="338.0" y="159.5" font-size="9.5" fill="#555" text-anchor="middle">권한 목록</text>
+  <text x="338.0" y="173.0" font-size="9.5" fill="#555" text-anchor="middle">(ROLE_USER)</text>
+  <text x="220" y="254" font-size="11.5" fill="#222" text-anchor="middle" font-weight="bold">요청 한 번 동안의 순서 (화살표 = 실행 순서)</text>
+  <rect x="8" y="266" width="136" height="64" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="76.0" y="288.0" font-size="10" fill="#26508F" text-anchor="middle" font-weight="bold">요청 시작</text>
+  <text x="76.0" y="301.5" font-size="9.5" fill="#555" text-anchor="middle">SecurityContextHolderFilter가</text>
+  <text x="76.0" y="315.0" font-size="9.5" fill="#555" text-anchor="middle">저장소에서 조회해 넣음</text>
+  <line x1="145" y1="298" x2="151" y2="298" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="152" y="266" width="136" height="64" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="220.0" y="288.0" font-size="10" fill="#2E6B2E" text-anchor="middle" font-weight="bold">처리 중</text>
+  <text x="220.0" y="301.5" font-size="9.5" fill="#555" text-anchor="middle">필터, 컨트롤러, 서비스가</text>
+  <text x="220.0" y="315.0" font-size="9.5" fill="#555" text-anchor="middle">현재 사용자를 조회</text>
+  <line x1="289" y1="298" x2="295" y2="298" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="296" y="266" width="136" height="64" rx="6" fill="#F7F7F7" stroke="#999999"/>
+  <text x="364.0" y="288.0" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">요청 종료</text>
+  <text x="364.0" y="301.5" font-size="9.5" fill="#555" text-anchor="middle">FilterChainProxy가</text>
+  <text x="364.0" y="315.0" font-size="9.5" fill="#555" text-anchor="middle">SecurityContextHolder를 비움</text>
+  <rect x="8" y="342" width="424" height="46" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220.0" y="361.5" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">저장소 = SecurityContextRepository</text>
+  <text x="220.0" y="375.5" font-size="10" fill="#333333" text-anchor="middle">기본 구현은 HttpSession(세션)과 요청 속성에 저장합니다</text>
+</svg>

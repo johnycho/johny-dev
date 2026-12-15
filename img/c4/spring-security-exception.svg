@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="412" viewBox="0 0 440 412" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="412" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" font-size="13" fill="#222" text-anchor="middle" font-weight="bold">ExceptionTranslationFilter의 판단 (화살표 = 실행 순서)</text>
+  <rect x="70" y="34" width="300" height="40" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="220.0" y="50.8" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">뒤쪽 필터나 컨트롤러에서 보안 예외 발생</text>
+  <text x="220.0" y="64.2" font-size="9.5" fill="#555" text-anchor="middle">AuthenticationException, AccessDeniedException</text>
+  <line x1="220" y1="74" x2="220" y2="92" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="50" y="94" width="340" height="46" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="220.0" y="113.5" font-size="10" fill="#222222" text-anchor="middle" font-weight="bold">인증되지 않은 사용자(익명)이거나</text>
+  <text x="220.0" y="127.5" font-size="10" fill="#222222" text-anchor="middle" font-weight="bold">AuthenticationException인가?</text>
+  <path d="M120,140 L120,170" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <text x="128" y="160" font-size="11" fill="#222" text-anchor="start" font-weight="bold">Y</text>
+  <path d="M320,140 L320,170" fill="none" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <text x="328" y="160" font-size="11" fill="#222" text-anchor="start" font-weight="bold">N</text>
+  <rect x="12" y="172" width="206" height="118" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="115.0" y="214.2" font-size="10" fill="#26508F" text-anchor="middle" font-weight="bold">인증 시작</text>
+  <text x="115.0" y="227.8" font-size="9.5" fill="#555" text-anchor="middle">① SecurityContextHolder 비움</text>
+  <text x="115.0" y="241.2" font-size="9.5" fill="#555" text-anchor="middle">② 요청 저장 (RequestCache)</text>
+  <text x="115.0" y="254.8" font-size="9.5" fill="#555" text-anchor="middle">③ AuthenticationEntryPoint 호출</text>
+  <rect x="226" y="172" width="202" height="118" rx="6" fill="#FCE4EC" stroke="#D06A86"/>
+  <text x="327.0" y="221.0" font-size="10" fill="#9E3A57" text-anchor="middle" font-weight="bold">접근 거부 처리</text>
+  <text x="327.0" y="234.5" font-size="9.5" fill="#555" text-anchor="middle">인증은 됐지만 권한이 부족</text>
+  <text x="327.0" y="248.0" font-size="9.5" fill="#555" text-anchor="middle">AccessDeniedHandler 호출</text>
+  <line x1="115" y1="290" x2="115" y2="312" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <line x1="327" y1="290" x2="327" y2="312" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="12" y="314" width="206" height="52" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="115.0" y="336.5" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">폼 로그인: 로그인 페이지로 이동</text>
+  <text x="115.0" y="350.5" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">API(Basic, JWT): 401 응답</text>
+  <rect x="226" y="314" width="202" height="52" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="327.0" y="343.5" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">403 응답</text>
+  <rect x="12" y="376" width="416" height="26" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220.0" y="392.5" font-size="10" fill="#333333" text-anchor="middle">401 = 누구인지 확인하지 못함 / 403 = 누구인지 알지만 권한 없음</text>
+</svg>

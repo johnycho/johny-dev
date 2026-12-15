@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="318" viewBox="0 0 440 318" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="318" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" font-size="13" fill="#222" text-anchor="middle" font-weight="bold">JWT 방식의 인증과 인가 흐름 (화살표 = 실행 순서)</text>
+  <rect x="8" y="34" width="424" height="112" rx="8" fill="#F7F7F7" stroke="#999999"/>
+  <circle cx="24" cy="51" r="8" fill="#4C7FE0"/>
+  <text x="24" y="54.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">1</text>
+  <text x="38" y="55" font-size="11.5" fill="#222" text-anchor="start" font-weight="bold">로그인 요청: POST /api/auth/login</text>
+  <rect x="16" y="66" width="128" height="70" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="80.0" y="97.8" font-size="10" fill="#2E6B2E" text-anchor="middle" font-weight="bold">인증</text>
+  <text x="80.0" y="111.2" font-size="9.5" fill="#555" text-anchor="middle">아이디, 비밀번호 확인</text>
+  <line x1="145" y1="101" x2="155" y2="101" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="156" y="66" width="128" height="70" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="220.0" y="91.0" font-size="10" fill="#2E6B2E" text-anchor="middle" font-weight="bold">권한 목록 준비</text>
+  <text x="220.0" y="104.5" font-size="9.5" fill="#555" text-anchor="middle">인증 결과에 ROLE_USER</text>
+  <text x="220.0" y="118.0" font-size="9.5" fill="#555" text-anchor="middle">포함</text>
+  <line x1="285" y1="101" x2="295" y2="101" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="296" y="66" width="128" height="70" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="360.0" y="91.0" font-size="10" fill="#26508F" text-anchor="middle" font-weight="bold">토큰 발급</text>
+  <text x="360.0" y="104.5" font-size="9.5" fill="#555" text-anchor="middle">권한을 roles 클레임에</text>
+  <text x="360.0" y="118.0" font-size="9.5" fill="#555" text-anchor="middle">기록해 응답</text>
+  <rect x="8" y="154" width="424" height="112" rx="8" fill="#F7F7F7" stroke="#999999"/>
+  <circle cx="24" cy="171" r="8" fill="#4C7FE0"/>
+  <text x="24" y="174.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">2</text>
+  <text x="38" y="175" font-size="11.5" fill="#222" text-anchor="start" font-weight="bold">이후 요청: GET /orders + Authorization 헤더</text>
+  <rect x="16" y="186" width="128" height="70" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="80.0" y="211.0" font-size="10" fill="#26508F" text-anchor="middle" font-weight="bold">토큰 검증</text>
+  <text x="80.0" y="224.5" font-size="9.5" fill="#555" text-anchor="middle">서명, 만료 시각 확인</text>
+  <text x="80.0" y="238.0" font-size="9.5" fill="#555" text-anchor="middle">클레임을 권한으로 변환</text>
+  <line x1="145" y1="221" x2="155" y2="221" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="156" y="186" width="128" height="70" rx="6" fill="#FCE4EC" stroke="#D06A86"/>
+  <text x="220.0" y="211.0" font-size="10" fill="#9E3A57" text-anchor="middle" font-weight="bold">인가</text>
+  <text x="220.0" y="224.5" font-size="9.5" fill="#555" text-anchor="middle">권한 목록과</text>
+  <text x="220.0" y="238.0" font-size="9.5" fill="#555" text-anchor="middle">규칙을 비교</text>
+  <line x1="285" y1="221" x2="295" y2="221" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="296" y="186" width="128" height="70" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="360.0" y="217.5" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">허용: 컨트롤러 실행</text>
+  <text x="360.0" y="231.5" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">거부: 401 또는 403</text>
+  <rect x="8" y="276" width="424" height="32" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220.0" y="295.5" font-size="10" fill="#333333" text-anchor="middle">서버는 인증 결과를 저장하지 않고, 요청마다 토큰에서 다시 만듭니다</text>
+</svg>

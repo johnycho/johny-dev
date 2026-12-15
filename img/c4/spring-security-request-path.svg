@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="372" viewBox="0 0 440 372" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="372" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" font-size="13" fill="#222" text-anchor="middle" font-weight="bold">로그인 전 요청, 로그인, 다시 요청 (화살표 = 실행 순서)</text>
+  <rect x="8" y="34" width="424" height="104" rx="8" fill="#F7F7F7" stroke="#999999"/>
+  <circle cx="24" cy="51" r="8" fill="#4C7FE0"/>
+  <text x="24" y="54.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">1</text>
+  <text x="38" y="55" font-size="11.5" fill="#222" text-anchor="start" font-weight="bold">GET /orders (로그인 전)</text>
+  <rect x="16" y="66" width="128" height="62" rx="6" fill="#FCE4EC" stroke="#D06A86"/>
+  <text x="80.0" y="93.8" font-size="10" fill="#9E3A57" text-anchor="middle" font-weight="bold">AuthorizationFilter</text>
+  <text x="80.0" y="107.2" font-size="9.5" fill="#555" text-anchor="middle">인증 정보 없음, 거부</text>
+  <line x1="145" y1="97" x2="155" y2="97" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="156" y="66" width="128" height="62" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="220.0" y="86.8" font-size="10" fill="#222222" text-anchor="middle" font-weight="bold">ExceptionTranslation</text>
+  <text x="220.0" y="100.8" font-size="10" fill="#222222" text-anchor="middle" font-weight="bold">Filter</text>
+  <text x="220.0" y="114.2" font-size="9.5" fill="#555" text-anchor="middle">요청을 저장</text>
+  <line x1="285" y1="97" x2="295" y2="97" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="296" y="66" width="128" height="62" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="360.0" y="93.8" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">응답 302</text>
+  <text x="360.0" y="107.2" font-size="9.5" fill="#555" text-anchor="middle">로그인 페이지로 이동</text>
+  <rect x="8" y="146" width="424" height="104" rx="8" fill="#F7F7F7" stroke="#999999"/>
+  <circle cx="24" cy="163" r="8" fill="#4C7FE0"/>
+  <text x="24" y="166.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">2</text>
+  <text x="38" y="167" font-size="11.5" fill="#222" text-anchor="start" font-weight="bold">POST /login (아이디, 비밀번호)</text>
+  <rect x="16" y="178" width="128" height="62" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="80.0" y="198.8" font-size="10" fill="#2E6B2E" text-anchor="middle" font-weight="bold">UsernamePassword</text>
+  <text x="80.0" y="212.8" font-size="10" fill="#2E6B2E" text-anchor="middle" font-weight="bold">AuthenticationFilter</text>
+  <text x="80.0" y="226.2" font-size="9.5" fill="#555" text-anchor="middle">아이디, 비밀번호 확인</text>
+  <line x1="145" y1="209" x2="155" y2="209" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="156" y="178" width="128" height="62" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="220.0" y="205.8" font-size="10" fill="#26508F" text-anchor="middle" font-weight="bold">SecurityContext 저장</text>
+  <text x="220.0" y="219.2" font-size="9.5" fill="#555" text-anchor="middle">세션에 인증 결과 보관</text>
+  <line x1="285" y1="209" x2="295" y2="209" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="296" y="178" width="128" height="62" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="360.0" y="205.8" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">응답 302</text>
+  <text x="360.0" y="219.2" font-size="9.5" fill="#555" text-anchor="middle">저장한 /orders로 이동</text>
+  <rect x="8" y="258" width="424" height="104" rx="8" fill="#F7F7F7" stroke="#999999"/>
+  <circle cx="24" cy="275" r="8" fill="#4C7FE0"/>
+  <text x="24" y="278.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">3</text>
+  <text x="38" y="279" font-size="11.5" fill="#222" text-anchor="start" font-weight="bold">GET /orders (세션 쿠키 포함)</text>
+  <rect x="16" y="290" width="128" height="62" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="80.0" y="310.8" font-size="10" fill="#26508F" text-anchor="middle" font-weight="bold">SecurityContext</text>
+  <text x="80.0" y="324.8" font-size="10" fill="#26508F" text-anchor="middle" font-weight="bold">HolderFilter</text>
+  <text x="80.0" y="338.2" font-size="9.5" fill="#555" text-anchor="middle">세션에서 인증 결과 조회</text>
+  <line x1="145" y1="321" x2="155" y2="321" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="156" y="290" width="128" height="62" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="220.0" y="317.8" font-size="10" fill="#2E6B2E" text-anchor="middle" font-weight="bold">AuthorizationFilter</text>
+  <text x="220.0" y="331.2" font-size="9.5" fill="#555" text-anchor="middle">인증됨, 통과</text>
+  <line x1="285" y1="321" x2="295" y2="321" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <rect x="296" y="290" width="128" height="62" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="360.0" y="317.8" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">컨트롤러</text>
+  <text x="360.0" y="331.2" font-size="9.5" fill="#555" text-anchor="middle">주문 목록 응답 200</text>
+</svg>

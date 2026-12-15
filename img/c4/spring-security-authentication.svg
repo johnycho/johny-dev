@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="430" viewBox="0 0 440 430" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="430" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" font-size="13" fill="#222" text-anchor="middle" font-weight="bold">아이디, 비밀번호 인증의 호출 순서 (화살표 = 호출)</text>
+  <rect x="16" y="36" width="250" height="54" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="141.0" y="53.0" font-size="10" fill="#2E6B2E" text-anchor="middle" font-weight="bold">UsernamePasswordAuthenticationFilter</text>
+  <text x="141.0" y="66.5" font-size="9.5" fill="#555" text-anchor="middle">요청에서 아이디, 비밀번호를 추출해</text>
+  <text x="141.0" y="80.0" font-size="9.5" fill="#555" text-anchor="middle">인증 전 Authentication 생성</text>
+  <line x1="141" y1="90" x2="141" y2="118" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <circle cx="128" cy="104" r="8" fill="#4C7FE0"/>
+  <text x="128" y="107.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">1</text>
+  <text x="150" y="108" font-size="9.5" fill="#888" text-anchor="start">authenticate(인증 전 Authentication)</text>
+  <rect x="16" y="120" width="250" height="54" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="141.0" y="137.0" font-size="10" fill="#26508F" text-anchor="middle" font-weight="bold">AuthenticationManager</text>
+  <text x="141.0" y="150.5" font-size="9.5" fill="#555" text-anchor="middle">구현: ProviderManager</text>
+  <text x="141.0" y="164.0" font-size="9.5" fill="#555" text-anchor="middle">처리할 수 있는 Provider에 위임</text>
+  <line x1="141" y1="174" x2="141" y2="202" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <circle cx="128" cy="188" r="8" fill="#4C7FE0"/>
+  <text x="128" y="191.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">2</text>
+  <text x="150" y="192" font-size="9.5" fill="#888" text-anchor="start">authenticate</text>
+  <rect x="16" y="204" width="250" height="70" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="141.0" y="229.0" font-size="10" fill="#26508F" text-anchor="middle" font-weight="bold">DaoAuthenticationProvider</text>
+  <text x="141.0" y="242.5" font-size="9.5" fill="#555" text-anchor="middle">사용자 조회 후 비밀번호 비교</text>
+  <text x="141.0" y="256.0" font-size="9.5" fill="#555" text-anchor="middle">(AuthenticationProvider 구현)</text>
+  <rect x="292" y="196" width="136" height="40" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="360.0" y="212.8" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">UserDetailsService</text>
+  <text x="360.0" y="226.2" font-size="9.5" fill="#555" text-anchor="middle">아이디로 사용자 조회</text>
+  <rect x="292" y="246" width="136" height="40" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="360.0" y="262.8" font-size="10" fill="#333333" text-anchor="middle" font-weight="bold">PasswordEncoder</text>
+  <text x="360.0" y="276.2" font-size="9.5" fill="#555" text-anchor="middle">비밀번호 비교</text>
+  <line x1="266" y1="224" x2="291" y2="218" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <circle cx="279" cy="208" r="8" fill="#4C7FE0"/>
+  <text x="279" y="211.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">3</text>
+  <line x1="266" y1="252" x2="291" y2="262" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <circle cx="279" cy="272" r="8" fill="#4C7FE0"/>
+  <text x="279" y="275.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">4</text>
+  <line x1="141" y1="274" x2="141" y2="312" stroke="#666" stroke-width="1.3" marker-end="url(#ah)"/>
+  <circle cx="128" cy="293" r="8" fill="#4C7FE0"/>
+  <text x="128" y="296.5" font-size="10" fill="#FFFFFF" text-anchor="middle" font-weight="bold">5</text>
+  <text x="150" y="297" font-size="9.5" fill="#888" text-anchor="start">인증된 Authentication 반환</text>
+  <rect x="16" y="314" width="412" height="60" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="222.0" y="334.0" font-size="10" fill="#2E6B2E" text-anchor="middle" font-weight="bold">인증된 Authentication (UsernamePasswordAuthenticationToken)</text>
+  <text x="222.0" y="347.5" font-size="9.5" fill="#555" text-anchor="middle">principal: UserDetails (사용자 정보) / authorities: ROLE_USER 등 권한</text>
+  <text x="222.0" y="361.0" font-size="9.5" fill="#555" text-anchor="middle">필터가 받아 SecurityContextHolder에 넣습니다</text>
+  <rect x="16" y="384" width="412" height="34" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="222.0" y="404.5" font-size="10" fill="#333333" text-anchor="middle">실패하면 AuthenticationException이 발생하고 실패 처리기가 응답합니다</text>
+</svg>

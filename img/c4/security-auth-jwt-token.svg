@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="268" viewBox="0 0 440 268" font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect x="0" y="0" width="440" height="268" fill="#FFFFFF"/>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#666"/></marker>
+  </defs>
+  <text x="220" y="22" font-size="13" fill="#222" text-anchor="middle" font-weight="bold">코드 1이 발급하는 액세스 토큰의 세 부분</text>
+  <rect x="8" y="36" width="136" height="34" rx="6" fill="#EEF3FB" stroke="#4C7FE0"/>
+  <text x="76.0" y="56.5" font-size="10" fill="#26508F" text-anchor="middle" font-weight="bold">헤더</text>
+  <rect x="152" y="36" width="136" height="34" rx="6" fill="#E9F2E9" stroke="#8FBF8F"/>
+  <text x="220.0" y="56.5" font-size="10" fill="#2E6B2E" text-anchor="middle" font-weight="bold">페이로드</text>
+  <rect x="296" y="36" width="136" height="34" rx="6" fill="#FFF3E0" stroke="#E8C98F"/>
+  <text x="364.0" y="56.5" font-size="10" fill="#222222" text-anchor="middle" font-weight="bold">서명</text>
+  <text x="148" y="58" font-size="14" fill="#333" text-anchor="middle" font-weight="bold">.</text>
+  <text x="292" y="58" font-size="14" fill="#333" text-anchor="middle" font-weight="bold">.</text>
+  <rect x="8" y="78" width="136" height="118" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="76.0" y="133.5" font-size="9.5" fill="#555" text-anchor="middle">alg: HS256</text>
+  <text x="76.0" y="147.0" font-size="9.5" fill="#555" text-anchor="middle">(서명 알고리즘)</text>
+  <rect x="152" y="78" width="136" height="118" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="220.0" y="120.0" font-size="9.5" fill="#555" text-anchor="middle">sub: kim</text>
+  <text x="220.0" y="133.5" font-size="9.5" fill="#555" text-anchor="middle">roles: USER</text>
+  <text x="220.0" y="147.0" font-size="9.5" fill="#555" text-anchor="middle">iat: 발급 시각</text>
+  <text x="220.0" y="160.5" font-size="9.5" fill="#555" text-anchor="middle">exp: 발급 15분 뒤</text>
+  <rect x="296" y="78" width="136" height="118" rx="6" fill="#FFFFFF" stroke="#999999"/>
+  <text x="364.0" y="133.5" font-size="9.5" fill="#555" text-anchor="middle">헤더와 페이로드를</text>
+  <text x="364.0" y="147.0" font-size="9.5" fill="#555" text-anchor="middle">서버의 키로 서명한 값</text>
+  <rect x="8" y="208" width="424" height="48" rx="6" fill="#FFFBEA" stroke="#E0A000" stroke-dasharray="5 4"/>
+  <text x="220.0" y="228.5" font-size="10" fill="#333333" text-anchor="middle">헤더와 페이로드는 누구나 읽을 수 있습니다 (암호화가 아님)</text>
+  <text x="220.0" y="242.5" font-size="10" fill="#333333" text-anchor="middle">서명은 내용이 변경되지 않았음을 확인하는 용도입니다</text>
+</svg>
