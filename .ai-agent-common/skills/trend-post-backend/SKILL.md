@@ -5,7 +5,7 @@ description: 백엔드 관련 최신 동향·참고할 만한 내용(GeekNews �
 
 # 백엔드 동향 블로그 작성 스킬
 
-백엔드 생태계의 최근 화제·주목할 기술을 **johny-dev 톤(실전 관점·판단 과정 중심)** 으로 정리한다. 게시글 형식·MDX·다이어그램 규칙은 반드시 [../../wiki/blog-authoring.md](../../wiki/blog-authoring.md)를 먼저 읽고 그대로 따른다. 아래는 실행 절차.
+백엔드 생태계의 최근 화제·주목할 기술을 **johny-dev 톤(실전 관점·판단 과정 중심)** 으로 정리한다. 게시글 형식·MDX·다이어그램 규칙은 반드시 [.ai-agent-common/wiki/blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md)를 먼저 읽고 그대로 따른다. 아래는 실행 절차.
 
 ## 원칙
 - **애그리게이터는 "주제 발굴"용, 사실은 1차 소스로 검증.** GeekNews·Hacker News 등의 요약을 **그대로 옮기지 않는다** — 원문(공식 문서·릴리스 노트·원 저자 글·논문·벤치마크)으로 버전·날짜·수치·동작을 교차 검증하고, 확인 안 되면 범위를 좁힌다.
@@ -29,7 +29,7 @@ description: 백엔드 관련 최신 동향·참고할 만한 내용(GeekNews �
 
 4. **파일명·태그 결정**: `blog/YYYY-MM-DD-<slug>.mdx`, `slug`는 kebab-case 영문. 태그는 **`blog/tags.yml`에 이미 있는 것만**(없으면 먼저 등록하거나 기존 태그로). 애매하면 사용자에게 확인.
 
-5. **작성** — [blog-authoring.md](../../wiki/blog-authoring.md) 규칙대로:
+5. **작성** — [blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md) 규칙대로:
    - 프론트매터(`authors: [ johnycho ]`, tags) → `<!-- truncate -->` → 바로 주제(문제/배경)로 시작(메타·연재 프레이밍 금지) → 본문.
    - 본문: 배경/왜 → 핵심 내용(버전·사실 명시) → 코드·설정 예제(필요 시) → 실무 적용/판단 기준 → 정리. 섹션별 핵심 한 문장 `<mark>`.
    - **다이어그램은 우선순위대로**: C4-PlantUML → PlantUML → Mermaid(최후). 지표·추이는 Canvas 컴포넌트. (blog-authoring 4절)
@@ -41,9 +41,9 @@ description: 백엔드 관련 최신 동향·참고할 만한 내용(GeekNews �
 7. **리뷰(필수)**: 작성·수정 후 반드시 [`blog-review` 스킬](../blog-review/SKILL.md)(`/blog-review`)로 규칙 검토 후 지적 사항을 반영한다.
 
 ## 커밋
-- 커밋·푸시는 [git 계정 정책](../../wiki/git-account.md)에 따라 **johnycho** 계정으로. hook이 자동 검증한다.
+- 커밋·푸시는 [git 계정 정책](.ai-agent-common/wiki/git-account.md)에 따라 **johnycho** 계정으로. hook이 자동 검증한다.
 
 ## 참고
-- 게시글 형식·다이어그램·MDX: [blog-authoring.md](../../wiki/blog-authoring.md)
-- 표현 다듬기: [`blog-polishing`](../blog-polishing/SKILL.md) · 커밋 정책: [git-account.md](../../wiki/git-account.md)
+- 게시글 형식·다이어그램·MDX: [blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md)
+- 표현 다듬기: [`blog-polishing`](../blog-polishing/SKILL.md) · 커밋 정책: [git-account.md](.ai-agent-common/wiki/git-account.md)
 - 스프링 부트 전용 업데이트 글은 [trend-post-spring 스킬](../trend-post-spring/SKILL.md)을 쓴다(주제가 스프링이면 그쪽).

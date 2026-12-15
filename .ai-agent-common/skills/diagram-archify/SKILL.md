@@ -7,7 +7,7 @@ description: "[보관, 미사용] 인터랙티브 다이어그램 스킬 (archif
 
 > **보관용 스킬이다. 블로그 그림은 손수 SVG([diagram-svg](../diagram-svg/SKILL.md))만 쓴다.** 언젠가 필요할 수 있어 삭제하지 않고 남겨 둔다. 이 방식을 쓰려면 먼저 사용자에게 확인받고, `scan-polishing.py`가 지적하므로 사유와 함께 `--allow`로 예외 등록한다.
 
-구조·아키텍처 다이어그램을 **인터랙티브**로 넣는다 — 노드 포커스, hover 시 관계(화살표) 흐름, 여러 뷰 전환. [archify](https://github.com/tt-a1i/archify)(MIT, zero-dependency Node CLI)가 typed JSON IR을 결정적으로 HTML/SVG로 컴파일한다. 형식은 [../../wiki/blog-authoring.md](../../wiki/blog-authoring.md) 4절 참고.
+구조·아키텍처 다이어그램을 **인터랙티브**로 넣는다 — 노드 포커스, hover 시 관계(화살표) 흐름, 여러 뷰 전환. [archify](https://github.com/tt-a1i/archify)(MIT, zero-dependency Node CLI)가 typed JSON IR을 결정적으로 HTML/SVG로 컴파일한다. 형식은 [.ai-agent-common/wiki/blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md) 4절 참고.
 
 ## 언제 쓰나 (예외로만)
 - **인터랙티브 탐색이 꼭 필요할 때만** 쓴다(사용자가 요청한 경우 등). 표현 의도를 정적 그림으로 나타낼 수 있으면 손수 SVG([diagram-svg](../diagram-svg/SKILL.md))로 그린다. iframe은 본문으로 색인되지 않는다.

@@ -5,7 +5,7 @@ description: Spring Boot 3.2.0 이후의 주목할 변화·동향을 공식 소�
 
 # 스프링 부트 업데이트 시리즈 작성 스킬
 
-Spring Boot 3.2.0 **이후**의 변화를 **주제별**로 조사·작성한다. 참조 규칙은 반드시 [../../wiki/spring-boot-updates.md](../../wiki/spring-boot-updates.md)를, 게시글 형식은 [../../wiki/blog-authoring.md](../../wiki/blog-authoring.md)를 먼저 읽고 그대로 따른다. 아래는 실행 절차.
+Spring Boot 3.2.0 **이후**의 변화를 **주제별**로 조사·작성한다. 참조 규칙은 반드시 [.ai-agent-common/wiki/spring-boot-updates.md](.ai-agent-common/wiki/spring-boot-updates.md)를, 게시글 형식은 [.ai-agent-common/wiki/blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md)를 먼저 읽고 그대로 따른다. 아래는 실행 절차.
 
 ## 절차
 
@@ -24,7 +24,7 @@ Spring Boot 3.2.0 **이후**의 변화를 **주제별**로 조사·작성한다.
 
 5. **파일명·태그 결정** (wiki 5절): `blog/YYYY-MM-DD-spring-boot-<주제>.mdx`. 태그는 기존 **`spring`**(+주제별, 예: `monitoring`). 별도 `spring-boot` 태그는 만들지 않는다.
 
-6. **작성** — [blog-authoring.md](../../wiki/blog-authoring.md) 규칙대로:
+6. **작성** — [blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md) 규칙대로:
    - 프론트매터(`authors: [ johnycho ]`, tags) → `<!-- truncate -->` → **인트로 문단**(기준점 3.2.0 이후 주제임을 한 줄로) → 본문.
    - 본문: 배경/왜 → 무엇이 달라졌나(버전 명시) → 코드·설정 예제(Java/Kotlin + `application.yml`) → 실무 적용/마이그레이션 → 정리.
    - 섹션별 핵심 한 문장 `<mark>` 강조. 흐름도는 Mermaid. MDX 위험문자(코드블록 밖 `<` `{` `}`) 스캔.
@@ -37,8 +37,8 @@ Spring Boot 3.2.0 **이후**의 변화를 **주제별**로 조사·작성한다.
 8. **백로그 갱신**: 방금 쓴 주제를 wiki 4-1절 **주제 백로그**에서 `[x]`로 표시(작성한 글 파일명 병기). 새로 발견한 좋은 주제가 있으면 백로그에 `[ ]`로 추가한다.
 
 ## 커밋
-- 커밋·푸시는 [git 계정 정책](../../wiki/git-account.md)에 따라 **johnycho** 계정으로. hook이 자동 검증한다.
+- 커밋·푸시는 [git 계정 정책](.ai-agent-common/wiki/git-account.md)에 따라 **johnycho** 계정으로. hook이 자동 검증한다.
 
 ## 참고
-- 소스·범위·마일스톤·주제기준: [spring-boot-updates.md](../../wiki/spring-boot-updates.md)
-- 게시글 형식 전반: [blog-authoring.md](../../wiki/blog-authoring.md)
+- 소스·범위·마일스톤·주제기준: [spring-boot-updates.md](.ai-agent-common/wiki/spring-boot-updates.md)
+- 게시글 형식 전반: [blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md)

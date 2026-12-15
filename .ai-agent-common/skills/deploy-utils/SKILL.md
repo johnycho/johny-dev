@@ -5,7 +5,7 @@ description: johny-dev 유틸 서버리스 함수(tools/johny-utils)를 Vercel �
 
 # Vercel 배포 스킬 (tools/johny-utils)
 
-배포 정책은 반드시 [../../wiki/vercel-deploy.md](../../wiki/vercel-deploy.md)를 따른다.
+배포 정책은 반드시 [.ai-agent-common/wiki/vercel-deploy.md](.ai-agent-common/wiki/vercel-deploy.md)를 따른다.
 아래는 실행 절차다.
 
 ## 절차

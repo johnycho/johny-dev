@@ -8,7 +8,7 @@ description: 작성·수정한 블로그 글(blog/*.mdx)을 단어 순화 규칙
 작성/수정한 게시글이 johny-dev 규칙을 지키는지 **자동 스캔 + 사람 판단**으로 검토하고, **분류별 피드백**을 준다.
 
 - **단어·문장·문체 규칙은 [`blog-polishing` 스킬](../blog-polishing/SKILL.md)에 위임**한다(그 스킬이 규칙 원본을 SSOT로 읽어 실제 수정). 이 리뷰는 polishing을 먼저 거친 뒤(아래 "필수 선행"), **표현 외 규칙**을 자기 기준으로 검토한다.
-- 리뷰가 직접 기준으로 삼는 규칙 원본: [blog-authoring.md](../../wiki/blog-authoring.md)(작성·MDX·다이어그램·볼드 렌더) · [common-authoring.md](../../wiki/common-authoring.md)(코드 예시 스타일). 스프링/자바 동향 글이면 [spring-boot-updates.md](../../wiki/spring-boot-updates.md)도 함께 본다.
+- 리뷰가 직접 기준으로 삼는 규칙 원본: [blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md)(작성·MDX·다이어그램·볼드 렌더) · [common-authoring.md](.ai-agent-common/wiki/common-authoring.md)(코드 예시 스타일). 스프링/자바 동향 글이면 [spring-boot-updates.md](.ai-agent-common/wiki/spring-boot-updates.md)도 함께 본다.
 
 ## 표현·문체 수정은 blog-polishing으로 (필수 선행)
 - 이 리뷰를 시작하기 전에, **표현·단어·문체 위반은 [`blog-polishing` 스킬](../blog-polishing/SKILL.md)(`/blog-polishing`)로 먼저 다듬는다** — 그 스킬이 규칙을 SSOT로 읽어 지양어·문체(존댓말)·문장 규칙을 실제로 수정한다. **블로그 작성·리뷰 흐름에서 blog-polishing 실행은 필수**이며, 이 리뷰 스킬이 그 관문이다(모든 작성 스킬이 완료 전 blog-review를 거치므로, 여기서 polishing을 묶어 두면 자동으로 함께 실행된다).
@@ -63,5 +63,5 @@ description: 작성·수정한 블로그 글(blog/*.mdx)을 단어 순화 규칙
 - [ ] **규칙 동기화**: 이번 리뷰나 작업에서 받은 피드백이 규칙에 반영됐는지 [`rule-sync`](../rule-sync/SKILL.md) 절차로 확인했다(커밋 전 필수).
 
 ## 참고
-- 규칙 원본: [blog-authoring.md](../../wiki/blog-authoring.md) · [common-authoring.md](../../wiki/common-authoring.md) (단어·문장 규칙은 [`blog-polishing` 스킬](../blog-polishing/SKILL.md)이 SSOT로 관리)
+- 규칙 원본: [blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md) · [common-authoring.md](.ai-agent-common/wiki/common-authoring.md) (단어·문장 규칙은 [`blog-polishing` 스킬](../blog-polishing/SKILL.md)이 SSOT로 관리)
 - 작성 스킬: [blog-post](../blog-post/SKILL.md) · [trend-post-spring](../trend-post-spring/SKILL.md) · [trend-post-java](../trend-post-java/SKILL.md) · [trend-post-backend](../trend-post-backend/SKILL.md)

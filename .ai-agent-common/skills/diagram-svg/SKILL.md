@@ -5,7 +5,7 @@ description: "손수 작성 SVG 개념도 스킬 (hand-authored SVG)"
 
 # 손수 작성 SVG 개념도 스킬 (hand-authored SVG)
 
-`<rect>`·`<text>`·`<line>` 좌표를 **직접 배치**해 만든 **정적 SVG 개념도/설명도**를 넣는다. 라이브러리·렌더 도구 없이 손으로 그리므로 **레이아웃을 완전히 통제**할 수 있다. PlantUML/C4/Mermaid의 자동 레이아웃으로는 의도대로 안 나오는 그림을 깔끔하게 그릴 때 쓴다. 형식·MDX·모바일 폭 규칙은 [../../wiki/blog-authoring.md](../../wiki/blog-authoring.md) 4절을 함께 본다.
+`<rect>`·`<text>`·`<line>` 좌표를 **직접 배치**해 만든 **정적 SVG 개념도/설명도**를 넣는다. 라이브러리·렌더 도구 없이 손으로 그리므로 **레이아웃을 완전히 통제**할 수 있다. PlantUML/C4/Mermaid의 자동 레이아웃으로는 의도대로 안 나오는 그림을 깔끔하게 그릴 때 쓴다. 형식·MDX·모바일 폭 규칙은 [.ai-agent-common/wiki/blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md) 4절을 함께 본다.
 
 > 방식 선택: **블로그 그림은 이 스킬이 유일한 방식이다**(PlantUML, Mermaid, archify는 보관, 미사용). 구조, 시퀀스, 판단 흐름, 상태, 인프라, 공간 배치형 개념도 모두 손수 SVG로 그린다. 요소가 아주 많아 440~520px 안에 의도를 담을 수 없을 때만 [diagram-static](../diagram-static/SKILL.md)(PlantUML). 지표·추이·분포는 [chart-canvas](../chart-canvas/SKILL.md). 인터랙티브는 꼭 필요할 때만 [diagram-archify](../diagram-archify/SKILL.md).
 
@@ -49,7 +49,7 @@ description: "손수 작성 SVG 개념도 스킬 (hand-authored SVG)"
    | 회색/배경 | `#F7F7F7` | `#999999` | 본문 `#333`·보조 `#888` |
    | 강조 박스(겹침·주의) | `#FFFBEA` | `#E0A000` (점선 `stroke-dasharray="5 4"`) | — |
 
-   - **그림 안 텍스트(라벨, 제목, 범례, alt)도 [word-choice](../../wiki/word-choice.md)와 [phrasing-style](../../wiki/phrasing-style.md)을 따른다.** 구어 라벨 금지(꽉 찬, 손볼 곳, 번지는, 옆 기능, 튐, 났을). 삽입 후 `scan-polishing.py`로 ```svg 블록의 `<text>`까지 검사한다. 본문에 없는 수치나 이름은 그림에만 넣지 않는다.
+   - **그림 안 텍스트(라벨, 제목, 범례, alt)도 [word-choice](.ai-agent-common/wiki/word-choice.md)와 [phrasing-style](.ai-agent-common/wiki/phrasing-style.md)을 따른다.** 구어 라벨 금지(꽉 찬, 손볼 곳, 번지는, 옆 기능, 튐, 났을). 삽입 후 `scan-polishing.py`로 ```svg 블록의 `<text>`까지 검사한다. 본문에 없는 수치나 이름은 그림에만 넣지 않는다.
    - **분기 라벨은 `Y` / `N`** 으로 쓴다(예/아니오 금지). 부연이 필요하면 `N, 아직`처럼 뒤에 붙인다.
 4. **모바일 폭** — `width`는 **이상적 ~360, 안전 상한 ~480, 최대 520**(초과 시 모바일에서 축소돼 글자 작아짐). 원리·근거는 blog-authoring 4절과 동일. 폭은 **글자가 칸을 넘지 않는 선에서 가장 좁게**.
 5. **검증(필수)** — 두 가지를 반드시 한다:
@@ -73,11 +73,11 @@ description: "손수 작성 SVG 개념도 스킬 (hand-authored SVG)"
    - **`<figure>` 임베드 이유**: 마크다운 `![]()`는 **좌측·원본 크기**로 나와 PC에서 작아 보인다. `textAlign:center`로 가운데 정렬하고, `width:100% + maxWidth`로 **PC에서는 원본보다 키우고**(벡터라 또렷) **모바일은 화면 폭에 맞춰 축소**한다. `maxWidth`는 원본 폭보다 크게(예: 440 원본 → `640px`), 다만 **본문 폭(~720px)은 넘지 않게**.
    - **alt는 도구 접두사(`C4 `/`PlantUML `) 없이** 그림 내용을 서술한다(손수 SVG는 그 둘이 아님). JSX라 `style={{…}}` 객체 문법·자기닫힘 `<img … />`을 지킨다.
    - 본문에 raw `<svg>`를 직접 쓰지 말 것 — **반드시 파일로 저장해 `<img src>`로 참조**(MDX가 JSX로 해석해 깨짐). raw `<`는 `` ```svg `` 코드펜스 안에서만.
-7. **기밀·저작권** — 사내 식별자·실명·이메일·테이블명·티켓번호는 **일반화**해 넣지 않는다. 다른 글·도구의 이미지를 베끼지 말고 개념만 재현한다([blog-authoring](../../wiki/blog-authoring.md) 4절 저작권).
+7. **기밀·저작권** — 사내 식별자·실명·이메일·테이블명·티켓번호는 **일반화**해 넣지 않는다. 다른 글·도구의 이미지를 베끼지 말고 개념만 재현한다([blog-authoring](.ai-agent-common/wiki/blog-authoring.md) 4절 저작권).
 
 ## 커밋
-- 커밋·푸시는 [git 계정 정책](../../wiki/git-account.md)에 따라 **johnycho** 계정으로. 사용자가 명시적으로 요청할 때만.
+- 커밋·푸시는 [git 계정 정책](.ai-agent-common/wiki/git-account.md)에 따라 **johnycho** 계정으로. 사용자가 명시적으로 요청할 때만.
 
 ## 참고
-- 방식 선택·모바일 폭·저작권: [blog-authoring.md](../../wiki/blog-authoring.md) 4절
+- 방식 선택·모바일 폭·저작권: [blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md) 4절
 - 다른 시각화: [chart-canvas](../chart-canvas/SKILL.md)(지표 애니메이션). 예외(사용자 승인 글만): anatomy 인터랙티브 등각 모형(`tools/anatomy/`, `<AnatomyEmbed>`, blog-authoring 4절). 보관, 미사용: [diagram-static](../diagram-static/SKILL.md), [diagram-archify](../diagram-archify/SKILL.md)

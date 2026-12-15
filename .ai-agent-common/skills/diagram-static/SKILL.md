@@ -7,7 +7,7 @@ description: "[보관, 미사용] 정적 다이어그램 스킬 (코드 → SVG/
 
 > **보관용 스킬이다. 블로그 그림은 손수 SVG([diagram-svg](../diagram-svg/SKILL.md))만 쓴다.** 언젠가 필요할 수 있어 삭제하지 않고 남겨 둔다. 이 방식을 쓰려면 먼저 사용자에게 확인받고, `scan-polishing.py`가 지적하므로 사유와 함께 `--allow`로 예외 등록한다.
 
-구조·시퀀스·클래스/ER·상태·액티비티·인프라 등 **정적 다이어그램**을 코드로 그린다. **예외용 스킬이다.** 그림은 손수 SVG([diagram-svg](../diagram-svg/SKILL.md))가 기본이고, 이 스킬은 요소가 아주 많아 440~520px 안에 손으로 배치하기 어려운 그림(큰 ER, 자동 배치가 꼭 필요한 그래프)에만 쓴다. 형식·MDX 규칙은 [../../wiki/blog-authoring.md](../../wiki/blog-authoring.md) 4절을 함께 본다.
+구조·시퀀스·클래스/ER·상태·액티비티·인프라 등 **정적 다이어그램**을 코드로 그린다. **예외용 스킬이다.** 그림은 손수 SVG([diagram-svg](../diagram-svg/SKILL.md))가 기본이고, 이 스킬은 요소가 아주 많아 440~520px 안에 손으로 배치하기 어려운 그림(큰 ER, 자동 배치가 꼭 필요한 그래프)에만 쓴다. 형식·MDX 규칙은 [.ai-agent-common/wiki/blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md) 4절을 함께 본다.
 
 > 방식 선택: 정적 그림은 먼저 [diagram-svg](../diagram-svg/SKILL.md)(기본). 시간에 따른 지표·추이·분포는 [chart-canvas](../chart-canvas/SKILL.md). 인터랙티브는 꼭 필요할 때만 [diagram-archify](../diagram-archify/SKILL.md).
 
@@ -24,7 +24,7 @@ description: "[보관, 미사용] 정적 다이어그램 스킬 (코드 → SVG/
 2. **렌더(Kroki)** — C4는 `curl -X POST https://kroki.io/c4plantuml/svg --data-binary @x.puml -o static/img/c4/<name>.svg`, 일반 PlantUML은 `.../plantuml/svg`. **HTTP 200·`<svg` 시작 확인**, 오류(400)면 문법 고쳐 재시도.
    - 자주 나는 400: 한 줄 `skinparam` 블록(→ 여러 줄로), 중첩 그룹+라벨 엣지, 대규모 한글 ER의 crow's-foot(→ 클래스 다이어그램으로), `[PK]` 대괄호 대량 사용(→ `: PK`). 겹침이 심하면 다이어그램을 나눈다.
    - **화살표·엣지 라벨은 iOS Safari에서 깨질 수 있는 형태를 피한다.** PlantUML은 라벨에 `lengthAdjust="spacing"`을 걸어 렌더하는데, **이중 공백**(`request(n)  (…)`)이나 **중첩 괄호**가 있으면 iOS Safari에서 글자 간격이 벌어져 텍스트가 깨져 보인다. 라벨은 **공백 하나**로 붙이고 괄호 중첩을 피한다: `request(n)  (받을 개수 요청)` → `request(n) 받을 개수 요청`. 부연이 필요하면 `note`로 뺀다.
-   - **그림 라벨, title, note도 [word-choice](../../wiki/word-choice.md)와 [phrasing-style](../../wiki/phrasing-style.md)을 따른다.** `scan-polishing.py`가 ```plantuml(C4 포함), ```mermaid 블록의 라벨까지 검사한다. 소스를 고치면 `static/img/c4/*.svg`도 반드시 다시 렌더한다(소스와 그림 불일치 금지).
+   - **그림 라벨, title, note도 [word-choice](.ai-agent-common/wiki/word-choice.md)와 [phrasing-style](.ai-agent-common/wiki/phrasing-style.md)을 따른다.** `scan-polishing.py`가 ```plantuml(C4 포함), ```mermaid 블록의 라벨까지 검사한다. 소스를 고치면 `static/img/c4/*.svg`도 반드시 다시 렌더한다(소스와 그림 불일치 금지).
    - **분기 라벨은 `Y` / `N`** 으로 쓴다: `then (Y)`, `else (N)`, `is (N) not (Y)`. 예/아니오 금지. 부연은 `(N, CPU 여유)`처럼 뒤에 붙인다.
 3. **본문 삽입** — 접이식 코드 + 이미지:
    ```md

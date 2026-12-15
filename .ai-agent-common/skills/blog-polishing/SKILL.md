@@ -8,9 +8,9 @@ description: 블로그 글(blog/*.mdx)의 표현·문장을 단어 규칙(word-c
 블로그 글의 표현을 johny-dev 규칙에 맞게 **직접 고친다**. 규칙은 두 파일이 **단일 진실 원천(SSOT)** 이며, 이 스킬은 규칙을 복제하지 않고 **매번 그 파일을 읽어** 기준으로 삼는다.
 
 ## 단일 진실 원천 (SSOT) — 매번 읽는다
-- **단어 규칙**: [../../wiki/word-choice.md](../../wiki/word-choice.md) — 지양 → 권장 단어 표 + 예외. (표현을 새로 바꾸면 여기에 행 추가)
-- **문장 규칙**: [../../wiki/phrasing-style.md](../../wiki/phrasing-style.md) — 모호함·모순·문장 조각·근거 링크·보충 노트·문체·주체·나열식·표방향·1인칭 등 문장/구조 패턴.
-- 톤·MDX·볼드 렌더 등 형식 규칙: [../../wiki/blog-authoring.md](../../wiki/blog-authoring.md).
+- **단어 규칙**: [.ai-agent-common/wiki/word-choice.md](.ai-agent-common/wiki/word-choice.md) — 지양 → 권장 단어 표 + 예외. (표현을 새로 바꾸면 여기에 행 추가)
+- **문장 규칙**: [.ai-agent-common/wiki/phrasing-style.md](.ai-agent-common/wiki/phrasing-style.md) — 모호함·모순·문장 조각·근거 링크·보충 노트·문체·주체·나열식·표방향·1인칭 등 문장/구조 패턴.
+- 톤·MDX·볼드 렌더 등 형식 규칙: [.ai-agent-common/wiki/blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md).
 
 > 이 세 파일이 기준이다. 스킬 본문에 규칙을 옮겨 적지 말고, **작업할 때마다 위 파일을 열어 최신 표를 그대로 적용**한다(규칙은 자주 갱신된다).
 
@@ -38,14 +38,14 @@ description: 블로그 글(blog/*.mdx)의 표현·문장을 단어 규칙(word-c
 7. **검증**: `npm run build`로 MDX 컴파일·내부 링크 확인. 볼드 렌더 깨짐(`grep -rnoE '[+%>)\]"'"'"'][*][*][가-힣]' blog/`)도 훑는다.
 
 ## 커밋 전 강제(hook)
-- 커밋 명령 직전 [`require-polishing.sh`](../../hooks/require-polishing.sh)가 **블로그 전체** `blog/*.mdx`와 인터랙티브 그림 `static/diagrams/*.html`을 `scan-polishing.py --check`로 스캔하고, 처리되지 않은 지적이 하나라도 남으면 커밋을 막는다.
+- 커밋 명령 직전 [`require-polishing.sh`](.ai-agent-common/hooks/require-polishing.sh)가 **블로그 전체** `blog/*.mdx`와 인터랙티브 그림 `static/diagrams/*.html`을 `scan-polishing.py --check`로 스캔하고, 처리되지 않은 지적이 하나라도 남으면 커밋을 막는다.
 - 지적은 두 가지 방법으로만 사라진다.
   1. **실제 위반**: 문맥에 맞는 권장어로 고친다.
   2. **문맥상 규칙 예외**(예: LLM과의 "대화", 목표 트랙의 "목표", 두 줄 인용구 볼드): `scan-polishing.py --allow <파일> <줄> <항목> "<사유>"`로 [allowlist.tsv](./allowlist.tsv)에 등록한다. 등록은 그 줄 내용에 묶여 있어 줄이 바뀌면 다시 지적된다. 같은 예외가 여러 글에 반복되면 등록 대신 규칙(word-choice 예외, 스크립트 `MASK`)을 고치는 쪽을 먼저 검토한다.
 - **임의로 바꾸지 않는다.** 막히면 지적을 문맥 확인해 "고칠 것(전 → 후)"과 "예외로 둘 것(사유)"으로 나눈 변경안을 사용자에게 보여 주고, **확인을 받은 뒤** 반영한다. 0건이 될 때까지 반복하고 커밋을 다시 시도한다. 글이 많으면 변경안 작성은 파일이 겹치지 않게 나눠 병렬 서브에이전트로 해도 되지만, 반영은 확인 뒤에 한다.
 
 ## 커밋
-- 커밋·푸시는 [git 계정 정책](../../wiki/git-account.md)에 따라 **johnycho** 계정으로. 사용자가 명시적으로 요청할 때만.
+- 커밋·푸시는 [git 계정 정책](.ai-agent-common/wiki/git-account.md)에 따라 **johnycho** 계정으로. 사용자가 명시적으로 요청할 때만.
 
 ## blog-review와의 차이
 - **blog-review**: 규칙 위반을 **찾아 리포트**(기본은 수정 안 함).

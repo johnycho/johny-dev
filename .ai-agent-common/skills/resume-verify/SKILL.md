@@ -5,7 +5,7 @@ description: 소개 페이지(/about)나 이력서 PDF의 내용·레이아웃�
 
 # 소개 페이지 / 이력서(PDF) 수정·검증 스킬
 
-상세 규칙(단일 진실 원천)은 반드시 [../../wiki/about-resume.md](../../wiki/about-resume.md)를 먼저 읽고 그대로 따른다. 아래는 실행 절차 요약이며, 규칙 자체는 여기서 재서술하지 않는다.
+상세 규칙(단일 진실 원천)은 반드시 [.ai-agent-common/wiki/about-resume.md](.ai-agent-common/wiki/about-resume.md)를 먼저 읽고 그대로 따른다. 아래는 실행 절차 요약이며, 규칙 자체는 여기서 재서술하지 않는다.
 
 ## 절차
 
@@ -24,7 +24,7 @@ description: 소개 페이지(/about)나 이력서 PDF의 내용·레이아웃�
    - 문제 있으면 여백·폰트 조정 후 **재렌더해 통과할 때까지 반복**. 통과해야 작업 종료.
 
 ## 커밋
-- 커밋·푸시는 [git 계정 정책](../../wiki/git-account.md)에 따라 **johnycho** 계정으로. hook이 자동 검증한다.
+- 커밋·푸시는 [git 계정 정책](.ai-agent-common/wiki/git-account.md)에 따라 **johnycho** 계정으로. hook이 자동 검증한다.
 
 ## 도구
 - `run.mjs` — Rezumi 피드백 수집(Playwright 헤디드, 자격증명 미취급).

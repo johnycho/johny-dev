@@ -5,7 +5,7 @@ description: AI를 (백엔드) 개발에 활용하는 동향·방법론·도구�
 
 # AI 개발 활용 동향 블로그 작성 스킬
 
-LLM(ChatGPT·Claude 등)을 **개발, 특히 백엔드 개발에 실제로 활용하는 방법**을 **johny-dev 톤(실전 관점·판단 과정 중심)** 으로 정리한다. 방법론·도구·하네스 구축·개발 자동화·새 용어까지 포괄하되, **객관적 공식 소스 기반**으로 쓴다. 게시글 형식·MDX·다이어그램 규칙은 반드시 [../../wiki/blog-authoring.md](../../wiki/blog-authoring.md)를 먼저 읽고 그대로 따른다. 아래는 실행 절차.
+LLM(ChatGPT·Claude 등)을 **개발, 특히 백엔드 개발에 실제로 활용하는 방법**을 **johny-dev 톤(실전 관점·판단 과정 중심)** 으로 정리한다. 방법론·도구·하네스 구축·개발 자동화·새 용어까지 포괄하되, **객관적 공식 소스 기반**으로 쓴다. 게시글 형식·MDX·다이어그램 규칙은 반드시 [.ai-agent-common/wiki/blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md)를 먼저 읽고 그대로 따른다. 아래는 실행 절차.
 
 ## 원칙
 - **객관적 공식 소스 기반, 마케팅·과장 배제.** 벤더 블로그의 홍보 문구·데모 수치를 그대로 옮기지 않는다. **공식 문서·스펙·모델 카드·릴리스 노트**로 동작·버전·제약을 확정하고, 확인 안 되면 범위를 좁힌다. "최신"·"혁신" 대신 **버전·날짜·구체 동작**으로 표기.
@@ -46,7 +46,7 @@ LLM(ChatGPT·Claude 등)을 **개발, 특히 백엔드 개발에 실제로 활�
 
 4. **파일명·태그**: `blog/YYYY-MM-DD-<slug>.mdx`, kebab-case 영문. 태그는 `blog/tags.yml`에 있는 것만 — 기본 **`ai`**(+ 성격에 따라 `system-design`·`architecture` 등). 없으면 먼저 등록하거나 기존 태그로. 애매하면 사용자 확인.
 
-5. **작성** — [blog-authoring.md](../../wiki/blog-authoring.md) 규칙대로:
+5. **작성** — [blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md) 규칙대로:
    - 프론트매터(`authors: [ johnycho ]`, tags) → `<!-- truncate -->` → 바로 주제(문제/배경)로 시작(메타·연재 프레이밍 금지) → 본문.
    - 본문: 배경/왜 → 무엇을 어떻게(도구·개념·버전 명시) → 예시(프롬프트·설정·코드·에이전트 흐름) → **실무 적용·판단 기준·한계/리스크·통제법** → 정리. 섹션별 핵심 한 문장 `<mark>`.
    - **다이어그램은 우선순위대로**: C4-PlantUML → PlantUML(에이전트 루프·데이터 흐름은 시퀀스/액티비티) → Mermaid(최후). 지표·추이는 Canvas. (blog-authoring 4절)
@@ -57,8 +57,8 @@ LLM(ChatGPT·Claude 등)을 **개발, 특히 백엔드 개발에 실제로 활�
 7. **리뷰(필수)**: 작성·수정 후 반드시 [`blog-review` 스킬](../blog-review/SKILL.md)(`/blog-review`)로 규칙 검토 후 지적 사항을 반영한다.
 
 ## 커밋
-- 커밋·푸시는 [git 계정 정책](../../wiki/git-account.md)에 따라 **johnycho** 계정으로. hook이 자동 검증한다.
+- 커밋·푸시는 [git 계정 정책](.ai-agent-common/wiki/git-account.md)에 따라 **johnycho** 계정으로. hook이 자동 검증한다.
 
 ## 참고
-- 게시글 형식·다이어그램·MDX: [blog-authoring.md](../../wiki/blog-authoring.md) · 표현 다듬기: [`blog-polishing`](../blog-polishing/SKILL.md)
+- 게시글 형식·다이어그램·MDX: [blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md) · 표현 다듬기: [`blog-polishing`](../blog-polishing/SKILL.md)
 - 스프링은 [trend-post-spring](../trend-post-spring/SKILL.md), Java/JDK는 [trend-post-java](../trend-post-java/SKILL.md), 그 외 백엔드 일반은 [trend-post-backend](../trend-post-backend/SKILL.md).

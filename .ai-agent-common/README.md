@@ -46,6 +46,7 @@ johny-dev 기술 블로그 작업 규칙을 **wiki(참조) · skill(절차) · h
 .agents/skills/            ← Codex 가 읽는 skill 위치: <이름> 링크(ego-browser 만 외부 도구가 설치한 실제 폴더)
 .githooks/pre-commit       ← git 훅(core.hooksPath). 어느 경로로 커밋하든 폴리싱 스캔과 rule-sync 검사
 ```
+skill 본문의 경로는 레포 루트 기준이다(`.claude/skills`, `.agents/skills` 링크를 거쳐 읽어도 그대로 맞도록 `../../` 상대 경로를 쓰지 않는다).
 
 ## 사용
 - **게시글 작성**: `/blog-post` 스킬 호출 또는 "블로그 글 추가해줘" → skill이 wiki 규칙을 따름.

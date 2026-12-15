@@ -14,10 +14,10 @@ description: 커밋 전에 이번 작업에서 받은 피드백(지양어, 표�
 - 사용자가 "규칙 반영 필요한지 확인해줘"라고 할 때.
 
 > **피드백 원장으로 강제된다(빠짐 0).**
-> - **수집**: [`log-feedback.sh`](../../hooks/log-feedback.sh)(UserPromptSubmit)가 사용자 메시지를 받을 때마다 `.ai-agent-common/state/feedback/ledger.jsonl`에 원문 그대로 남긴다. 기억이나 컨텍스트 압축과 무관하다. 커밋, 푸시 명령만 자동 처리된다.
+> - **수집**: [`log-feedback.sh`](.ai-agent-common/hooks/log-feedback.sh)(UserPromptSubmit)가 사용자 메시지를 받을 때마다 `.ai-agent-common/state/feedback/ledger.jsonl`에 원문 그대로 남긴다. 기억이나 컨텍스트 압축과 무관하다. 커밋, 푸시 명령만 자동 처리된다.
 > - **처리**: 모든 메시지에 [`feedback.py`](feedback.py) `resolve`로 처리 결과를 붙여야 한다. 단어는 시험 문장(회귀 테스트로 쌓임), 문장, 그림구성, 작업방식은 반영 위치와 그 안의 문자열, 피드백아님은 이유가 필수이고, 스캐너가 못 잡거나 반영 위치에 내용이 없으면 기록이 거부된다.
-> - **승인**: 처리 결과 대응표(`feedback.py table`)를 보고 Claude가 `bash .ai-agent-common/skills/rule-sync/approve.sh`를 **다른 명령 없이 단독으로** 실행한다. hook이 권한 확인 창(ask)을 띄우고 **사용자가 허용해야** 실행된다(사용자가 `! bash .ai-agent-common/skills/rule-sync/approve.sh`로 직접 실행해도 된다). 이어 붙인 명령, `feedback.py approve`, 원장과 도장 파일 접근은 막힌다([`guard-approval.sh`](../../hooks/guard-approval.sh)).
-> - **차단**: 미처리 메시지, 미승인 처리 결과, 승인 뒤 파일 변경, 회귀 테스트 실패, 반영 위치 누락 중 하나라도 있으면 커밋이 막힌다. Claude 도구 호출은 [`require-rule-sync.sh`](../../hooks/require-rule-sync.sh), 그 밖의 모든 경로는 git [`pre-commit`](../../../.githooks/pre-commit)(`core.hooksPath=.githooks`)이 막는다. 블로그 전체 폴리싱 스캔도 함께 확인한다.
+> - **승인**: 처리 결과 대응표(`feedback.py table`)를 보고 Claude가 `bash .ai-agent-common/skills/rule-sync/approve.sh`를 **다른 명령 없이 단독으로** 실행한다. hook이 권한 확인 창(ask)을 띄우고 **사용자가 허용해야** 실행된다(사용자가 `! bash .ai-agent-common/skills/rule-sync/approve.sh`로 직접 실행해도 된다). 이어 붙인 명령, `feedback.py approve`, 원장과 도장 파일 접근은 막힌다([`guard-approval.sh`](.ai-agent-common/hooks/guard-approval.sh)).
+> - **차단**: 미처리 메시지, 미승인 처리 결과, 승인 뒤 파일 변경, 회귀 테스트 실패, 반영 위치 누락 중 하나라도 있으면 커밋이 막힌다. Claude 도구 호출은 [`require-rule-sync.sh`](.ai-agent-common/hooks/require-rule-sync.sh), 그 밖의 모든 경로는 git [`pre-commit`](../../../.githooks/pre-commit)(`core.hooksPath=.githooks`)이 막는다. 블로그 전체 폴리싱 스캔도 함께 확인한다.
 > - **막히면 임의로 갱신하지 않는다.** 갱신안을 사용자에게 보여 주고 `AskUserQuestion` 선택지로 확인을 받은 뒤 반영하고, 커밋을 다시 시도한다.
 > - 새로 클론한 저장소는 `git config core.hooksPath .githooks`를 한 번 실행해야 pre-commit이 동작한다.
 
@@ -36,13 +36,13 @@ description: 커밋 전에 이번 작업에서 받은 피드백(지양어, 표�
 
    | 피드백 종류 | 반영 위치 |
    |---|---|
-   | 개별 단어, 활용형 | [word-choice.md](../../wiki/word-choice.md) |
-   | 문장 구조, 톤, 연결, 표 셀 표현 | [phrasing-style.md](../../wiki/phrasing-style.md) |
-   | 글 구성, 시각 자료, 실무 예시, ASCII 금지 | [blog-authoring.md](../../wiki/blog-authoring.md) |
+   | 개별 단어, 활용형 | [word-choice.md](.ai-agent-common/wiki/word-choice.md) |
+   | 문장 구조, 톤, 연결, 표 셀 표현 | [phrasing-style.md](.ai-agent-common/wiki/phrasing-style.md) |
+   | 글 구성, 시각 자료, 실무 예시, ASCII 금지 | [blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md) |
    | 그림 형식(라벨, 폭, 색, 분기 표기) | [diagram-svg](../diagram-svg/SKILL.md) |
    | 기계로 잡을 수 있는 검사 | [scan-polishing.py](../blog-polishing/scan-polishing.py) |
    | 리뷰 점검 항목 | [blog-review](../blog-review/SKILL.md) 체크리스트 |
-   | 작업 절차, 커밋 방식 | 이 스킬, [CLAUDE.md](../../../CLAUDE.md), [.ai-agent-common/README.md](../../README.md) |
+   | 작업 절차, 커밋 방식 | 이 스킬, [CLAUDE.md](../../../CLAUDE.md), [.ai-agent-common/README.md](.ai-agent-common/README.md) |
 
 3. **이미 반영됐는지 확인**: 규칙 파일을 grep하고, **스캔이 실제로 잡는지 시험한다.** 규칙에 기본형만 있으면 활용형을 놓친다.
    ```bash
@@ -84,7 +84,7 @@ description: 커밋 전에 이번 작업에서 받은 피드백(지양어, 표�
    - `피드백아님`은 판단이 갈릴 수 있으니 이유를 구체적으로 적는다(사용자가 대응표에서 검토한다).
    - 고친 뒤 다시 `resolve`하면 덮어쓰고, 다시 승인이 필요하다.
 
-10. **보고 후 승인 요청**: 사용자에게 아래를 짧게 알리고 `feedback.py table` 대응표를 그대로 보여 준 뒤 `bash .ai-agent-common/skills/rule-sync/approve.sh`를 단독으로 실행한다. 사용자가 권한 확인 창에서 허용하면 승인되고, 그 뒤에 커밋한다(커밋은 [git 계정 정책](../../wiki/git-account.md)대로 johnycho).
+10. **보고 후 승인 요청**: 사용자에게 아래를 짧게 알리고 `feedback.py table` 대응표를 그대로 보여 준 뒤 `bash .ai-agent-common/skills/rule-sync/approve.sh`를 단독으로 실행한다. 사용자가 권한 확인 창에서 허용하면 승인되고, 그 뒤에 커밋한다(커밋은 [git 계정 정책](.ai-agent-common/wiki/git-account.md)대로 johnycho).
    - 추가, 수정한 규칙(파일별)
    - 스윕으로 고친 글 수와 대표 예시
    - 일부러 그대로 둔 문맥과 판단이 필요한 항목(예: 글의 핵심 용어라 바꾸면 제목까지 바뀌는 경우)

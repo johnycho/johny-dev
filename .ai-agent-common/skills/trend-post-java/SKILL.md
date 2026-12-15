@@ -5,7 +5,7 @@ description: Java/JDK 최신 동향(신버전 기능·JEP·preview/incubator·Gr
 
 # Java/JDK 동향 블로그 작성 스킬
 
-Java 언어·JDK·JVM의 변화(신버전 기능, JEP, preview/incubator, GraalVM, LTS/지원 등)를 **johny-dev 톤(실전 관점·판단 과정 중심)** 으로 정리한다. 게시글 형식·MDX·다이어그램 규칙은 반드시 [../../wiki/blog-authoring.md](../../wiki/blog-authoring.md)를 먼저 읽고 그대로 따른다. 아래는 실행 절차.
+Java 언어·JDK·JVM의 변화(신버전 기능, JEP, preview/incubator, GraalVM, LTS/지원 등)를 **johny-dev 톤(실전 관점·판단 과정 중심)** 으로 정리한다. 게시글 형식·MDX·다이어그램 규칙은 반드시 [.ai-agent-common/wiki/blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md)를 먼저 읽고 그대로 따른다. 아래는 실행 절차.
 
 ## 원칙
 - **1차 소스로 사실 검증.** 어느 기능이 **어느 JDK에서 preview → 2nd preview → final(정식)** 인지, 어느 버전이 LTS인지, 문법·동작을 **OpenJDK 원천으로 확정**한다. 블로그·SNS 요약을 그대로 옮기지 않는다. "최신" 대신 **JDK 버전·JEP 번호·날짜**로 표기.
@@ -38,7 +38,7 @@ Java 언어·JDK·JVM의 변화(신버전 기능, JEP, preview/incubator, GraalV
 
 4. **파일명·태그**: `blog/YYYY-MM-DD-<slug>.mdx`, kebab-case. 태그는 `blog/tags.yml`에 있는 것만(예: `[ java ]`; 없으면 등록 또는 기존 태그). 애매하면 사용자 확인.
 
-5. **작성** — [blog-authoring.md](../../wiki/blog-authoring.md) 규칙대로:
+5. **작성** — [blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md) 규칙대로:
    - 프론트매터(`authors: [ johnycho ]`, tags) → `<!-- truncate -->` → 바로 주제(문제/배경)로 시작(메타·연재 프레이밍 금지) → 본문.
    - 본문: 배경/왜 → 무엇이 어떻게(JDK 버전·JEP 명시, preview 여부) → 코드 예제(Java, 필요 시 이전 방식과 대비) → 실무 적용/판단 기준 → 정리. 섹션별 핵심 한 문장 `<mark>`.
    - **다이어그램은 우선순위대로**: C4-PlantUML → PlantUML → Mermaid(최후). 지표·추이는 Canvas. (blog-authoring 4절)
@@ -49,8 +49,8 @@ Java 언어·JDK·JVM의 변화(신버전 기능, JEP, preview/incubator, GraalV
 7. **리뷰(필수)**: 작성·수정 후 반드시 [`blog-review` 스킬](../blog-review/SKILL.md)(`/blog-review`)로 규칙 검토 후 지적 사항을 반영한다.
 
 ## 커밋
-- 커밋·푸시는 [git 계정 정책](../../wiki/git-account.md)에 따라 **johnycho** 계정으로. hook이 자동 검증한다.
+- 커밋·푸시는 [git 계정 정책](.ai-agent-common/wiki/git-account.md)에 따라 **johnycho** 계정으로. hook이 자동 검증한다.
 
 ## 참고
-- 게시글 형식·다이어그램·MDX: [blog-authoring.md](../../wiki/blog-authoring.md) · 표현 다듬기: [`blog-polishing`](../blog-polishing/SKILL.md)
+- 게시글 형식·다이어그램·MDX: [blog-authoring.md](.ai-agent-common/wiki/blog-authoring.md) · 표현 다듬기: [`blog-polishing`](../blog-polishing/SKILL.md)
 - 스프링은 [trend-post-spring](../trend-post-spring/SKILL.md), 그 외 백엔드 일반은 [trend-post-backend](../trend-post-backend/SKILL.md).
