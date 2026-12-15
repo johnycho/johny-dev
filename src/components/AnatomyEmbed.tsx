@@ -1,5 +1,5 @@
 // anatomy 인터랙티브 그림(등각 기계 일러스트)을 본문에 넣는다. 그림 규칙의 예외로 허용된 글에서만 쓴다
-// (.claude/wiki/blog-authoring.md 4절). 빌드: tools/anatomy/<이름>/build.mjs → static/diagrams/<이름>(-light).html
+// (.ai-agent-common/wiki/blog-authoring.md 4절). 빌드: tools/anatomy/<이름>/build.mjs → static/diagrams/<이름>(-light).html
 import React, {useEffect, useRef, useState} from 'react';
 import {useColorMode} from '@docusaurus/theme-common';
 import BrowserOnly from '@docusaurus/BrowserOnly';

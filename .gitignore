@@ -1,6 +1,6 @@
 # Dependencies
 /node_modules
-.claude/skills/resume-verify/node_modules
+.ai-agent-common/skills/resume-verify/node_modules
 
 # Production
 /build
@@ -28,8 +28,8 @@ __pycache__/
 .agents/skills/ego-browser
 .claude/skills/ego-browser
 
-# rule-sync 승인 도장(로컬 전용, 사용자가 approve.sh로 기록)
+# rule-sync 상태(승인 도장, 피드백 원장: 사용자 메시지 원문) — 로컬 전용
+.ai-agent-common/state/
+# 옮기기 전 위치(아직 옮기지 않은 PC 용)
 .claude/.rule-sync-stamp
-
-# 피드백 원장(사용자 메시지 원문, 로컬 전용)
 .claude/feedback/

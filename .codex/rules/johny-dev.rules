@@ -1,9 +1,17 @@
 # johny-dev 확인 창 규칙 (Codex execpolicy)
-# Claude Code 에서는 .claude/hooks/guard-approval.sh 가 훅의 ask 로 확인 창을 띄운다.
+# Claude Code 에서는 .ai-agent-common/hooks/guard-approval.sh 가 훅의 ask 로 확인 창을 띄운다.
 # Codex 훅은 ask 를 지원하지 않으므로, 확인이 필요한 명령을 여기에 prompt 로 등록한다.
 # 이 형태와 다른 변형(다른 명령과 이어 붙임, 인자 추가, 다른 경로)은 훅(.codex/hooks/claude-bridge.sh)이 막는다.
-# 검증: codex execpolicy check --rules .codex/rules/johny-dev.rules -- bash .claude/skills/rule-sync/approve.sh
+# 검증: codex execpolicy check --rules .codex/rules/johny-dev.rules -- bash .ai-agent-common/skills/rule-sync/approve.sh
 
+prefix_rule(
+    pattern = ["bash", ".ai-agent-common/skills/rule-sync/approve.sh"],
+    decision = "prompt",
+    justification = "rule-sync 승인: 대화에 보인 처리 결과 대응표를 확인했으면 허용하세요. 허용하면 승인 도장이 찍히고 커밋할 수 있습니다.",
+    match = ["bash .ai-agent-common/skills/rule-sync/approve.sh"],
+)
+
+# 이전 형태(.claude/skills 는 공통 폴더의 같은 스크립트로 가는 링크). 훅이 두 형태를 모두 확인 대상으로 본다.
 prefix_rule(
     pattern = ["bash", ".claude/skills/rule-sync/approve.sh"],
     decision = "prompt",

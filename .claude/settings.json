@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/log-feedback.sh\""
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.ai-agent-common/hooks/log-feedback.sh\""
           }
         ]
       }
@@ -16,19 +16,19 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-approval.sh\""
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.ai-agent-common/hooks/guard-approval.sh\""
           },
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-git-account.sh\""
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.ai-agent-common/hooks/check-git-account.sh\""
           },
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/require-polishing.sh\""
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.ai-agent-common/hooks/require-polishing.sh\""
           },
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/require-rule-sync.sh\""
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.ai-agent-common/hooks/require-rule-sync.sh\""
           }
         ]
       },
@@ -37,7 +37,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-approval.sh\""
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.ai-agent-common/hooks/guard-approval.sh\""
           }
         ]
       }
@@ -48,7 +48,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/restore-git-account.sh\"",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.ai-agent-common/hooks/restore-git-account.sh\"",
             "statusMessage": "gh 계정 johny-cho로 복귀"
           }
         ]

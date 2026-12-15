@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Codex 훅 입력을 Claude 형식으로 바꿔 .claude/settings.json 에 등록된 훅을 그대로 실행한다.
 
+훅 검사 스크립트 원본은 .ai-agent-common/hooks/ 에 있고, 이 파일은 Codex 전용 입출력 변환만 한다.
+
 사용법: claude_bridge.py <이벤트>   (stdin: Codex 훅 JSON)
   이벤트: UserPromptSubmit | PreToolUse | PostToolUse
 
@@ -198,7 +200,7 @@ def main():
         deny(event, f"[확인 필요] {reason}\n"
                     "Codex 훅은 확인 창을 띄울 수 없어 막았습니다. 확인이 필요한 명령은 .codex/rules/*.rules 에 "
                     "등록된 형태 그대로, 다른 명령과 이어 붙이지 말고 단독으로 실행하세요(예: 저장소 최상위에서 "
-                    "'bash .claude/skills/rule-sync/approve.sh').")
+                    "'bash .ai-agent-common/skills/rule-sync/approve.sh').")
     sys.exit(0)
 
 
