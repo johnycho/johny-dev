@@ -1,3 +1,8 @@
+---
+name: diagram-static
+description: "[보관, 미사용] 정적 다이어그램 스킬 (코드 → SVG/Mermaid)"
+---
+
 # [보관, 미사용] 정적 다이어그램 스킬 (코드 → SVG/Mermaid)
 
 > **보관용 스킬이다. 블로그 그림은 손수 SVG([diagram-svg](../diagram-svg/SKILL.md))만 쓴다.** 언젠가 필요할 수 있어 삭제하지 않고 남겨 둔다. 이 방식을 쓰려면 먼저 사용자에게 확인받고, `scan-polishing.py`가 지적하므로 사유와 함께 `--allow`로 예외 등록한다.

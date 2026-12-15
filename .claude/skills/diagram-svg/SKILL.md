@@ -1,3 +1,8 @@
+---
+name: diagram-svg
+description: "손수 작성 SVG 개념도 스킬 (hand-authored SVG)"
+---
+
 # 손수 작성 SVG 개념도 스킬 (hand-authored SVG)
 
 `<rect>`·`<text>`·`<line>` 좌표를 **직접 배치**해 만든 **정적 SVG 개념도/설명도**를 넣는다. 라이브러리·렌더 도구 없이 손으로 그리므로 **레이아웃을 완전히 통제**할 수 있다. PlantUML/C4/Mermaid의 자동 레이아웃으로는 의도대로 안 나오는 그림을 깔끔하게 그릴 때 쓴다. 형식·MDX·모바일 폭 규칙은 [../../wiki/blog-authoring.md](../../wiki/blog-authoring.md) 4절을 함께 본다.

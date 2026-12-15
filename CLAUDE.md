@@ -26,8 +26,21 @@ johny-dev 기술 블로그 (Docusaurus). 게시글은 `blog/*.mdx`로 작성하�
   - 절차/스킬 → [`.claude/skills/resume-verify/SKILL.md`](.claude/skills/resume-verify/SKILL.md) (또는 `/resume-verify`)
   - 핵심: 내용은 **단일 원천 `src/components/resume/data.ts`** 만 수정 → **Rezumi 피드백 반영** → **PDF 페이지 오버플로 최종 확인**(헤드리스 렌더로 항목이 다음 페이지로 어색하게 넘어가지 않는지)까지 하고 종료.
 
+## 에이전트별 차이 (Claude Code · Codex)
+이 파일(`AGENTS.md`는 이 파일로 가는 링크)과 skill 본문은 Claude Code 표기로 쓴다. Codex 에서는 아래 표대로 바꿔 읽는다. 규칙, 절차, 훅이 막는 대상은 같다.
+
+| 항목 | Claude Code | Codex |
+|---|---|---|
+| skill 호출 | `/blog-post` (`.claude/skills/<이름>`) | `$blog-post` (`.agents/skills/<이름>` 은 `.claude/skills/<이름>` 링크). 본문의 `/<이름>` 은 `$<이름>` 으로 읽는다 |
+| 사용자 확인 | `AskUserQuestion` 선택지 창 | 번호 선택지를 텍스트로 제시하고 번호로 답받는다(`1. <안> (Recommended)` `2. <안>` …). 근거와 초안은 질문 전에 본문으로 보여 준다 |
+| 명령 실행 확인 창(rule-sync 승인) | 훅(`guard-approval.sh`)의 `ask` | `.codex/rules/johny-dev.rules` 의 `prompt`. 저장소 최상위에서 `bash .claude/skills/rule-sync/approve.sh` 를 단독으로 실행해야 확인 창이 뜨고, 다른 형태는 훅이 막는다 |
+| 훅 등록 위치 | `.claude/settings.json` → `.claude/hooks/*.sh` | `.codex/hooks.json` → `.codex/hooks/claude-bridge.sh` 가 `.claude/settings.json` 의 훅을 같은 순서로 실행한다(파일 편집 `apply_patch` 는 경로마다 Edit, Write 입력으로 변환). 처음 한 번 프로젝트를 신뢰하고 `/hooks` 에서 훅을 신뢰해야 동작한다 |
+| 하위 에이전트, worker | 지금 세션의 에이전트를 따른다(Claude 세션이면 claude) | 지금 세션의 에이전트를 따른다(Codex 세션이면 codex). 환경변수로 판별하지 않는다 |
+
+본문에서 "Claude는 ~하지 않는다"처럼 Claude를 주어로 쓴 규칙(승인, 원장, 도장 파일)은 Codex 에도 그대로 적용된다. 훅을 새로 등록하거나 고칠 때는 `.claude/settings.json` 과 `.claude/hooks/` 만 고친다(Codex 쪽은 브리지가 따라간다).
+
 ## 사용자 확인 방식
-- 사용자 확인이 필요하면 **`AskUserQuestion` 선택지 창을 먼저 쓴다.** 텍스트로 "~할까요?"라고 묻고 답을 기다리는 방식은 선택지로 나타내기 어려운 자유 입력이 필요할 때만 쓴다. 명령 실행 자체를 사용자가 허용해야 하는 경우(rule-sync 승인)는 hook이 띄우는 권한 확인 창(ask)을 쓴다.
+- 사용자 확인이 필요하면 **`AskUserQuestion` 선택지 창을 먼저 쓴다**(Codex 는 위 표의 번호 선택지 텍스트). 텍스트로 "~할까요?"라고 묻고 답을 기다리는 방식은 선택지로 나타내기 어려운 자유 입력이 필요할 때만 쓴다. 명령 실행 자체를 사용자가 허용해야 하는 경우(rule-sync 승인)는 hook이 띄우는 권한 확인 창(ask)을 쓴다.
 
 ## 참고
 - 저자 설정: `blog/authors.yml` · 태그 설정: `blog/tags.yml`
