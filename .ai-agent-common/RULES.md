@@ -35,11 +35,11 @@ johny-dev 기술 블로그 (Docusaurus). 게시글은 `blog/*.mdx`로 작성하�
 |---|---|---|
 | skill 호출 | `/blog-post` (`.claude/skills/<이름>` 은 `.ai-agent-common/skills/<이름>` 링크) | `$blog-post` (`.agents/skills/<이름>` 도 같은 원본으로 가는 링크). 본문의 `/<이름>` 은 `$<이름>` 으로 읽는다 |
 | 사용자 확인 | `AskUserQuestion` 선택지 창 | 번호 선택지를 텍스트로 제시하고 번호로 답받는다(`1. <안> (Recommended)` `2. <안>` …). 근거와 초안은 질문 전에 본문으로 보여 준다 |
-| 명령 실행 확인 창(rule-sync 승인) | 훅(`guard-approval.sh`)의 `ask` | `.codex/rules/johny-dev.rules` 의 `prompt`. 저장소 최상위에서 `bash .ai-agent-common/skills/rule-sync/approve.sh` 를 단독으로 실행해야 확인 창이 뜨고, 다른 형태는 훅이 막는다 |
-| 훅 등록 위치 | `.claude/settings.json` → `.ai-agent-common/hooks/*.sh` | `.codex/hooks.json` → `.codex/hooks/claude-bridge.sh` 가 `.claude/settings.json` 의 훅을 같은 순서로 실행한다(파일 편집 `apply_patch` 는 경로마다 Edit, Write 입력으로 변환). 처음 한 번 프로젝트를 신뢰하고 `/hooks` 에서 훅을 신뢰해야 동작한다 |
+| 명령 실행 확인 창(rule-sync 승인) | 검사 `guard-approval.sh` 가 확인 필요(exit 3)를 내면 어댑터 `.claude/hooks/policy.py` 가 훅의 `ask` 로 바꾼다 | `.codex/rules/johny-dev.rules` 의 `prompt`. 저장소 최상위에서 `bash .ai-agent-common/skills/rule-sync/approve.sh` 를 단독으로 실행해야 확인 창이 뜨고, 다른 형태는 훅이 막는다 |
+| 훅 등록, 입출력 변환 | `.claude/settings.json` → 어댑터 `.claude/hooks/policy.py <검사>` → 공통 검사 `.ai-agent-common/hooks/<검사>.sh` | `.codex/hooks.json` → 어댑터 `.codex/hooks/policy.py <이벤트>` 가 `.claude/settings.json` 에 등록된 검사를 같은 순서로 실행한다(파일 편집 `apply_patch` 는 패치 헤더의 경로를 편집 대상으로 넘긴다). 처음 한 번 프로젝트를 신뢰하고 `/hooks` 에서 훅을 신뢰해야 동작한다(`.codex/hooks.json` 이 바뀌면 다시, 확인은 `python3 .codex/hooks/trust-check.py`) |
 | 하위 에이전트, worker | 지금 세션의 에이전트를 따른다(Claude 세션이면 claude) | 지금 세션의 에이전트를 따른다(Codex 세션이면 codex). 환경변수로 판별하지 않는다 |
 
-본문에서 "Claude는 ~하지 않는다"처럼 Claude를 주어로 쓴 규칙(승인, 원장, 도장 파일)은 Codex 에도 그대로 적용된다. 훅을 새로 등록하거나 고칠 때는 `.claude/settings.json`(등록)과 `.ai-agent-common/hooks/`(검사 스크립트)만 고친다(Codex 쪽은 브리지가 따라간다). skill, 규칙 문서, 훅 스크립트는 `.ai-agent-common/` 의 원본을 고치고 `.claude/skills`, `.agents/skills` 의 링크는 건드리지 않는다. `ego-browser` skill 만 외부 설치 도구(skills.sh)가 `.agents/skills/ego-browser` 에 직접 설치한다.
+본문에서 "Claude는 ~하지 않는다"처럼 Claude를 주어로 쓴 규칙(승인, 원장, 도장 파일)은 Codex 에도 그대로 적용된다. 훅을 새로 등록하거나 고칠 때는 `.ai-agent-common/hooks/`(에이전트와 무관한 검사 본문, [훅 검사 규약](README.md#훅-검사-규약))과 `.claude/settings.json`(등록)만 고친다(Codex 쪽은 어댑터가 같은 등록을 읽는다). 에이전트 입출력 형식이 바뀔 때만 `.claude/hooks/policy.py`, `.codex/hooks/policy.py` 를 고친다. skill, 규칙 문서, 훅 검사는 `.ai-agent-common/` 의 원본을 고치고 `.claude/skills`, `.agents/skills` 의 링크는 건드리지 않는다. `ego-browser` skill 만 외부 설치 도구(skills.sh)가 `.agents/skills/ego-browser` 에 직접 설치한다.
 
 ## 사용자 확인 방식
 - 사용자 확인이 필요하면 **`AskUserQuestion` 선택지 창을 먼저 쓴다**(Codex 는 위 표의 번호 선택지 텍스트). 텍스트로 "~할까요?"라고 묻고 답을 기다리는 방식은 선택지로 나타내기 어려운 자유 입력이 필요할 때만 쓴다. 명령 실행 자체를 사용자가 허용해야 하는 경우(rule-sync 승인)는 hook이 띄우는 권한 확인 창(ask)을 쓴다.

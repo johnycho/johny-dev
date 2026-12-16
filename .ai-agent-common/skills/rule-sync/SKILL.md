@@ -16,9 +16,9 @@ description: 커밋 전에 이번 작업에서 받은 피드백(지양어, 표�
 > **피드백 원장으로 강제된다(빠짐 0).**
 > - **수집**: [`log-feedback.sh`](.ai-agent-common/hooks/log-feedback.sh)(UserPromptSubmit)가 사용자 메시지를 받을 때마다 `.ai-agent-common/state/feedback/ledger.jsonl`에 원문 그대로 남긴다. 기억이나 컨텍스트 압축과 무관하다. 커밋, 푸시 명령만 자동 처리된다.
 > - **처리**: 모든 메시지에 [`feedback.py`](feedback.py) `resolve`로 처리 결과를 붙여야 한다. 단어는 시험 문장(회귀 테스트로 쌓임), 문장, 그림구성, 작업방식은 반영 위치와 그 안의 문자열, 피드백아님은 이유가 필수이고, 스캐너가 못 잡거나 반영 위치에 내용이 없으면 기록이 거부된다.
-> - **승인**: 처리 결과 대응표(`feedback.py table`)를 보고 Claude가 `bash .ai-agent-common/skills/rule-sync/approve.sh`를 **다른 명령 없이 단독으로** 실행한다. hook이 권한 확인 창(ask)을 띄우고 **사용자가 허용해야** 실행된다(사용자가 `! bash .ai-agent-common/skills/rule-sync/approve.sh`로 직접 실행해도 된다). 이어 붙인 명령, `feedback.py approve`, 원장과 도장 파일 접근은 막힌다([`guard-approval.sh`](.ai-agent-common/hooks/guard-approval.sh)).
-> - **차단**: 미처리 메시지, 미승인 처리 결과, 승인 뒤 파일 변경, 회귀 테스트 실패, 반영 위치 누락 중 하나라도 있으면 커밋이 막힌다. Claude 도구 호출은 [`require-rule-sync.sh`](.ai-agent-common/hooks/require-rule-sync.sh), 그 밖의 모든 경로는 git [`pre-commit`](../../../.githooks/pre-commit)(`core.hooksPath=.githooks`)이 막는다. 블로그 전체 폴리싱 스캔도 함께 확인한다.
-> - **막히면 임의로 갱신하지 않는다.** 갱신안을 사용자에게 보여 주고 `AskUserQuestion` 선택지로 확인을 받은 뒤 반영하고, 커밋을 다시 시도한다.
+> - **승인**: 처리 결과 대응표(`feedback.py table`)를 보고 에이전트가 `bash .ai-agent-common/skills/rule-sync/approve.sh`를 **다른 명령 없이 단독으로** 실행한다. 검사가 확인 필요를 내면 사용자에게 권한 확인 창이 뜨고(띄우는 방법은 RULES.md 의 에이전트별 차이) **사용자가 허용해야** 실행된다(사용자가 직접 실행해도 된다). 이어 붙인 명령, `feedback.py approve`, 원장과 도장 파일 접근은 막힌다([`guard-approval.sh`](.ai-agent-common/hooks/guard-approval.sh)).
+> - **차단**: 미처리 메시지, 미승인 처리 결과, 승인 뒤 파일 변경, 회귀 테스트 실패, 반영 위치 누락 중 하나라도 있으면 커밋이 막힌다. 에이전트 도구 호출은 [`require-rule-sync.sh`](.ai-agent-common/hooks/require-rule-sync.sh), 그 밖의 모든 경로는 git [`pre-commit`](../../../.githooks/pre-commit)(`core.hooksPath=.githooks`)이 막는다. 블로그 전체 폴리싱 스캔도 함께 확인한다.
+> - **막히면 임의로 갱신하지 않는다.** 갱신안을 사용자에게 보여 주고 선택지 질문 도구(Claude `AskUserQuestion`, Codex 는 RULES.md 의 에이전트별 차이대로)로 확인을 받은 뒤 반영하고, 커밋을 다시 시도한다.
 > - 새로 클론한 저장소는 `git config core.hooksPath .githooks`를 한 번 실행해야 pre-commit이 동작한다.
 
 ## 절차
@@ -52,7 +52,7 @@ description: 커밋 전에 이번 작업에서 받은 피드백(지양어, 표�
    - 잡히지 않으면, 어느 문맥에서든 지양하는 단어는 좌열 사전형 뒤에 `+`를 붙여 활용형을 자동 생성한다(예: `낡다+`). 특정 문맥만 지양하는 단어나 불규칙 활용형은 좌열에 활용형(예: 풀립니다, 풀려, 안 풀려)을 직접 추가한다.
    - 그림 라벨에서 받은 지적이면 ```svg 블록 안의 `<text>`나 ```plantuml 블록의 따옴표 라벨로 넣어 시험한다.
 
-4. **갱신안 확인 받기**: 추가, 수정할 규칙과 블로그 전체 적용 범위(바꿀 곳 수, 대표 예시, 그대로 둘 문맥)를 사용자에게 보여 주고 **`AskUserQuestion` 선택지(예: 이대로 반영 / 일부 수정 / 반영 안 함)로 확인을 받는다.** 확인 없이 규칙이나 글을 바꾸지 않는다. 갱신할 것이 없으면 그 사실을 알리고 확인받는다.
+4. **갱신안 확인 받기**: 추가, 수정할 규칙과 블로그 전체 적용 범위(바꿀 곳 수, 대표 예시, 그대로 둘 문맥)를 사용자에게 보여 주고 **선택지 질문 도구(Claude 는 `AskUserQuestion` 선택지(예: 이대로 반영 / 일부 수정 / 반영 안 함), Codex 는 RULES.md 의 에이전트별 차이대로 번호 선택지)로 확인을 받는다.** 확인 없이 규칙이나 글을 바꾸지 않는다. 갱신할 것이 없으면 그 사실을 알리고 확인받는다.
 
 5. **규칙 추가, 수정**(확인받은 대로):
    - 새 행의 **대체어가 이미 지양어 좌열에 있지 않은지** 확인한다(지양어를 지양어로 바꾸지 않는다).

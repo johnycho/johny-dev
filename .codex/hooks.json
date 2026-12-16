@@ -5,9 +5,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.codex/hooks/claude-bridge.sh\" UserPromptSubmit",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/policy.py\" UserPromptSubmit",
             "timeout": 60,
-            "statusMessage": "johny-dev 훅(.claude/settings.json) 실행"
+            "statusMessage": "johny-dev 훅 검사 실행"
           }
         ]
       }
@@ -17,9 +17,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.codex/hooks/claude-bridge.sh\" PreToolUse",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/policy.py\" PreToolUse",
             "timeout": 300,
-            "statusMessage": "johny-dev 훅(.claude/settings.json) 실행"
+            "statusMessage": "johny-dev 훅 검사 실행"
           }
         ]
       }
@@ -29,9 +29,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.codex/hooks/claude-bridge.sh\" PostToolUse",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/policy.py\" PostToolUse",
             "timeout": 60,
-            "statusMessage": "johny-dev 훅(.claude/settings.json) 실행"
+            "statusMessage": "johny-dev 훅 검사 실행"
           }
         ]
       }

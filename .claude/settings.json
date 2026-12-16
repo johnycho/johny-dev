@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.ai-agent-common/hooks/log-feedback.sh\""
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/policy.py\" log-feedback"
           }
         ]
       }
@@ -16,19 +16,19 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.ai-agent-common/hooks/guard-approval.sh\""
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/policy.py\" guard-approval"
           },
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.ai-agent-common/hooks/check-git-account.sh\""
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/policy.py\" check-git-account"
           },
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.ai-agent-common/hooks/require-polishing.sh\""
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/policy.py\" require-polishing"
           },
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.ai-agent-common/hooks/require-rule-sync.sh\""
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/policy.py\" require-rule-sync"
           }
         ]
       },
@@ -37,7 +37,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.ai-agent-common/hooks/guard-approval.sh\""
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/policy.py\" guard-approval"
           }
         ]
       }
@@ -48,7 +48,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.ai-agent-common/hooks/restore-git-account.sh\"",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/policy.py\" restore-git-account",
             "statusMessage": "gh 계정 johny-cho로 복귀"
           }
         ]

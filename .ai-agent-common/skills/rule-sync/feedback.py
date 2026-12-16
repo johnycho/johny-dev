@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """피드백 원장(ledger): 사용자 메시지를 빠짐없이 기록하고, 모든 메시지에 처리 결과가 붙어야 커밋을 허용한다.
 
-  log                 UserPromptSubmit hook 전용. 사용자 메시지를 원장에 추가한다(커밋, 푸시 명령은 자동 처리).
+  log                 검사 log-feedback.sh 전용(stdin: {"prompt", "session_id"}). 사용자 메시지를 원장에 추가한다(커밋, 푸시 명령은 자동 처리).
   pending             처리 결과가 없는 메시지를 원문 그대로 보여 준다.
   status              기록, 처리 건수와 마지막 기록(훅이 동작하는지 확인용)
   resolve <id> <처리> [--note 설명] [--test 문장 [--expect 항목]]... [--where 파일 --grep 문자열]...
@@ -11,7 +11,7 @@
                         문장, 그림구성, 작업방식  --where/--grep(반영한 파일과 그 안에 있어야 할 문자열)
   table               승인 대기 중인 처리 결과 대응표(사용자 검토용)
   check               커밋 가능 여부. 미처리, 미승인, 승인 뒤 파일 변경, 회귀 테스트 실패, 반영 위치 누락이면 실패
-  approve             사용자 승인 전용(approve.sh로 실행, Claude가 실행하면 권한 확인 창에서 사용자가 허용해야 한다). check 항목을 확인하고 대응표를 보여 준 뒤 승인 도장을 찍는다.
+  approve             사용자 승인 전용(approve.sh로 실행, 에이전트가 실행하면 확인 창에서 사용자가 허용해야 한다). check 항목을 확인하고 대응표를 보여 준 뒤 승인 도장을 찍는다.
 
 원장(.ai-agent-common/state/feedback/)과 승인 도장(.ai-agent-common/state/.rule-sync-stamp)은 로컬 전용이다. 회귀 테스트는 저장소에 남는다.
 """
@@ -28,16 +28,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 STATE = os.path.join(ROOT, ".ai-agent-common", "state")
 FB = os.path.join(STATE, "feedback")
 STAMP = os.path.join(STATE, ".rule-sync-stamp")
-# 상태 폴더는 로컬 전용이라 PC 마다 사용자가 직접 옮긴다. 아직 옮기지 않은 PC 에서는 이전 위치를 그대로 쓴다.
-# 옮기는 명령: mkdir -p .ai-agent-common/state && mv .claude/feedback .ai-agent-common/state/feedback
-#              && mv .claude/.rule-sync-stamp .ai-agent-common/state/.rule-sync-stamp
-if not os.path.isdir(STATE) and os.path.isdir(os.path.join(ROOT, ".claude", "feedback")):
-    FB = os.path.join(ROOT, ".claude", "feedback")
-    STAMP = os.path.join(ROOT, ".claude", ".rule-sync-stamp")
 LEDGER = os.path.join(FB, "ledger.jsonl")
 RESOLUTIONS = os.path.join(FB, "resolutions.jsonl")
 # 이전 처리 결과의 반영 위치는 옮기기 전 경로로 기록돼 있다. 확인할 때 새 경로로 바꿔 읽는다(기록은 고치지 않는다).
-LEGACY_PATHS = [(".claude/skills/", ".ai-agent-common/skills/"), (".claude/hooks/", ".ai-agent-common/hooks/"),
+# 위에서부터 처음 맞는 접두어 하나만 바꾼다. 확인 창(ask) 출력은 검사 본문에서 Claude 어댑터로 옮겼다.
+LEGACY_PATHS = [(".claude/hooks/guard-approval.sh", ".claude/hooks/policy.py"),
+                (".claude/skills/", ".ai-agent-common/skills/"), (".claude/hooks/", ".ai-agent-common/hooks/"),
                 (".claude/wiki/", ".ai-agent-common/wiki/"), (".claude/README.md", ".ai-agent-common/README.md"),
                 ("CLAUDE.md", ".ai-agent-common/RULES.md")]
 REG = os.path.join(ROOT, ".ai-agent-common", "skills", "blog-polishing", "regression.tsv")

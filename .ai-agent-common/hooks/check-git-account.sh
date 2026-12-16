@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# PreToolUse(Bash) hook
+# 검사: 커밋, 푸시 계정 (셸 명령 직전)
+# 입력, 결과는 훅 검사 규약(.ai-agent-common/README.md "훅 검사 규약")을 따른다.
 # johny-dev 저장소는 johnycho GitHub 계정으로 커밋/푸시해야 한다.
 # git push / git commit 실행 시 gh 활성 계정이 johnycho가 아니면 차단하고 안내한다.
 # (그 외 명령에는 영향 없음)
 
-input=$(cat)
+[ "${HOOK_TOOL:-}" = shell ] || exit 0
 
 # git push / git commit 이 아니면 즉시 통과 (빠른 경로)
-printf '%s' "$input" | grep -Eq 'git[[:space:]]+(push|commit)' || exit 0
+printf '%s' "${HOOK_CMD:-}" | grep -Eq 'git[[:space:]]+(push|commit)' || exit 0
 
 # gh 활성 계정 파싱 (네트워크 호출 없이 gh auth status 로컬 상태 사용)
 active=$(gh auth status 2>/dev/null | awk '
