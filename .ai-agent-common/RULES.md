@@ -35,7 +35,7 @@ johny-dev 기술 블로그 (Docusaurus). 게시글은 `blog/*.mdx`로 작성하�
 |---|---|---|
 | skill 호출 | `/blog-post` (`.claude/skills/<이름>` 은 `.ai-agent-common/skills/<이름>` 링크) | `$blog-post` (`.agents/skills/<이름>` 도 같은 원본으로 가는 링크). 본문의 `/<이름>` 은 `$<이름>` 으로 읽는다 |
 | 사용자 확인 | `AskUserQuestion` 선택지 창 | 번호 선택지를 텍스트로 제시하고 번호로 답받는다(`1. <안> (Recommended)` `2. <안>` …). 근거와 초안은 질문 전에 본문으로 보여 준다 |
-| 명령 실행 확인 창(rule-sync 승인) | 검사 `guard-approval.sh` 가 확인 필요(exit 3)를 내면 어댑터 `.claude/hooks/policy.py` 가 훅의 `ask` 로 바꾼다 | `.codex/rules/johny-dev.rules` 의 `prompt`. 저장소 최상위에서 `bash .ai-agent-common/skills/rule-sync/approve.sh` 를 단독으로 실행해야 확인 창이 뜨고, 다른 형태는 훅이 막는다 |
+| 명령 실행 확인 창(rule-sync 승인) | 검사 `guard-approval.sh` 가 확인 필요(exit 3)를 내면 어댑터 `.claude/hooks/policy.py` 가 훅의 `ask` 로 바꾼다. 또는 mod `blog-progress` 의 입력창 위 승인 카드 [승인](사용자가 누름)으로 승인한다 — 승인을 요청할 때 `bash .claude/skills/blog-progress/bin/request-approval.sh` 로 세션을 등록해 두면 [승인] 즉시 그 세션에 승인 완료가 온다(사용자가 따로 알리지 않아도 된다) | `.codex/rules/johny-dev.rules` 의 `prompt`. 저장소 최상위에서 `bash .ai-agent-common/skills/rule-sync/approve.sh` 를 단독으로 실행해야 확인 창이 뜨고, 다른 형태는 훅이 막는다 |
 | 훅 등록, 입출력 변환 | `.claude/settings.json` → 어댑터 `.claude/hooks/policy.py <검사>` → 공통 검사 `.ai-agent-common/hooks/<검사>.sh` | `.codex/hooks.json` → 어댑터 `.codex/hooks/policy.py <이벤트>` 가 `.claude/settings.json` 에 등록된 검사를 같은 순서로 실행한다(파일 편집 `apply_patch` 는 패치 헤더의 경로를 편집 대상으로 넘긴다). 처음 한 번 프로젝트를 신뢰하고 `/hooks` 에서 훅을 신뢰해야 동작한다(`.codex/hooks.json` 이 바뀌면 다시, 확인은 `python3 .codex/hooks/trust-check.py`) |
 | 하위 에이전트, worker | 지금 세션의 에이전트를 따른다(Claude 세션이면 claude) | 지금 세션의 에이전트를 따른다(Codex 세션이면 codex). 환경변수로 판별하지 않는다 |
 

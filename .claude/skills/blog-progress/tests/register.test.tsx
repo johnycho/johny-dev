@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { activeAccount, approvalKey, describeCall, needsApproval, parseApprovalTable, parseChanged, parsePending, parsePolish, pendingCount } from '../hooks/register'
+import { activeAccount, approvalKey, parseWaiters, describeCall, needsApproval, parseApprovalTable, parseChanged, parsePending, parsePolish, pendingCount } from '../hooks/register'
 import { layoutColumns } from '../hooks/table'
 
 test('피드백 원장 출력을 읽는다', async () => {
@@ -45,4 +45,10 @@ test('승인 대기 판정과 대응표', async () => {
   expect(needsApproval({ ...base, ruleSyncReasons: ['회귀 테스트 실패: x'] })).toBe(false)
   expect(needsApproval({ ...base, ruleSyncOk: true, ruleSyncReasons: [] })).toBe(false)
   expect(approvalKey({ toApprove: rows, ruleSyncReasons: base.ruleSyncReasons })).toBe('F0159:피드백아님|미승인 처리 결과 F0159 (피드백아님)')
+})
+
+test('승인 대기 세션 기록을 읽는다', async () => {
+  const text = '{"sessionId":"a","at":1000}\n{"sessionId":"a","at":1001}\n{"sessionId":"b","at":10}\nbroken\n'
+  expect(parseWaiters(text, 2000)).toEqual(['a', 'b'])
+  expect(parseWaiters(text, 1000 + 90_000)).toEqual([])
 })

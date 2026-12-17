@@ -22,6 +22,8 @@ export type Readiness = {
   polishAt: number
   /** 승인 대기 처리 결과(feedback.py table) */
   toApprove: ApprovalRow[]
+  /** 승인을 기다리는 Claude 세션 수(bin/request-approval.sh 로 등록) */
+  waiters: number
 }
 
 /** 승인할 처리 결과 한 줄 */

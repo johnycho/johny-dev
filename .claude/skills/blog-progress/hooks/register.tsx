@@ -20,7 +20,7 @@ const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', 
 const APPROVAL = '승인 대기: '
 const ACCOUNT = 'johnycho'
 
-const ready = atom({ plugin: 'blog-progress', key: 'ready' } as const, null, { shape: 'ready-2' })
+const ready = atom({ plugin: 'blog-progress', key: 'ready' } as const, null, { shape: 'ready-3' })
 const waiting = atom({ plugin: 'blog-progress', key: 'waiting' } as const, '')
 const tick = atom({ plugin: 'blog-progress', key: 'tick' } as const, 0)
 const pinned = atom({ plugin: 'blog-progress', key: 'pinned' } as const, false)
@@ -110,9 +110,24 @@ export function approvalKey(r: Pick<Readiness, 'toApprove' | 'ruleSyncReasons'>)
   return [...r.toApprove.map(x => `${x.id}:${x.kind}`), ...r.ruleSyncReasons].join('|')
 }
 
+/** bin/request-approval.sh 가 남긴 승인 대기 세션 기록(한 줄에 하나)을 읽는다. 하루 지난 기록은 버린다. */
+export function parseWaiters(text: string, nowSec: number): string[] {
+  const ids: string[] = []
+  for (const line of text.split('\n')) {
+    try {
+      const w = JSON.parse(line) as { sessionId?: string; at?: number }
+      if (w.sessionId && (!w.at || nowSec - w.at < 86_400) && !ids.includes(w.sessionId)) ids.push(w.sessionId)
+    } catch {
+      // 깨진 줄은 건너뛴다
+    }
+  }
+  return ids
+}
+
 // ---------------------------------------------------------------- 조회
 
 let root = ''
+let waitersFile = ''
 
 async function run($: Dollar, argv: string[]): Promise<{ code: number; out: string }> {
   const r = await $.process.run(argv, { cwd: root, timeoutMs: 60_000 })
@@ -153,6 +168,7 @@ async function refresh($: Dollar, withPolish: boolean): Promise<void> {
       readAt: await $.clock.now(),
       polishAt,
       toApprove: parseApprovalTable(table.out),
+      waiters: (await readWaiters($)).length,
     }
     await update($, ready, () => value)
     // 승인만 남으면 운영체제 알림을 한 번 보낸다
@@ -165,12 +181,40 @@ async function refresh($: Dollar, withPolish: boolean): Promise<void> {
   }
 }
 
+async function readWaiters($: Dollar): Promise<string[]> {
+  try {
+    return parseWaiters(await $.fs.read(waitersFile), Math.floor((await $.clock.now()) / 1000))
+  } catch {
+    return []
+  }
+}
+
+/** 승인을 기다리던 세션에 승인 완료를 알린다: 이 세션이면 프롬프트로, 다른 세션이면 메시지로. */
+async function notifyWaiters($: Dollar): Promise<string> {
+  const ids = await readWaiters($)
+  if (ids.length === 0) return ''
+  const me = await $.session.id()
+  const text = `✅ johny-dev rule-sync 승인 완료(${new Date(await $.clock.now()).toTimeString().slice(0, 5)}). 승인 도장이 찍혔으니 feedback.py check 로 확인하고 커밋을 이어서 진행하세요.`
+  const failed: string[] = []
+  for (const id of ids) {
+    if (id === me) {
+      void $.prompt.submit({ text })
+      continue
+    }
+    const r = await $.session.send({ to: { sessionId: id }, text }).catch(() => ({ isDelivered: false as const, reason: '보내기 실패' }))
+    if (!r.isDelivered) failed.push(id.slice(0, 8))
+  }
+  await $.fs.write(waitersFile, '')
+  return failed.length === 0 ? ` · 기다리던 세션 ${ids.length}개에 알림` : ` · 알림 실패 ${failed.join(', ')}(세션이 닫혔을 수 있음)`
+}
+
 /** 사용자가 [승인]을 누르면 approve.sh 를 실행한다. 승인은 사람이 버튼을 눌러야만 일어난다. */
 async function approve($: Dollar): Promise<void> {
   await update($, approveMsg, () => '⠹ 승인하는 중…')
   const r = await run($, ['bash', '.ai-agent-common/skills/rule-sync/approve.sh'])
   const lines = r.out.split('\n').map(l => l.trim()).filter(Boolean)
-  await update($, approveMsg, () => (r.code === 0 ? `✅ ${lines.find(l => l.startsWith('승인 완료')) ?? '승인 완료'}` : `❌ 승인하지 못했습니다: ${lines.slice(0, 3).join(' · ')}`))
+  const notified = r.code === 0 ? await notifyWaiters($) : ''
+  await update($, approveMsg, () => (r.code === 0 ? `✅ ${lines.find(l => l.startsWith('승인 완료')) ?? '승인 완료'}${notified}` : `❌ 승인하지 못했습니다: ${lines.slice(0, 3).join(' · ')}`))
   await refresh($, false)
 }
 
@@ -232,6 +276,7 @@ function ApprovalCard({ ui, r, avail, msg, onApprove, onLater }: { ui: Ui; r: Re
       <Text color="subtle" wrap="wrap">
         대응표가 맞으면 [승인]을 누르세요(입력창 위 줄은 ctrl+x 탭이나 클릭으로 선택한 뒤 a). 승인하면 지금 파일 상태로 도장이 찍히고, 그 뒤에 파일이 바뀌면 다시 승인해야 합니다.
       </Text>
+      {r.waiters > 0 && <Text color="claude">{`🔔 승인하면 기다리는 Claude 세션 ${r.waiters}개에 자동으로 알립니다`}</Text>}
       {msg && (
         <Text color={msg.startsWith('❌') ? 'error' : msg.startsWith('✅') ? 'success' : 'suggestion'} bold>
           {msg}
@@ -367,6 +412,7 @@ export const register: Register = on => {
     const result = await next(e)
     const home = (await $.env.get('HOME')) ?? ''
     root = `${home}/Documents/johny-dev`
+    waitersFile = `${home}/.local/state/blog-progress/approval-waiters.jsonl`
     isActive = e.cwd === root || e.cwd.startsWith(`${root}/`)
     for (const t of timers) t.cancel()
     timers = []
