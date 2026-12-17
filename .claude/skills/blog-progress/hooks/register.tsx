@@ -30,12 +30,9 @@ const waiting = atom({ plugin: 'blog-progress', key: 'waiting' } as const, '')
 const tick = atom({ plugin: 'blog-progress', key: 'tick' } as const, 0)
 // 이 세션이 표를 보일 세션인지. 입력창 위 영역은 session.start 가 끝나기 전에 처음 그려지므로, 그리는 쪽이 이 값을 읽어 두어야 판정이 끝날 때 다시 그려진다
 const active = atom({ plugin: 'blog-progress', key: 'active' } as const, false)
-// [↻ 새로고침] 을 누른 뒤 다시 읽는 중인지, 마지막으로 다 읽은 시각(ms)
+// [↻] 을 누른 뒤 다시 읽는 중인지
 const refreshBusy = atom({ plugin: 'blog-progress', key: 'refreshBusy' } as const, false)
-const refreshedAt = atom({ plugin: 'blog-progress', key: 'refreshedAt' } as const, 0)
 
-/** 새로고침한 시각(`HH:MM:SS`), 아직이면 빈 문자열 */
-const stampOf = (ms: number) => (ms ? new Date(ms).toTimeString().slice(0, 8) : '')
 // 리뷰 형식이 아닌 하위 에이전트 결과(실행 기록 아래 카드)와, 백그라운드 결과를 원래 실행 기록에 붙이려고 둔 하위 에이전트 id → tool_use_id
 const agentResults = atom({ plugin: 'blog-progress', key: 'agentResults' } as const, [] as AgentResult[], { shape: 'agentResults-1' })
 const spawned = atom({ plugin: 'blog-progress', key: 'spawned' } as const, [] as SpawnedAgent[])
@@ -271,7 +268,12 @@ function BlogReviewCard({ ui, r }: { ui: Ui; r: NonNullable<ReturnType<typeof bl
   )
 }
 
-/** [↻ 새로고침]: 바로 진행 중 표시 → 다시 읽고 → 시각 기록·결과 안내. 이미 돌고 있으면 또 돌리지 않는다. */
+/** 선택 대기 줄이 있거나 새로고침 중일 때만 프레임을 넘겨 다시 그린다(새로고침은 금방 끝나 Orca 입력 대기 판정을 막지 않는다). */
+async function animate($: Dollar): Promise<void> {
+  if ((await read($, waiting)) || (await read($, refreshBusy))) await update($, tick, n => (n + 1) % 1000)
+}
+
+/** [↻]: 바로 진행 중 표시 → 다시 읽고 → 결과 안내. 이미 돌고 있으면 또 돌리지 않는다. */
 async function manualRefresh($: EngineInterface): Promise<void> {
   if (await read($, refreshBusy)) return
   await update($, refreshBusy, () => true)
@@ -280,8 +282,6 @@ async function manualRefresh($: EngineInterface): Promise<void> {
     await refresh($, true)
     const r = await read($, ready)
     if (!r) throw new Error('상태를 읽지 못했습니다')
-    const now = await $.clock.now()
-    await update($, refreshedAt, () => now)
   } catch (err) {
     error = err ?? 'unknown'
   } finally {
@@ -339,9 +339,7 @@ function startTimers($: EngineInterface): void {
     }),
   )
   timers.push(
-    $.clock.every(FRAME_MS, () => {
-      void read($, waiting).then(w => (w ? update($, tick, n => (n + 1) % 1000) : undefined))
-    }),
+    $.clock.every(FRAME_MS, () => void animate($)),
   )
 }
 
@@ -437,7 +435,7 @@ export const register: Register = on => {
         {show && r && (
           // 커밋 준비: 피드백·폴리싱·승인·계정·바뀐 파일과 rule-sync 가 막는 이유
           <Box flexDirection="column" gap={1} borderStyle="round" borderColor={isReady(r) ? 'success' : 'claude'} paddingX={1} width={outer}>
-            <BoardHeader ui={ui} title={isReady(r) ? '🚦 커밋 준비  ·  ✅ 커밋 가능' : '🚦 커밋 준비'} inner={outer - 4} onRefresh={() => void manualRefresh($)} busy={await read($, refreshBusy)} updatedAt={stampOf(await read($, refreshedAt))} />
+            <BoardHeader ui={ui} title={isReady(r) ? '🚦 커밋 준비  ·  ✅ 커밋 가능' : '🚦 커밋 준비'} onRefresh={() => void manualRefresh($)} busy={await read($, refreshBusy)} frame={frame} />
             <Table ui={ui} avail={outer - 4} cols={READY_COLS} rows={[readinessRow(r)]} />
             {r.ruleSyncReasons.map(x => (
               <Text key={x} color="subtle" wrap="wrap">
