@@ -112,8 +112,8 @@ def cmd_log(_argv):
     # 하위 에이전트 보고도 UserPromptSubmit으로 들어오지만 사용자 메시지가 아니므로 기록하지 않는다.
     if prompt.startswith("<agent-message from="):
         return 0
-    # Claude Code 시스템 알림(<task-notification>)도 사용자 메시지가 아니므로 기록하지 않는다.
-    if prompt.startswith("<task-notification>"):
+    # Claude Code 시스템 알림(<task-notification>)과 다른 Claude 세션이 보낸 메시지(<cross-session-message)도 사용자 메시지가 아니므로 기록하지 않는다.
+    if prompt.startswith("<task-notification>") or prompt.startswith("<cross-session-message"):
         return 0
     eid = f"F{len(entries()) + 1:04d}"
     append_jsonl(LEDGER, {"id": eid, "ts": now(), "session": data.get("session_id", ""), "prompt": prompt})

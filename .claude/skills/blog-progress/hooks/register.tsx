@@ -1,6 +1,6 @@
 // blog-progress: johny-dev 커밋 준비 상태를 보여 준다.
 //   - 입력창 위 표: 미처리 피드백·폴리싱 지적·rule-sync 승인·gh 계정·바뀐 파일 (바뀐 것이 있거나 고정했을 때)
-//   - /blog [--pin|--off|--help]: 커밋 준비·바뀐 파일·미처리 피드백 표를 대화창에 출력하거나 입력창 위에 고정
+//   - /board [ready,files,feedback] [--pin|--off|--help]: 커밋 준비·바뀐 파일·미처리 피드백을 골라 대화창에 출력하거나 입력창 위에 고정
 //   - 선택지 질문·계획 승인 창이 떠 있는 동안 대기 줄과 운영체제 알림
 //   - rule-sync 승인만 남으면 대응표 카드(승인은 Claude 가 approve.sh 를 단독 실행해 guard-approval 확인 창으로 받는다)
 // 커밋 훅(require-rule-sync·require-polishing·check-git-account)이 검사하는 것을 커밋 전에 미리 보여 줄 뿐, 아무것도 바꾸지 않는다.
@@ -8,6 +8,8 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren, Timer } from 'claude-code'
 
 import type { ApprovalRow, ChangedFile, PendingFeedback, Readiness } from '../types'
+import { printedSections, runBoard, sectionsOf } from './board'
+import type { BoardSpec } from './board'
 import { EMPTY, Table } from './table'
 import type { Cell, Col, Part, Ui } from './table'
 
@@ -22,7 +24,8 @@ const ACCOUNT = 'johnycho'
 const ready = atom({ plugin: 'blog-progress', key: 'ready' } as const, null, { shape: 'ready-3' })
 const waiting = atom({ plugin: 'blog-progress', key: 'waiting' } as const, '')
 const tick = atom({ plugin: 'blog-progress', key: 'tick' } as const, 0)
-const pinned = atom({ plugin: 'blog-progress', key: 'pinned' } as const, false)
+/** /board --pin 으로 고정한 절(쉼표로 이음), 없으면 빈 문자열 */
+const pin = atom({ plugin: 'blog-progress', key: 'pin' } as const, '')
 
 // ---------------------------------------------------------------- 읽기·해석 (순수 함수)
 
@@ -206,7 +209,7 @@ function ApprovalCard({ ui, r, avail }: { ui: Ui; r: Readiness; avail: number })
   )
 }
 
-function BlogView({ ui, r, avail, onRefresh, onClose }: { ui: Ui; r: Readiness | null; avail: number; onRefresh: () => void; onClose?: () => void }) {
+function BlogView({ ui, r, sections, avail, onRefresh, onClose }: { ui: Ui; r: Readiness | null; sections: BoardSection[]; avail: number; onRefresh: () => void; onClose?: () => void }) {
   const { Box, Text, Button } = ui
   const inner = avail - 4
   const Section = ({ title, children, color = 'claude' }: { title: string; children?: RenderChildren; color?: string }) => (
@@ -232,6 +235,7 @@ function BlogView({ ui, r, avail, onRefresh, onClose }: { ui: Ui; r: Readiness |
         <Text color="subtle">읽는 중…</Text>
       ) : (
         <Box flexDirection="column" gap={1}>
+          {sections.includes('ready') && (
           <Section title="🚦 커밋 준비">
             <Table ui={ui} avail={inner} cols={READY_COLS} rows={[readinessRow(r)]} />
             {r.ruleSyncReasons.slice(0, 4).map(x => (
@@ -240,6 +244,8 @@ function BlogView({ ui, r, avail, onRefresh, onClose }: { ui: Ui; r: Readiness |
               </Text>
             ))}
           </Section>
+          )}
+          {sections.includes('files') && (
           <Section title="📄 바뀐 파일">
             {r.changed.length === 0 ? (
               <Text color="subtle">없음</Text>
@@ -260,7 +266,9 @@ function BlogView({ ui, r, avail, onRefresh, onClose }: { ui: Ui; r: Readiness |
               />
             )}
           </Section>
-          {needsApproval(r) && <ApprovalCard ui={ui} r={r} avail={inner} />}
+          )}
+          {sections.includes('feedback') && needsApproval(r) && <ApprovalCard ui={ui} r={r} avail={inner} />}
+          {sections.includes('feedback') && (
           <Section title="💬 미처리 피드백" color={r.pending > 0 ? 'warning' : 'claude'}>
             {r.pendingItems.length === 0 ? (
               <Text color="subtle">없음</Text>
@@ -277,6 +285,7 @@ function BlogView({ ui, r, avail, onRefresh, onClose }: { ui: Ui; r: Readiness |
               />
             )}
           </Section>
+          )}
           <Text color="subtle" wrap="wrap">
             {`범례  ✅ 충족  ⏳ 필요  ❗ 조치 필요  📝 바뀐 파일    🕒 상태 ${timeOf(r.readAt)} · 폴리싱 스캔 ${timeOf(r.polishAt)}`}
           </Text>
@@ -286,29 +295,35 @@ function BlogView({ ui, r, avail, onRefresh, onClose }: { ui: Ui; r: Readiness |
   )
 }
 
-const BLOG_USAGE = [
-  '| 명령 | 동작 |',
-  '|---|---|',
-  '| `/blog` | 커밋 준비·바뀐 파일·미처리 피드백 표를 대화창에 출력 |',
-  '| `/blog --pin` | 같은 표를 입력창 위에 고정 (계속 보이고 자동 갱신) |',
-  '| `/blog --off` | 고정 해제 |',
-  '| `/blog --help` | 이 사용법 |',
-].join('\n')
+export const BOARD_SECTIONS = ['ready', 'files', 'feedback'] as const
+export type BoardSection = (typeof BOARD_SECTIONS)[number]
 
-const PRINT_HEAD = '📝 johny-dev 커밋 준비'
+export const BOARD: BoardSpec<BoardSection> = {
+  order: BOARD_SECTIONS,
+  aliases: {
+    ready: 'ready', 준비: 'ready', commit: 'ready', 커밋: 'ready',
+    files: 'files', file: 'files', 파일: 'files',
+    feedback: 'feedback', 피드백: 'feedback', approval: 'feedback', 승인: 'feedback',
+  },
+  names: { ready: '커밋 준비', files: '바뀐 파일', feedback: '미처리 피드백' },
+  choices: {
+    ready: '커밋 준비 (피드백·폴리싱·승인·계정)',
+    files: '바뀐 파일 (파일별 폴리싱 지적)',
+    feedback: '미처리 피드백 (rule-sync 승인 대응표 포함)',
+  },
+  legend: '`ready`(준비) 피드백·폴리싱·승인·계정 · `files`(파일) 바뀐 파일·폴리싱 지적 · `feedback`(피드백) 미처리 피드백·승인 대응표',
+}
 
-async function summary($: Dollar): Promise<string> {
+/** /board 의 기록용 요약(마크다운). 화면에는 CommandOutput·AbovePrompt 훅이 표를 그린다. */
+async function summary($: Dollar, sections: BoardSection[]): Promise<string> {
   const r = await read($, ready)
-  if (!r) return `${PRINT_HEAD}\n\n읽는 중입니다.`
-  const cells = readinessRow(r).map(c => ('parts' in c ? c.parts.map(p => p.text).join('') : c.text))
-  return [
-    PRINT_HEAD,
-    '',
-    '| 피드백 | 폴리싱 | 승인 | 계정 | 바뀐 파일 |',
-    '|---|---|---|---|---|',
-    `| ${cells.join(' | ')} |`,
-    ...(r.pendingItems.length > 0 ? ['', ...r.pendingItems.map(p => `- ${p.id} ${p.text}`)] : []),
-  ].join('\n')
+  if (!r) return '읽는 중입니다.'
+  const plain = (c: Cell) => ('parts' in c ? c.parts.map(p => p.text).join('') : c.text)
+  const out: string[] = []
+  if (sections.includes('ready')) out.push('| 피드백 | 폴리싱 | 승인 | 계정 | 바뀐 파일 |', '|---|---|---|---|---|', `| ${readinessRow(r).map(plain).join(' | ')} |`, '')
+  if (sections.includes('files')) out.push(r.changed.length === 0 ? '바뀐 파일 없음' : r.changed.map(c => `- ${c.path} (${c.status})${c.polish > 0 ? ` 폴리싱 ${c.polish}건` : ''}`).join('\n'), '')
+  if (sections.includes('feedback')) out.push(r.pendingItems.length === 0 ? '미처리 피드백 없음' : r.pendingItems.map(p => `- ${p.id} ${p.text}`).join('\n'))
+  return out.join('\n').trim()
 }
 
 // ---------------------------------------------------------------- 등록
@@ -327,7 +342,11 @@ export const register: Register = on => {
     timers = []
     if (!isActive) return result
     await update($, waiting, () => '')
-    await $.command.register({ name: 'blog', description: 'johny-dev 커밋 준비 상태 표를 대화창에 출력한다: --pin 고정, --off 해제, --help', argumentHint: '[--pin|--off|--help]' })
+    await $.command.register({
+      name: 'board',
+      description: 'johny-dev 커밋 준비 보드를 대화창에 출력한다: ready·files·feedback 을 쉼표로 골라, --pin 이면 입력창 위 고정, --off 해제',
+      argumentHint: '[ready,files,feedback] [--pin|--off|--help]',
+    })
     void refresh($, true)
     timers.push(
       $.clock.every(FAST_MS, () => {
@@ -347,21 +366,14 @@ export const register: Register = on => {
     return result
   })
 
-  on('command.run', { command: 'blog' }, async ($, e) => {
-    const a = e.args.trim().toLowerCase()
-    if (a === '--help' || a === '-h') return { text: `**/blog 사용법**\n\n${BLOG_USAGE}` }
-    if (a === '--off') {
-      await update($, pinned, () => false)
-      return { text: '입력창 위 고정을 해제했습니다.' }
-    }
-    if (a !== '' && a !== '--pin') return { text: `알 수 없는 입력입니다. 사용법:\n\n${BLOG_USAGE}` }
-    await refresh($, true)
-    if (a === '--pin') {
-      await update($, pinned, () => true)
-      return { text: `입력창 위에 고정했습니다. 해제는 /blog --off\n\n${await summary($)}` }
-    }
-    return { text: await summary($) }
-  })
+  on('command.run', { command: 'board' }, async ($, e) =>
+    runBoard($, BOARD, e.args, {
+      getPin: () => read($, pin),
+      setPin: async p => void (await update($, pin, () => p)),
+      refresh: () => refresh($, true),
+      summary: sections => summary($, sections),
+    }),
+  )
 
   on('tool.call', async ($, e, next) => {
     if (!isActive) return next(e)
@@ -392,10 +404,11 @@ export const register: Register = on => {
     if (!isActive || e.props.hasSurvey) return next(e)
     const r = await read($, ready)
     const wait = await read($, waiting)
-    const pin = await read($, pinned)
+    const pinnedSections = sectionsOf(BOARD, await read($, pin))
+    const isPinned = pinnedSections.length > 0
     const frame = await read($, tick)
     const asking = Boolean(r) && needsApproval(r as Readiness)
-    const show = Boolean(r) && (pin || asking || (r?.changed.length ?? 0) > 0 || (r?.pending ?? 0) > 0)
+    const show = Boolean(r) && (isPinned || asking || (r?.changed.length ?? 0) > 0 || (r?.pending ?? 0) > 0)
     if (!show && !wait) return next(e)
     const ui = $.ui.resolve(e)
     const { Box, Text } = ui
@@ -407,19 +420,20 @@ export const register: Register = on => {
             {`${SPINNER[frame % SPINNER.length] ?? ''} ⏸️ ${wait} · Claude 가 답을 기다립니다`}
           </Text>
         )}
-        {show && r && asking && !pin && (
+        {show && r && asking && !isPinned && (
           <ApprovalCard ui={ui} r={r} avail={outer} />
         )}
-        {show && r && pin && (
+        {show && r && isPinned && (
           <BlogView
             ui={ui}
             r={r}
+            sections={pinnedSections}
             avail={outer}
             onRefresh={() => void refresh($, true)}
-            onClose={() => void update($, pinned, () => false)}
+            onClose={() => void update($, pin, () => '')}
           />
         )}
-        {show && r && !pin && (
+        {show && r && !isPinned && (
           <Box flexDirection="column" gap={1} borderStyle="round" borderColor={isReady(r) ? 'success' : 'claude'} paddingX={1} width={outer}>
             <Text bold>{isReady(r) ? '🚦 커밋 준비  ·  ✅ 커밋 가능' : '🚦 커밋 준비'}</Text>
             <Table ui={ui} avail={outer - 4} cols={READY_COLS} rows={[readinessRow(r)]} />
@@ -429,10 +443,10 @@ export const register: Register = on => {
     )
   })
 
-  // /blog 결과 자리에 테두리 표로 그린다(상태가 바뀌면 다시 그림)
+  // /board 결과 자리에 테두리 표로 그린다(상태가 바뀌면 다시 그림)
   on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
-    // 명령 결과 글 앞에 Claude Code 가 붙이는 플러그인 이름("blog-progress: ")은 떼고 본다
-    if (e.props.command !== 'blog' || e.props.isErrored || !e.props.text.replace(/^[\w-]+:\s*/, '').startsWith(PRINT_HEAD)) return next(e)
+    const sections = e.props.command === 'board' && !e.props.isErrored ? printedSections(BOARD, e.props.text) : []
+    if (sections.length === 0) return next(e)
     const ui = $.ui.resolve(e)
     const { Box } = ui
     return (
@@ -440,6 +454,7 @@ export const register: Register = on => {
         <BlogView
           ui={ui}
           r={await read($, ready)}
+          sections={sections}
           avail={Math.max(40, (e.viewport?.columns ?? 120) - 2)}
           onRefresh={() => void refresh($, true)}
         />

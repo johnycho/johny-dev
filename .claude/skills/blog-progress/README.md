@@ -13,8 +13,8 @@ ln -sfn ~/Documents/johny-dev/.claude/skills/blog-progress ~/.claude/skills/blog
 ## 보여 주는 것
 
 - **입력창 위 표** (바뀐 파일이나 미처리 피드백이 있을 때): `피드백 │ 폴리싱 │ 승인 │ 계정 │ 바뀐 파일`. 모두 충족하면 테두리가 초록이고 `✅ 커밋 가능`.
-- **`/blog`**: 커밋 준비·바뀐 파일(파일별 폴리싱 지적)·미처리 피드백 표를 대화창에 출력합니다. `--pin` 이면 입력창 위에 고정, `--off` 해제, `--help` 사용법.
-- **✍️ rule-sync 승인 카드**: 미처리 피드백이 0건이고 승인만 남으면 입력창 위에 대응표 카드를 보여 줍니다(버튼 없음). 승인은 Claude 가 저장소 최상위에서 `approve.sh` 를 단독으로 실행해 guard-approval 확인 창(Orca 입력 대기 중)으로 받습니다. `/blog` 화면에도 같은 카드가 나옵니다.
+- **`/board`**: 커밋 준비(`ready`)·바뀐 파일(`files`)·미처리 피드백(`feedback`)을 골라 테두리 표로 대화창에 출력합니다. `--pin` 이면 입력창 위에 고정합니다. 옵션은 inbound-rules 의 `/board` 와 같습니다.
+- **✍️ rule-sync 승인 카드**: 미처리 피드백이 0건이고 승인만 남으면 입력창 위에 대응표 카드를 보여 줍니다(버튼 없음). 승인은 Claude 가 저장소 최상위에서 `approve.sh` 를 단독으로 실행해 guard-approval 확인 창(Orca 입력 대기 중)으로 받습니다. `/board feedback` 화면에도 같은 카드가 나옵니다.
 - **선택 대기**: 선택지 질문·계획 승인 창이 떠 있는 동안 입력창 위 대기 줄과 운영체제 알림.
 - **승인 요청(확인 창)**: `bash ~/.claude/skills/blog-progress/bin/request-approval.sh --title "<무엇을>" [--detail "<근거>"]` 를 실행하면 사용자 설정 훅(`bin/confirm-hook.py`)이 그 탭에 Claude Code 확인 창을 띄운다(일반 권한 확인과 같아 Orca 에서 입력 대기 중). 허용 = 승인(종료코드 0), 거부 = 거절. 훅이 확인 창을 띄울 때 남긴 표시를 스크립트가 확인하므로, 훅 없이 실행되면 승인으로 보지 않는다(종료코드 2). mod 화면(카드 등)은 쓰지 않는다 — mod 의 tool.check 는 기본 보안 플러그인이 먼저 처리해 확인 창을 띄울 수 없다. 훅 등록은 사용자가 PC 마다 한 번: `! bash ~/.claude/skills/blog-progress/bin/install-hook.sh`.
 
@@ -22,10 +22,15 @@ ln -sfn ~/Documents/johny-dev/.claude/skills/blog-progress ~/.claude/skills/blog
 
 | 명령 | 동작 |
 |---|---|
-| `/blog` | 커밋 준비·바뀐 파일·미처리 피드백 표를 대화창에 출력 |
-| `/blog --pin` | 같은 표를 입력창 위에 고정 (계속 보이고 자동 갱신) |
-| `/blog --off` | 고정 해제 |
-| `/blog --help` | 사용법 |
+| `/board` | 선택지 창에서 절을 골라(여러 개) 지금 대화창에 출력 |
+| `/board ready,files,feedback` | 고른 절을 지금 대화창에 출력 |
+| `/board … --pin` | 입력창 위에 고정 (계속 보이고 자동 갱신) |
+| `/board --pin` | 선택지 창에서 절을 골라 고정 |
+| `/board --off` | 고정 전체 해제 |
+| `/board feedback --off` | 고정된 것 중 해당 절만 빼기 |
+| `/board --help` | 사용법 |
+
+절 이름(쉼표·띄어쓰기로 여러 개, 한글 가능): `ready`(준비) 피드백·폴리싱·승인·계정, `files`(파일) 바뀐 파일·폴리싱 지적, `feedback`(피드백) 미처리 피드백·승인 대응표.
 
 ## 읽는 곳
 

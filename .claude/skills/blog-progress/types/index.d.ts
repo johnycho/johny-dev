@@ -34,8 +34,8 @@ declare module 'claude-code' {
       /** 사용자 선택·승인을 기다리는 동안의 안내 글, 없으면 빈 문자열 */
       waiting: string
       tick: number
-      /** /blog --pin 으로 고정했는지 */
-      pinned: boolean
+      /** /board --pin 으로 고정한 절(쉼표로 이음), 없으면 빈 문자열 */
+      pin: string
     }
   }
 }
