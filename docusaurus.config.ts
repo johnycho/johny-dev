@@ -38,6 +38,7 @@ const config: Config = {
     mermaid: true,
   },
   themes: ['@docusaurus/theme-mermaid'],
+  plugins: ['./plugins/local-search.cjs'],
 
   // SEO: 사이트 전역 구조화 데이터(JSON-LD) — 검색엔진 리치 결과·사이트링크 검색창용
   headTags: [
@@ -170,13 +171,6 @@ const config: Config = {
       defaultMode: 'dark',
       disableSwitch: false, // 다크/라이트 모드 전환 허용 (true로 설정하면 버튼이 사라짐)
       respectPrefersColorScheme: false, // OS 설정과 관계없이 다크 모드 강제 적용
-    },
-    algolia: {
-      appId: "NAZXBH587R", // 이메일에서 받은 appId
-      apiKey: "23b7dab8ddab0fec1bce2b3e039e09f9", // 검색 API 키 (공개용)
-      indexName: "johnycho", // 인덱스 이름
-      contextualSearch: false, // 현재 문맥(버전, 언어)에 맞는 검색 결과만 표시
-      searchPagePath: "search", // 검색 페이지 활성화
     },
     docs: {
       sidebar: {

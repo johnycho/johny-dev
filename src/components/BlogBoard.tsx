@@ -4,6 +4,8 @@ import Link from '@docusaurus/Link';
 import blogPosts from '@generated/docusaurus-plugin-content-blog/default/p/blog-archive-f05.json';
 import {fetchViews} from '@site/src/viewCount';
 import styles from './BlogBoard.module.css';
+import SearchMatch from '@site/src/search/SearchMatch';
+import {highlightLink, matchEntry, resultExcerpt, satisfies, searchTerms, useListQuery, useSearchIndex} from '@site/src/search';
 
 const TWO_WEEKS_MS = 14 * 24 * 60 * 60 * 1000;
 const PAGE = 10; // 페이지당 글 수
@@ -29,30 +31,6 @@ function fmtDate(iso: string): string {
   return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())}`;
 }
 
-// 제목에서 검색어와 일치하는 부분을 하이라이트
-function highlightTitle(title: string, q: string): React.ReactNode {
-  if (!q) return title;
-  const lower = title.toLowerCase();
-  const ql = q.toLowerCase();
-  if (!lower.includes(ql)) return title;
-  const parts: React.ReactNode[] = [];
-  let i = 0;
-  let idx = lower.indexOf(ql, i);
-  let key = 0;
-  while (idx !== -1) {
-    if (idx > i) parts.push(title.slice(i, idx));
-    parts.push(
-      <span key={key++} className={styles.hl}>
-        {title.slice(idx, idx + q.length)}
-      </span>,
-    );
-    i = idx + q.length;
-    idx = lower.indexOf(ql, i);
-  }
-  if (i < title.length) parts.push(title.slice(i));
-  return parts;
-}
-
 // 태그 표시 라벨 — 고정 정의 (원본 태그 label → 게시판 표시 라벨)
 const TAG_LABEL: Record<string, string> = {
   Kafka: 'Kafka',
@@ -76,7 +54,7 @@ const COLS: {key: string; label: string; cls: string; sortable: boolean}[] = [
 export default function BlogBoard({lockTag = null, paginate = true}: Props = {}) {
   const [filter, setFilter] = useState<string>('all'); // 'all' | tag.permalink
   const [page, setPage] = useState<number>(1);
-  const [query, setQuery] = useState<string>(''); // 검색어
+  const {query, setQuery, pathname} = useListQuery();
   const [views, setViews] = useState<Record<string, number>>({}); // permalink → 조회수
   // 정렬 — 기본은 작성일 내림차순(최신순). 헤더 클릭 시 오름→내림→원래순(null) 순환.
   const [sortKey, setSortKey] = useState<string | null>('date');
@@ -122,16 +100,15 @@ export default function BlogBoard({lockTag = null, paginate = true}: Props = {})
       ? posts
       : posts.filter((p) => p.tags.some((t) => t.permalink === filter));
 
-  // 2) 검색어 필터 — 제목 또는 분류(표시 라벨) 부분일치
-  const q = query.trim().toLowerCase();
-  const matched = q
-    ? base.filter(
-        (p) =>
-          p.title.toLowerCase().includes(q) ||
-          p.description.toLowerCase().includes(q) ||
-          p.tags.some((t) => (TAG_LABEL[t.label] ?? t.label).toLowerCase().includes(q)),
-      )
-    : base;
+  const q = query.trim();
+  const terms = searchTerms(q);
+  const {entries, loading, error} = useSearchIndex(!!q);
+  const matched = q ? base.filter(post => {
+    const entry = entries?.get(post.permalink);
+    return (entry && matchEntry(entry, terms)) || satisfies(terms, [
+      post.title, post.description, ...post.tags.map(tag => TAG_LABEL[tag.label] ?? tag.label),
+    ].join(' '));
+  }) : base;
 
   // 3) 정렬 — 컬럼 헤더 클릭 / 모바일 드롭다운. 원래순(null)은 기본 순서(작성일 최신순).
   const viewOf = (p: Entry) => views[p.permalink] ?? 0;
@@ -186,7 +163,7 @@ export default function BlogBoard({lockTag = null, paginate = true}: Props = {})
           <input
             type="search"
             className={styles.searchInput}
-            placeholder="제목·내용·분류 검색…"
+            placeholder="제목·본문·분류 검색…"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -302,11 +279,13 @@ export default function BlogBoard({lockTag = null, paginate = true}: Props = {})
 
       <ul className={styles.list}>
         {shown.map((post, idx) => {
+          const entry = q ? entries?.get(post.permalink) : undefined;
+          const excerpt = entry ? resultExcerpt(entry, terms) : '';
           const isNew = Date.now() - new Date(post.date).getTime() <= TWO_WEEKS_MS;
           const tags = post.tags.length ? post.tags : (lockTag ? [lockTag] : []);
           return (
             <li key={post.permalink}>
-              <Link to={post.permalink} className={styles.row}>
+              <Link to={highlightLink(post.permalink, q, pathname)} className={styles.row}>
                 <span className={styles.rowIndex}>{startIdx + idx + 1}</span>
                 <span className={styles.tagCell}>
                   {tags.map((t) => {
@@ -321,8 +300,9 @@ export default function BlogBoard({lockTag = null, paginate = true}: Props = {})
                 <span className={styles.rowTitle}>
                   <span className={styles.rowText}>
                     {isNew && <span className={styles.newTag}>NEW</span>}
-                    {highlightTitle(post.title, q)}
+                    <SearchMatch text={post.title} terms={terms} />
                   </span>
+                  {excerpt && <small className="local-search-excerpt"><SearchMatch text={excerpt} terms={terms} /></small>}
                 </span>
                 <span className={styles.rowDate}>{fmtDate(post.date)}</span>
                 <span className={styles.rowViews}>
@@ -332,7 +312,10 @@ export default function BlogBoard({lockTag = null, paginate = true}: Props = {})
             </li>
           );
         })}
-        {shown.length === 0 && (
+        {(loading || error) && (
+          <li className={styles.empty} role="status">{loading ? '본문 검색을 준비하고 있습니다.' : '본문 색인을 불러오지 못했습니다. 제목·요약·분류 결과를 표시합니다.'}</li>
+        )}
+        {shown.length === 0 && !loading && !error && (
           <li className={styles.empty}>
             {q ? `'${query.trim()}' 검색 결과가 없어요.` : '해당 분류의 글이 아직 없어요.'}
           </li>

@@ -34,6 +34,7 @@
   --ifm-code-font-size: 100%;
   --ifm-code-border-radius: 6px;
   --ifm-global-radius: 12px;
+  --site-navbar-height: 64px;
   /* 리스트 들여쓰기 축소 (기본 2rem은 번호+중첩 불릿이 겹쳐 과하게 들어감) */
   --ifm-list-left-padding: 1.4rem;
 
@@ -190,7 +191,7 @@ a {
 /* ============================================================= */
 
 .navbar {
-  height: 64px;
+  height: var(--site-navbar-height);
   border-bottom: 1px solid var(--site-chrome-border);
   box-shadow: 0 1px 12px -6px rgba(0, 0, 0, 0.25);
 }
@@ -1250,3 +1251,111 @@ pre.editor-line-text {
 pre.editor-line-text span.cursor {
   line-height: 24px;
 }
+
+/* 제목·본문 검색과 문서 내 찾기 */
+:root {
+  --local-search-mark-bg: #ffe28a;
+  --local-search-mark-fg: #181a20;
+  --local-search-current-bg: #ffb547;
+  --local-search-current-fg: #181a20;
+}
+
+[data-theme='dark'] {
+  --local-search-mark-bg: #624c16;
+  --local-search-mark-fg: #fff3cf;
+  --local-search-current-bg: #e6a63b;
+  --local-search-current-fg: #171516;
+}
+
+.local-search-match {
+  background-color: var(--local-search-mark-bg);
+  color: var(--local-search-mark-fg);
+}
+
+::highlight(local-search) {
+  background-color: var(--local-search-mark-bg);
+  color: var(--local-search-mark-fg);
+}
+
+::highlight(local-search-current) {
+  background-color: var(--local-search-current-bg);
+  color: var(--local-search-current-fg);
+}
+
+.local-navbar-search { margin: 0; }
+.local-navbar-search input { width: clamp(6rem, 17vw, 13rem); }
+
+.local-search-page { max-width: 52rem; }
+.local-search-page > input { width: 100%; margin-bottom: 0.8rem; }
+.local-search-results { list-style: none; padding: 0; }
+.local-search-results > li { padding: 1rem 0; border-top: 1px solid var(--site-card-border); }
+.local-search-results small { display: block; color: var(--site-muted); }
+.local-search-results a { font-weight: 700; }
+.local-search-results p { margin: 0.35rem 0 0; }
+
+.local-search-excerpt {
+  color: var(--site-muted);
+  font-weight: 400;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.local-page-find {
+  position: sticky;
+  z-index: 2;
+  top: var(--site-navbar-height);
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  padding: 0.35rem 0.5rem;
+  margin-bottom: 0.7rem;
+  border: 1px solid var(--site-card-border);
+  border-radius: 0.75rem;
+  background: var(--site-card-bg);
+  box-shadow: var(--site-shadow);
+}
+
+.local-page-find input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.32rem 0.5rem;
+  color: inherit;
+  font: inherit;
+  background: var(--site-code-bg);
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+}
+
+.local-page-find input:focus-visible,
+.local-page-find button:focus-visible {
+  outline: 2px solid var(--site-accent);
+  outline-offset: 1px;
+}
+
+.local-page-find-count {
+  flex-shrink: 0;
+  color: var(--site-muted);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.local-page-find button {
+  min-width: 1.8rem;
+  min-height: 1.8rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.local-page-find button:not(:disabled):hover {
+  background: var(--site-accent-soft);
+  color: var(--site-accent);
+}
+
+.local-page-find button:disabled { opacity: 0.45; cursor: default; }

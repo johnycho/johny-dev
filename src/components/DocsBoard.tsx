@@ -2,37 +2,28 @@ import React, {useState} from 'react';
 import Link from '@docusaurus/Link';
 import {findFirstSidebarItemLink} from '@docusaurus/plugin-content-docs/client';
 import styles from './DocsBoard.module.css';
+import SearchMatch from '@site/src/search/SearchMatch';
+import {highlightLink, matchEntry, resultExcerpt, satisfies, searchTerms, useListQuery, useSearchIndex} from '@site/src/search';
 
 const PAGE = 20; // 페이지당 문서 수
 
-type Row = {label: string; href: string};
+type Row = {label: string; href: string; excerpt?: string};
 
-// 제목에서 검색어와 일치하는 부분을 하이라이트
-function highlightTitle(title: string, q: string): React.ReactNode {
-  if (!q) return title;
-  const lower = title.toLowerCase();
-  const ql = q.toLowerCase();
-  if (!lower.includes(ql)) return title;
-  const parts: React.ReactNode[] = [];
-  let i = 0;
-  let idx = lower.indexOf(ql, i);
-  let key = 0;
-  while (idx !== -1) {
-    if (idx > i) parts.push(title.slice(i, idx));
-    parts.push(
-      <span key={key++} className={styles.hl}>
-        {title.slice(idx, idx + q.length)}
-      </span>,
-    );
-    i = idx + q.length;
-    idx = lower.indexOf(ql, i);
+type SidebarItem = {type: string; label?: string; href?: string; items?: SidebarItem[]};
+
+function searchableRows(items: SidebarItem[]): Row[] {
+  const rows: Row[] = [];
+  for (const item of items) {
+    if (item.href?.startsWith('/') && item.label) {
+      rows.push({label: item.label, href: item.href});
+    }
+    if (item.items?.length) rows.push(...searchableRows(item.items));
   }
-  if (i < title.length) parts.push(title.slice(i));
-  return parts;
+  return [...new Map(rows.map(row => [row.href, row])).values()];
 }
 
 export default function DocsBoard({items}: {items: any[]}) {
-  const [query, setQuery] = useState('');
+  const {query, setQuery, pathname} = useListQuery();
   const [page, setPage] = useState(1);
   // 정렬 — null=원래순(사이드바 순서). 제목 헤더 클릭 시 오름→내림→원래순 순환.
   const [sortKey, setSortKey] = useState<string | null>(null);
@@ -46,8 +37,16 @@ export default function DocsBoard({items}: {items: any[]}) {
     })
     .filter((r) => !!r.label && !!r.href);
 
-  const q = query.trim().toLowerCase();
-  const matched = q ? rows.filter((r) => r.label.toLowerCase().includes(q)) : rows;
+  const q = query.trim();
+  const terms = searchTerms(q);
+  const {entries, loading, error} = useSearchIndex(!!q);
+  const matched = q ? searchableRows(items ?? []).flatMap(row => {
+    const entry = entries?.get(row.href);
+    const text = [row.label, entry?.title ?? ''].join(' ');
+    return ((entry && matchEntry(entry, terms)) || satisfies(terms, text))
+      ? [{...row, label: entry?.title ?? row.label, excerpt: entry ? resultExcerpt(entry, terms) : ''}]
+      : [];
+  }) : rows;
 
   // 정렬 — 제목 오름/내림, 원래순(null)은 사이드바 순서 그대로
   const dir = sortDir === 'asc' ? 1 : -1;
@@ -79,7 +78,7 @@ export default function DocsBoard({items}: {items: any[]}) {
         <input
           type="search"
           className={styles.searchInput}
-          placeholder="문서 제목 검색…"
+          placeholder="문서 제목·본문 검색…"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -108,15 +107,19 @@ export default function DocsBoard({items}: {items: any[]}) {
       <ul className={styles.list}>
         {shown.map((r, idx) => (
           <li key={r.href}>
-            <Link to={r.href} className={styles.row}>
+            <Link to={highlightLink(r.href, q, pathname)} className={styles.row}>
               <span className={styles.rowIndex}>{startIdx + idx + 1}</span>
               <span className={styles.rowTitle}>
-                <span className={styles.rowText}>{highlightTitle(r.label, query.trim())}</span>
+                <span className={styles.rowText}><SearchMatch text={r.label} terms={terms} /></span>
+                {r.excerpt && <small className="local-search-excerpt"><SearchMatch text={r.excerpt} terms={terms} /></small>}
               </span>
             </Link>
           </li>
         ))}
-        {shown.length === 0 && (
+        {(loading || error) && (
+          <li className={styles.empty} role="status">{loading ? '본문 검색을 준비하고 있습니다.' : '본문 색인을 불러오지 못했습니다. 문서 제목 결과를 표시합니다.'}</li>
+        )}
+        {shown.length === 0 && !loading && !error && (
           <li className={styles.empty}>
             {q ? `'${query.trim()}' 검색 결과가 없어요.` : '문서가 아직 없어요.'}
           </li>

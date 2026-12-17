@@ -5,17 +5,19 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import React, {type ReactNode} from 'react';
+import React, {useRef, type ReactNode} from 'react';
 import clsx from 'clsx';
 import Head from '@docusaurus/Head';
+import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import {useBlogPost} from '@docusaurus/plugin-content-blog/client';
-import BlogPostItemContainer from '@theme/BlogPostItem/Container';
 import BlogPostItemHeader from '@theme/BlogPostItem/Header';
 import BlogPostItemContent from '@theme/BlogPostItem/Content';
 import BlogPostItemFooter from '@theme/BlogPostItem/Footer';
 import type {Props} from '@theme/BlogPostItem';
 
+import PageFind from '@site/src/search/PageFind';
+import {useSearchBackLink} from '@site/src/search';
 import CusdisComments from '@site/src/components/CusdisComments';
 
 // apply card styling + bottom margin in list view
@@ -72,20 +74,34 @@ function useBlogPostingJsonLd(): string | null {
 
 export default function BlogPostItem({children, className}: Props): ReactNode {
   const {isBlogPostPage} = useBlogPost();
+  const content = useRef<HTMLElement>(null);
+  const listHref = useSearchBackLink('/blog');
   const containerClassName = useContainerClassName();
   const blogPostingJsonLd = useBlogPostingJsonLd();
 
   return (
-      <BlogPostItemContainer className={clsx(containerClassName, className)}>
-        {blogPostingJsonLd && (
-          <Head>
-            <script type="application/ld+json">{blogPostingJsonLd}</script>
-          </Head>
-        )}
-        <BlogPostItemHeader />
-        <BlogPostItemContent>{children}</BlogPostItemContent>
-        <BlogPostItemFooter />
-        {isBlogPostPage && <CusdisComments />}
-      </BlogPostItemContainer>
+    <article ref={content} className={clsx(containerClassName, className)}>
+      {blogPostingJsonLd && (
+        <Head>
+          <script type="application/ld+json">{blogPostingJsonLd}</script>
+        </Head>
+      )}
+      {isBlogPostPage && (
+        <>
+          <PageFind content={content} />
+          <Link to={listHref} className="post-back-link" data-search-ignore>
+            <span aria-hidden="true">←</span> 목록으로
+          </Link>
+        </>
+      )}
+      <BlogPostItemHeader />
+      <BlogPostItemContent>{children}</BlogPostItemContent>
+      {isBlogPostPage ? (
+        <div data-search-ignore style={{display: 'contents'}}>
+          <BlogPostItemFooter />
+          <CusdisComments />
+        </div>
+      ) : <BlogPostItemFooter />}
+    </article>
   );
 }

@@ -227,7 +227,9 @@
   min-width: 0;
   margin-left: 0.7rem;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.2rem;
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--ifm-heading-color);
@@ -244,15 +246,6 @@
   word-break: break-word;
 }
 .row:hover .rowTitle { color: var(--site-accent); }
-
-/* 검색어 일치 하이라이트 (제목) */
-.hl {
-  background: color-mix(in srgb, var(--site-accent) 22%, transparent);
-  color: var(--site-accent);
-  border-radius: 3px;
-  padding: 0 0.12em;
-  font-weight: 700;
-}
 
 /* NEW 배지 — 오렌지→레드 알약(주목도 ↑) */
 .newTag {

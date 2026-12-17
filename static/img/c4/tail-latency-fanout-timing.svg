@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="183" viewBox="0 0 360 183"
+     font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <rect width="360" height="183" fill="#FFFFFF"/>
+  <text x="180" y="23" text-anchor="middle" font-size="13" font-weight="bold" fill="#333333">상품 상세 API의 병렬 조회</text>
+  <g stroke="#D5DEE8" stroke-width="1">
+    <line x1="92" x2="92" y1="37" y2="156"/>
+    <line x1="317" x2="317" y1="37" y2="156" stroke-dasharray="4 4"/>
+    <line x1="92" x2="317" y1="148" y2="148"/>
+  </g>
+  <g fill="#333333" text-anchor="end" font-size="12">
+    <text x="82" y="62">상품 정보</text>
+    <text x="82" y="92">재고</text>
+    <text x="82" y="122">배송 예정일</text>
+  </g>
+  <rect x="92" y="49" width="15" height="17" rx="3" fill="#D6E4FB" stroke="#4C7FE0"/>
+  <rect x="92" y="79" width="15" height="17" rx="3" fill="#D6E4FB" stroke="#4C7FE0"/>
+  <rect x="92" y="109" width="225" height="17" rx="3" fill="#FBDCE4" stroke="#D06A86"/>
+  <g font-size="11" fill="#26508F">
+    <text x="116" y="62">40ms 이내</text>
+    <text x="116" y="92">40ms 이내</text>
+  </g>
+  <g font-size="11" fill="#333333">
+    <text x="92" y="168" text-anchor="middle">병렬 조회 시작</text>
+    <text x="317" y="168" text-anchor="middle">600ms</text>
+    <text x="307" y="140" text-anchor="end" fill="#9E3A57">세 조회 완료</text>
+  </g>
+</svg>
