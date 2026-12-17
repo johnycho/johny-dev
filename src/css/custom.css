@@ -917,6 +917,9 @@ a[class*='tag_'][href$='/ai'] { --tag-c: #ff9f5e; }
     box-shadow: none;
     padding: 0.4rem 0;
   }
+  /* 헤더와 '이 페이지에서 찾기' 사이 여백 축소: 컨테이너 기본 위 여백 2rem → 위키 문서와 같은 16px 간격.
+     Infima 유틸리티(margin-vert--lg)가 !important 라 같은 우선순위로 덮는다 */
+  .blog-post-page .container.margin-vert--lg { margin-top: 0.6rem !important; }
   .blog-post-page article > header {
     margin-bottom: 1rem;
     padding-bottom: 0.9rem;

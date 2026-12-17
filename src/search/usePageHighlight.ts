@@ -93,6 +93,9 @@ export default function usePageHighlight(ref: RefObject<HTMLElement | null>, que
   const {pathname, hash} = useLocation();
   const matches = useRef<Range[]>([]);
   const current = useRef(0);
+  const firstRun = useRef(true); // 처음 열 때만 주소의 #앵커 위치를 우선한다
+  const startY = useRef<number | null>(null); // 검색을 시작하기 전 스크롤 위치
+  const autoScrolled = useRef(false); // 일치 항목으로 자동 이동했는지
   const [position, setPosition] = useState({count: 0, index: 0});
 
   useEffect(() => {
@@ -100,9 +103,16 @@ export default function usePageHighlight(ref: RefObject<HTMLElement | null>, que
     const terms = searchTerms(query);
     current.current = 0;
     setPosition({count: 0, index: 0});
-    if (!root || !terms.length) return;
+    const initial = firstRun.current;
+    firstRun.current = false;
+    if (!root || !terms.length) {
+      startY.current = null;
+      autoScrolled.current = false;
+      return;
+    }
+    if (startY.current === null) startY.current = window.scrollY;
 
-    let revealed = !!hash;
+    let revealed = initial && !!hash;
     let frame = 0;
     function collect() {
       matches.current = findRanges(root!, terms);
@@ -112,10 +122,15 @@ export default function usePageHighlight(ref: RefObject<HTMLElement | null>, que
       setPosition({count, index: current.current});
       if (count && !revealed) {
         revealed = true;
+        autoScrolled.current = true;
         frame = requestAnimationFrame(() => {
           const match = matches.current[current.current];
           if (match) reveal(match);
         });
+      } else if (!count && autoScrolled.current && startY.current !== null) {
+        // 일치 없음: 앞선 검색어(조합 중간 글자 포함)로 이동했던 화면을 검색 전 위치로 되돌린다
+        autoScrolled.current = false;
+        window.scrollTo({top: startY.current, behavior: 'auto'});
       }
     }
     collect();
@@ -140,6 +155,7 @@ export default function usePageHighlight(ref: RefObject<HTMLElement | null>, que
     current.current = (current.current + step + count) % count;
     paint(matches.current, current.current);
     setPosition({count, index: current.current});
+    autoScrolled.current = true;
     reveal(matches.current[current.current]);
   }
 

@@ -18,13 +18,15 @@ export default function PageFind({content}: {content: RefObject<HTMLElement | nu
     if (next) params.set(highlightParam, next);
     else params.delete(highlightParam);
     rememberPageQuery(location.search, initialQuery.current, next);
-    history.replace({...location, search: params.toString(), hash: ''});
+    // hash 는 그대로 둔다(지우면 Docusaurus 가 페이지 맨 위로 스크롤한다)
+    history.replace({...location, search: params.toString()});
   }
 
   useEffect(() => {
     const next = text.trim();
     if (next === query) return;
-    const timer = setTimeout(() => change(next), next ? 150 : 0);
+    // 한글은 조합 중간 글자(예: '검' 입력 전의 '거')로도 검색되므로 입력이 멈춘 뒤에 반영한다
+    const timer = setTimeout(() => change(next), next ? 350 : 0);
     return () => clearTimeout(timer);
   }, [text, query]);
 

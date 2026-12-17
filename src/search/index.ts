@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {useHistory, useLocation} from '@docusaurus/router';
 
 export type SearchEntry = {
@@ -86,11 +86,26 @@ export function useListQuery() {
   const original = params.get('q') ?? '';
   const carried = carriedQuery?.pathname === pathname && carriedQuery.original === original ? carriedQuery : undefined;
 
+  // 입력값은 로컬 상태로 둔다. 주소(?q=)에서 읽은 값을 input 에 바로 넣으면 주소 반영이 한 박자 늦어
+  // 한글 조합(IME) 중에 값이 되돌려져 자음과 모음이 분리돼 입력된다.
+  const urlQuery = carried?.query ?? original;
+  const [text, setText] = useState(urlQuery);
+  const synced = useRef(urlQuery);
+
   function setQuery(query: string) {
+    setText(query);
+    synced.current = query;
     if (query) params.set('q', query);
     else params.delete('q');
     history.replace({pathname, hash, search: params.toString()});
   }
+
+  // 뒤로 가기처럼 입력이 아닌 경로로 주소의 검색어가 바뀌면 입력값을 맞춘다
+  useEffect(() => {
+    if (urlQuery === synced.current) return;
+    synced.current = urlQuery;
+    setText(urlQuery);
+  }, [urlQuery]);
 
   useEffect(() => {
     if (!carried) return;
@@ -98,7 +113,7 @@ export function useListQuery() {
     setQuery(carried.query);
   }, [carried]);
 
-  return {query: carried?.query ?? original, setQuery, pathname};
+  return {query: text, setQuery, pathname};
 }
 
 export function useSearchBackLink(fallback: string) {
