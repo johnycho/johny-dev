@@ -216,6 +216,11 @@ function changedRows(r: Readiness): Cell[][] {
   return r.changed.map(c => [{ text: c.path }, { text: c.status, color: 'subtle' }])
 }
 
+/** 사용자 승인 명령(approve.sh 단독 실행)인지 */
+export function isApproveCommand(command: string): boolean {
+  return /^\s*bash\s+\S*rule-sync\/approve\.sh\s*$/.test(command)
+}
+
 /** 승인 카드 상자 폭: 커밋 준비 상자와 같은 규칙(넓으면 내용 폭에서 멈춘다) */
 function approvalWidth(r: Readiness, screen: number): number {
   return fitBoxWidth(screen, [{ cols: CHANGED_COLS, rows: changedRows(r) }], [cellWidth(approvalTitle(r))])
@@ -516,7 +521,10 @@ export const register: Register = on => {
         : []
     const scan = e.props.tool === 'Bash' && !e.props.isRunning && typeof command === 'string' ? polishScanDraft(command, stdout) : null
     if (scan) answers.push(scan)
-    if (!r && ds.length === 0 && !ledger && answers.length === 0 && !findings && !blocked) return next(e)
+    // approve.sh 가 확인 창에서 허용을 기다리는 동안 그 호출 아래에 승인 대상(처리 결과·바뀐 파일)을 보인다.
+    // 확인 창이 떠 있으면 질문 창 위 승인 카드가 보이지 않고, approve 출력의 표는 승인한 뒤에야 나온다
+    const approving = e.props.isRunning && typeof command === 'string' && isApproveCommand(command) ? await read($, ready) : null
+    if (!r && ds.length === 0 && !ledger && answers.length === 0 && !findings && !blocked && !approving) return next(e)
     const ui = $.ui.resolve(e)
     const { Box } = ui
     const width = Math.max(40, (e.viewport?.columns ?? 100) - 4)
@@ -525,6 +533,7 @@ export const register: Register = on => {
       <Box flexDirection="column">
         {row}
         {r && <AgentResultCard ui={ui} r={r} width={width} />}
+        {approving && <ApprovalCard ui={ui} r={approving} avail={approvalWidth(approving, width)} />}
         {blocked && <BlockedCard ui={ui} reason={blocked} />}
         {findings && <FindingsCard ui={ui} level={findings.level} findings={findings.findings} width={width} />}
         {ledger && !e.props.isRunning && <RuleSyncCard ui={ui} kind={ledger} output={output} isErrored={e.props.isErrored} width={width} />}
@@ -541,7 +550,7 @@ export const register: Register = on => {
   // 읽기·짧은 명령이 한 줄로 접히는 묶음 가운데 카드가 붙을 호출이 있으면 묶음을 펼친다
   on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
     if (e.props.isExpanded || !(await read($, active))) return next(e)
-    if (!e.props.calls.some(c => callNeedsCard(c.tool, c.input, /scan-polishing\.py/))) return next(e)
+    if (!e.props.calls.some(c => callNeedsCard(c.tool, c.input, /scan-polishing\.py|rule-sync\/approve\.sh/))) return next(e)
     return next({ ...e, props: { ...e.props, isExpanded: true } })
   })
 

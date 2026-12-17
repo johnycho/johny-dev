@@ -130,7 +130,7 @@ test('[↻] 을 누르면 다시 읽고 결과 안내를 보이며 버튼은 첫
   const after = await $.ui.mount({ ...band(160), surface: 'terminal' })
   // 머리글에는 갱신 시각을 두지 않는다
   expect(await after.find({ type: 'Text', text: /갱신$/ })).toBeUndefined()
-  expect((await after.find({ type: 'Button', key: 'refresh' }))?.props).toMatchObject({ label: '↻ ' })
+  expect((await after.find({ type: 'Button', key: 'refresh' }))?.props).toMatchObject({ label: '↻' })
   await after.unmount()
 })
 

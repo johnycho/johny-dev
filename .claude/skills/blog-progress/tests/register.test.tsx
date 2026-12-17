@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { activeAccount, needsApproval, parseApprovalTable, parseChanged, parsePending, parsePolish, pendingCount } from '../hooks/register'
+import { activeAccount, isApproveCommand, needsApproval, parseApprovalTable, parseChanged, parsePending, parsePolish, pendingCount } from '../hooks/register'
 import { layoutColumns } from '../hooks/table'
 
 test('피드백 원장 출력을 읽는다', async () => {
@@ -72,4 +72,11 @@ test('승인만 남으면 입력창 위에 승인 카드를 그린다', async ($
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await ui.find({ type: 'Text', text: /승인 필요/ })).toBeDefined()
   await ui.unmount()
+})
+
+test('사용자 승인 명령은 approve.sh 단독 실행만', () => {
+  expect(isApproveCommand('bash .ai-agent-common/skills/rule-sync/approve.sh')).toBe(true)
+  expect(isApproveCommand('  bash .ai-agent-common/skills/rule-sync/approve.sh ')).toBe(true)
+  expect(isApproveCommand('bash .ai-agent-common/skills/rule-sync/approve.sh && git commit')).toBe(false)
+  expect(isApproveCommand('python3 .ai-agent-common/skills/rule-sync/feedback.py table')).toBe(false)
 })
