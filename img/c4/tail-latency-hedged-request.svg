@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="275" viewBox="0 0 360 275"
+     font-family="-apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif">
+  <defs>
+    <marker id="message" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#526177"/>
+    </marker>
+  </defs>
+  <rect width="360" height="275" fill="#FFFFFF"/>
+  <text x="180" y="24" text-anchor="middle" font-size="13" font-weight="bold" fill="#333333">헤지 요청의 실행 순서</text>
+  <g stroke="#999999" stroke-dasharray="4 4">
+    <line x1="83" y1="68" x2="83" y2="238"/>
+    <line x1="187" y1="68" x2="187" y2="238"/>
+    <line x1="304" y1="68" x2="304" y2="238"/>
+  </g>
+  <g text-anchor="middle" font-size="12">
+    <rect x="40" y="38" width="86" height="30" rx="5" fill="#EEF3FB" stroke="#B9CBE8"/>
+    <text x="83" y="57" fill="#26508F">클라이언트</text>
+    <rect x="146" y="38" width="82" height="30" rx="5" fill="#F7F7F7" stroke="#999999"/>
+    <text x="187" y="57" fill="#333333">복제본 A</text>
+    <rect x="263" y="38" width="82" height="30" rx="5" fill="#E9F2E9" stroke="#8FBF8F"/>
+    <text x="304" y="57" fill="#2E6B2E">복제본 B</text>
+  </g>
+  <g stroke="#526177" stroke-width="1.4" marker-end="url(#message)">
+    <line x1="84" y1="104" x2="185" y2="104"/>
+    <line x1="84" y1="146" x2="302" y2="146"/>
+    <line x1="303" y1="188" x2="85" y2="188"/>
+    <line x1="84" y1="230" x2="185" y2="230"/>
+  </g>
+  <g font-size="11" fill="#333333">
+    <text x="39" y="108" text-anchor="end">0ms</text>
+    <text x="39" y="150" text-anchor="end">60ms</text>
+    <text x="39" y="192" text-anchor="end">100ms</text>
+    <text x="136" y="96" text-anchor="middle">첫 조회</text>
+    <text x="242" y="138" text-anchor="middle">같은 조회 추가</text>
+    <text x="242" y="180" text-anchor="middle">먼저 성공</text>
+    <text x="136" y="222" text-anchor="middle">취소 요청</text>
+    <text x="180" y="257" text-anchor="middle">화살표 방향은 메시지를 보내는 방향입니다.</text>
+  </g>
+</svg>
