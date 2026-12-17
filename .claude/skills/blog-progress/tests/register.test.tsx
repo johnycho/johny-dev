@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { activeAccount, approvalKey, parseWaiters, describeCall, needsApproval, parseApprovalTable, parseChanged, parsePending, parsePolish, pendingCount } from '../hooks/register'
+import { activeAccount, needsApproval, parseApprovalTable, parseChanged, parsePending, parsePolish, pendingCount } from '../hooks/register'
 import { layoutColumns } from '../hooks/table'
 
 test('피드백 원장 출력을 읽는다', async () => {
@@ -28,7 +28,6 @@ test('git 상태와 gh 계정을 읽는다', async () => {
   ])
   const gh = '  ✓ Logged in to github.com account johny-cho (keyring)\n  - Active account: true\n  ✓ Logged in to github.com account johnycho (keyring)\n  - Active account: false'
   expect(activeAccount(gh)).toBe('johny-cho')
-  expect(describeCall('Bash', { command: 'bash .ai-agent-common/skills/rule-sync/approve.sh' })).toBe('bash .ai-agent-common/skills/rule-sync/approve.sh')
 })
 
 test('표 폭 계산', async () => {
@@ -44,13 +43,6 @@ test('승인 대기 판정과 대응표', async () => {
   expect(needsApproval({ ...base, pending: 1 })).toBe(false)
   expect(needsApproval({ ...base, ruleSyncReasons: ['회귀 테스트 실패: x'] })).toBe(false)
   expect(needsApproval({ ...base, ruleSyncOk: true, ruleSyncReasons: [] })).toBe(false)
-  expect(approvalKey({ toApprove: rows, ruleSyncReasons: base.ruleSyncReasons })).toBe('F0159:피드백아님|미승인 처리 결과 F0159 (피드백아님)')
-})
-
-test('승인 대기 세션 기록을 읽는다', async () => {
-  const text = '{"sessionId":"a","at":1000}\n{"sessionId":"a","at":1001}\n{"sessionId":"b","at":10}\nbroken\n'
-  expect(parseWaiters(text, 2000)).toEqual(['a', 'b'])
-  expect(parseWaiters(text, 1000 + 90_000)).toEqual([])
 })
 
 const BAND = {
@@ -62,16 +54,9 @@ const BAND = {
 test('승인만 남으면 입력창 위에 승인 카드를 그린다', async ($, on) => {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('env.get', () => ({ value: '/home/u' }))
-  on('fs.read', () => ({ value: '' }))
-  on('fs.write', () => ({ value: undefined }))
-  on('session.id', () => ({ value: 'me' }))
-  on('store.get', () => ({ value: undefined }))
-  on('store.set', () => ({ value: undefined }))
   on('command.register', () => ({ value: { command: 'blog' } }))
   on('clock.now', () => ({ value: 1_000_000 }))
   on('clock.every', () => ({ value: { cancel: () => undefined } }))
-  on('clock.after', () => ({ value: { cancel: () => undefined } }))
-  on('ui.notify', () => ({ value: { isSent: true, channel: 'test' } }))
   on('process.run', (_, e) => {
     const argv = (e as { argv: string[] }).argv.join(' ')
     const out = (stdout: string, exitCode = 0) => ({ value: { exitCode, stdout, stderr: '' } })

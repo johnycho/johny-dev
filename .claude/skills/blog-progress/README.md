@@ -12,15 +12,11 @@ ln -sfn ~/Documents/johny-dev/.claude/skills/blog-progress ~/.claude/skills/blog
 
 ## 보여 주는 것
 
-- **확인 대기(Claude Code 확인 창)**: `request-approval.sh --confirm <요청ID>`를 실행하면 사용자 설정 훅(`bin/confirm-hook.py`)이 확인 창을 띄운다 — 그 탭이 Orca 에서 입력 대기 중으로 보인다. mod 는 tool.check 로 확인 창을 띄울 수 없다(기본 보안 플러그인이 먼저 처리). 훅이 확인 창을 띄운 경우에만 mod 가 결과를 기록한다. 훅 등록은 사용자가 PC 마다 한 번: `! bash ~/.claude/skills/blog-progress/bin/install-hook.sh`. 허용 = 승인, 거부 = 거절이고 기록·전달은 mod 가 한다(스크립트는 기록하지 않아 mod 가 없으면 승인되지 않음). 범위 밖 세션이 `--wait` 로 요청하면 범위 안 세션 하나에 이 명령을 지시한다.
-
-- **🙋 승인 요청 카드**: Claude 세션이 `bash ~/.claude/skills/blog-progress/bin/request-approval.sh --title "<무엇을>" [--detail "<내용>"]` 로 요청하면 johny-dev 범위의 모든 세션 입력창 위에 [승인]·[거절] 카드가 뜨고 운영체제 알림이 한 번 간다. 누르면 결과는 요청한 세션에 간다. 한 세션에서 누르면 다른 세션의 카드도 사라진다. `--wait` 를 붙이면 요청한 Claude 가 턴을 끝내지 않고 결정을 기다려 Orca 상태가 "작업 중"으로 유지된다(승인 0·거절 1·9분 경과 3 → `--wait-id <요청ID>`). 기다리는 동안 Orca 작업 공간은 안 읽음 + 메모 "🙋 승인 대기". 이 mod 범위 밖 세션이 `--wait` 로 요청하면 범위 안 세션 하나(먼저 선점)가 함께 기다려 그 탭도 Orca 작업 중으로 보인다.
-
 - **입력창 위 표** (바뀐 파일이나 미처리 피드백이 있을 때): `피드백 │ 폴리싱 │ 승인 │ 계정 │ 바뀐 파일`. 모두 충족하면 테두리가 초록이고 `✅ 커밋 가능`.
 - **`/blog`**: 커밋 준비·바뀐 파일(파일별 폴리싱 지적)·미처리 피드백 표를 대화창에 출력합니다. `--pin` 이면 입력창 위에 고정, `--off` 해제, `--help` 사용법.
-- **rule-sync 승인 카드**: 미처리 피드백이 0건이고 승인만 남으면 입력창 위에 대응표와 **[승인]**·**[나중에]** 버튼 카드를 띄우고 운영체제 알림을 한 번 보냅니다. [승인]을 누르면 mod 가 `approve.sh` 를 실행해 도장을 찍습니다(사람이 눌러야만 승인됨). `/blog` 화면에도 같은 카드가 나옵니다.
-- **승인 완료 자동 알림**: Claude 가 승인을 요청할 때 `bash .claude/skills/blog-progress/bin/request-approval.sh` 로 자기 세션을 등록해 두면, 카드에서 [승인]을 누르는 즉시 그 세션에 "✅ 승인 완료"를 보낸다(같은 세션이면 프롬프트, 다른 세션이면 메시지). 등록한 세션이 없으면 아무것도 보내지 않는다(커밋을 요청하지 않은 세션이 저절로 커밋하지 않도록).
-- **승인·선택 대기**: 선택지 질문·계획 승인·명령 확인 창(예: `approve.sh`)이 떠 있는 동안 입력창 위 대기 줄과 운영체제 알림.
+- **✍️ rule-sync 승인 카드**: 미처리 피드백이 0건이고 승인만 남으면 입력창 위에 대응표 카드를 보여 줍니다(버튼 없음). 승인은 Claude 가 저장소 최상위에서 `approve.sh` 를 단독으로 실행해 guard-approval 확인 창(Orca 입력 대기 중)으로 받습니다. `/blog` 화면에도 같은 카드가 나옵니다.
+- **선택 대기**: 선택지 질문·계획 승인 창이 떠 있는 동안 입력창 위 대기 줄과 운영체제 알림.
+- **승인 요청(확인 창)**: `bash ~/.claude/skills/blog-progress/bin/request-approval.sh --title "<무엇을>" [--detail "<근거>"]` 를 실행하면 사용자 설정 훅(`bin/confirm-hook.py`)이 그 탭에 Claude Code 확인 창을 띄운다(일반 권한 확인과 같아 Orca 에서 입력 대기 중). 허용 = 승인(종료코드 0), 거부 = 거절. 훅이 확인 창을 띄울 때 남긴 표시를 스크립트가 확인하므로, 훅 없이 실행되면 승인으로 보지 않는다(종료코드 2). mod 화면(카드 등)은 쓰지 않는다 — mod 의 tool.check 는 기본 보안 플러그인이 먼저 처리해 확인 창을 띄울 수 없다. 훅 등록은 사용자가 PC 마다 한 번: `! bash ~/.claude/skills/blog-progress/bin/install-hook.sh`.
 
 ## 명령
 
@@ -36,6 +32,6 @@ ln -sfn ~/Documents/johny-dev/.claude/skills/blog-progress ~/.claude/skills/blog
 | 정보 | 출처 | 주기 |
 |---|---|---|
 | 미처리 피드백·rule-sync 승인 | `feedback.py status`·`pending`·`check` | 30초, 원장·승인·git 명령 직후 |
-| 폴리싱 지적 | `scan-polishing.py --check blog/*.mdx static/diagrams/*.html` (전체 약 3초) | 2분, 글을 고친 뒤 다음 30초 갱신 |
+| 폴리싱 지적 | `scan-polishing.py --check blog/*.mdx static/diagrams/*.html` (전체 약 3초) | 30초 갱신 중 마지막 스캔이 2분 지났거나 글을 고친 뒤 |
 | gh 계정 | `gh auth status` 활성 계정 | 30초 |
 | 바뀐 파일 | `git status --porcelain` | 30초 |
