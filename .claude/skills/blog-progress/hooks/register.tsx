@@ -1,0 +1,502 @@
+// blog-progress: johny-dev 커밋 준비 상태를 보여 준다.
+//   - 입력창 위 표: 미처리 피드백·폴리싱 지적·rule-sync 승인·gh 계정·바뀐 파일 (바뀐 것이 있거나 고정했을 때)
+//   - /blog [--pin|--off|--help]: 커밋 준비·바뀐 파일·미처리 피드백 표를 대화창에 출력하거나 입력창 위에 고정
+//   - 선택지 질문·계획 승인·명령 확인 창이 떠 있는 동안 대기 줄과 운영체제 알림
+//   - rule-sync 승인만 남으면 대응표와 [승인] 버튼 카드(누르면 approve.sh 실행 — 사람이 눌러야만 승인된다)
+// 커밋 훅(require-rule-sync·require-polishing·check-git-account)이 검사하는 것을 커밋 전에 미리 보여 준다. 바꾸는 것은 사용자가 [승인]을 눌렀을 때의 승인 도장뿐이다.
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register, RenderChildren, Timer } from 'claude-code'
+
+import type { ApprovalRow, ChangedFile, PendingFeedback, Readiness } from '../types'
+import { EMPTY, Table } from './table'
+import type { Cell, Col, Part, Ui } from './table'
+
+type Dollar = EngineInterface
+
+const FAST_MS = 30_000
+const POLISH_MS = 120_000
+const FRAME_MS = 120
+const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
+const APPROVAL = '승인 대기: '
+const ACCOUNT = 'johnycho'
+
+const ready = atom({ plugin: 'blog-progress', key: 'ready' } as const, null, { shape: 'ready-2' })
+const waiting = atom({ plugin: 'blog-progress', key: 'waiting' } as const, '')
+const tick = atom({ plugin: 'blog-progress', key: 'tick' } as const, 0)
+const pinned = atom({ plugin: 'blog-progress', key: 'pinned' } as const, false)
+const approveMsg = atom({ plugin: 'blog-progress', key: 'approveMsg' } as const, '')
+const approveDismissed = atom({ plugin: 'blog-progress', key: 'approveDismissed' } as const, '')
+const approveNotified = atom({ plugin: 'blog-progress', key: 'approveNotified' } as const, '')
+
+// ---------------------------------------------------------------- 읽기·해석 (순수 함수)
+
+/** `feedback.py status` 의 "미처리 n" 을 읽는다. */
+export function pendingCount(status: string): number {
+  return Number(status.match(/미처리 (\d+)/)?.[1] ?? 0)
+}
+
+/** `feedback.py pending` 의 `=== F0001 (시각)` 블록을 읽는다. */
+export function parsePending(text: string): PendingFeedback[] {
+  const out: PendingFeedback[] = []
+  const blocks = text.split(/^=== /m).slice(1)
+  for (const b of blocks) {
+    const m = b.match(/^(F\d+) \(([^)]*)\)\n([\s\S]*)$/)
+    if (!m) continue
+    const body = (m[3] ?? '').split(/\n미처리 \d+건/)[0]?.trim() ?? ''
+    out.push({ id: m[1] ?? '', ts: (m[2] ?? '').replace('T', ' ').slice(5, 16), text: body.replace(/\s+/g, ' ').slice(0, 120) })
+  }
+  return out
+}
+
+/** 폴리싱 스캔 출력의 파일별 지적(`  blog/x.mdx — 3건`)과 총계(`총 n건`)를 읽는다. */
+export function parsePolish(text: string): { total: number; byFile: { path: string; count: number }[] } {
+  const byFile: { path: string; count: number }[] = []
+  for (const m of text.matchAll(/^\s+((?:blog|static)\/\S+) — (\d+)건/gm)) byFile.push({ path: m[1] ?? '', count: Number(m[2]) })
+  const total = Number(text.match(/^총 (\d+)건/m)?.[1] ?? byFile.reduce((a, f) => a + f.count, 0))
+  return { total, byFile }
+}
+
+/** `git status --porcelain` 을 읽는다. */
+export function parseChanged(text: string): { path: string; status: string }[] {
+  return text
+    .split('\n')
+    .filter(l => l.trim())
+    .map(l => {
+      const code = l.slice(0, 2)
+      const path = l.slice(3).replace(/^"|"$/g, '')
+      const status = code.includes('?') ? '새 파일' : code.includes('D') ? '삭제' : code.includes('A') ? '추가' : code.includes('R') ? '이름 변경' : '수정'
+      return { path, status }
+    })
+}
+
+/** `gh auth status` 출력에서 활성 계정을 찾는다. */
+export function activeAccount(text: string): string {
+  let current = ''
+  for (const line of text.split('\n')) {
+    const m = line.match(/Logged in to github\.com account (\S+)/)
+    if (m) current = m[1] ?? ''
+    if (/Active account: true/.test(line) && current) return current
+  }
+  return ''
+}
+
+/** 확인 창이 묻는 호출을 짧게 적는다. */
+export function describeCall(tool: string, input: unknown): string {
+  const o = (input ?? {}) as Record<string, unknown>
+  if (tool === 'Bash' && typeof o.command === 'string') return o.command.replace(/\s+/g, ' ').slice(0, 80)
+  if (typeof o.file_path === 'string') return `${tool} ${o.file_path.split('/').slice(-2).join('/')}`
+  return tool.replace(/^mcp__/, '').replace(/__/g, ' ')
+}
+
+/** `feedback.py table` 의 마크다운 표(id·메시지·처리·근거)를 읽는다. */
+export function parseApprovalTable(text: string): ApprovalRow[] {
+  return text
+    .split('\n')
+    .filter(l => /^\| F\d+ \|/.test(l))
+    .map(l => {
+      const c = l.split('|').map(x => x.trim())
+      return { id: c[1] ?? '', message: c[2] ?? '', kind: c[3] ?? '', note: c[4] ?? '' }
+    })
+}
+
+/** 미처리 피드백이 없고 승인만 남았으면 true. 회귀 테스트 실패 같은 다른 사유가 있으면 승인으로 풀리지 않는다. */
+export function needsApproval(r: Pick<Readiness, 'pending' | 'ruleSyncOk' | 'ruleSyncReasons'>): boolean {
+  if (r.pending > 0 || r.ruleSyncOk || r.ruleSyncReasons.length === 0) return false
+  return r.ruleSyncReasons.every(x => /승인 도장 없음|미승인 처리 결과|승인 뒤 파일이 바뀜/.test(x))
+}
+
+/** 승인 요청 내용 키: 대응표와 사유가 바뀌면 [나중에]로 접은 카드가 다시 보인다. */
+export function approvalKey(r: Pick<Readiness, 'toApprove' | 'ruleSyncReasons'>): string {
+  return [...r.toApprove.map(x => `${x.id}:${x.kind}`), ...r.ruleSyncReasons].join('|')
+}
+
+// ---------------------------------------------------------------- 조회
+
+let root = ''
+
+async function run($: Dollar, argv: string[]): Promise<{ code: number; out: string }> {
+  const r = await $.process.run(argv, { cwd: root, timeoutMs: 60_000 })
+  return { code: r.exitCode, out: `${r.stdout}\n${r.stderr}` }
+}
+
+const FEEDBACK = '.ai-agent-common/skills/rule-sync/feedback.py'
+
+async function refresh($: Dollar, withPolish: boolean): Promise<void> {
+  try {
+    const before = await read($, ready)
+    const status = await run($, ['python3', FEEDBACK, 'status'])
+    const pend = await run($, ['python3', FEEDBACK, 'pending'])
+    const check = await run($, ['python3', FEEDBACK, 'check'])
+    const gh = await run($, ['gh', 'auth', 'status'])
+    const git = await run($, ['git', 'status', '--porcelain', '--untracked-files=all'])
+    const table = await run($, ['python3', FEEDBACK, 'table'])
+    let polishTotal = before?.polishTotal ?? -1
+    let polishByFile = before?.polishByFile ?? []
+    let polishAt = before?.polishAt ?? 0
+    if (withPolish || !before) {
+      const scan = await run($, ['bash', '-c', 'shopt -s nullglob; python3 .ai-agent-common/skills/blog-polishing/scan-polishing.py --check blog/*.mdx static/diagrams/*.html'])
+      const p = parsePolish(scan.out)
+      polishTotal = p.total
+      polishByFile = p.byFile
+      polishAt = await $.clock.now()
+    }
+    const changed: ChangedFile[] = parseChanged(git.out).map(c => ({ ...c, polish: polishByFile.find(f => f.path === c.path)?.count ?? 0 }))
+    const value: Readiness = {
+      pending: pendingCount(status.out),
+      pendingItems: parsePending(pend.out),
+      ruleSyncOk: check.code === 0,
+      ruleSyncReasons: check.code === 0 ? [] : check.out.split('\n').filter(l => /^\s+- /.test(l)).map(l => l.replace(/^\s+- /, '').trim()),
+      polishTotal,
+      polishByFile,
+      ghAccount: activeAccount(gh.out),
+      changed,
+      readAt: await $.clock.now(),
+      polishAt,
+      toApprove: parseApprovalTable(table.out),
+    }
+    await update($, ready, () => value)
+    // 승인만 남으면 운영체제 알림을 한 번 보낸다
+    if (needsApproval(value) && (await read($, approveNotified)) !== approvalKey(value)) {
+      await update($, approveNotified, () => approvalKey(value))
+      void $.ui.notify(`✍️ johny-dev rule-sync 승인 필요: 처리 결과 ${value.toApprove.length}건 — 입력창 위 [승인]`)
+    }
+  } catch {
+    // 조회에 실패하면 이전 값을 그대로 둔다
+  }
+}
+
+/** 사용자가 [승인]을 누르면 approve.sh 를 실행한다. 승인은 사람이 버튼을 눌러야만 일어난다. */
+async function approve($: Dollar): Promise<void> {
+  await update($, approveMsg, () => '⠹ 승인하는 중…')
+  const r = await run($, ['bash', '.ai-agent-common/skills/rule-sync/approve.sh'])
+  const lines = r.out.split('\n').map(l => l.trim()).filter(Boolean)
+  await update($, approveMsg, () => (r.code === 0 ? `✅ ${lines.find(l => l.startsWith('승인 완료')) ?? '승인 완료'}` : `❌ 승인하지 못했습니다: ${lines.slice(0, 3).join(' · ')}`))
+  await refresh($, false)
+}
+
+// ---------------------------------------------------------------- 그리기
+
+const READY_COLS: Col[] = [
+  { title: '피드백', width: 12, min: 8 },
+  { title: '폴리싱', width: 12, min: 8 },
+  { title: '승인', width: 14, min: 8, drop: 2 },
+  { title: '계정', width: 24, min: 10, drop: 1 },
+  { title: '바뀐 파일', width: 10, min: 8, drop: 3 },
+]
+
+function readinessRow(r: Readiness): Cell[] {
+  const feedback: Part = r.pending === 0 ? { text: '✅ 0', color: 'success' } : { text: `❗ ${r.pending}건`, color: 'warning', bold: true }
+  const polish: Part = r.polishTotal < 0 ? EMPTY : r.polishTotal === 0 ? { text: '✅ 0', color: 'success' } : { text: `❗ ${r.polishTotal}건`, color: 'warning', bold: true }
+  const stale = r.ruleSyncReasons.some(x => x.includes('승인 뒤 파일이 바뀜'))
+  const approval: Part = r.ruleSyncOk ? { text: '✅ 확인됨', color: 'success' } : stale ? { text: '❗ 다시 승인', color: 'warning', bold: true } : { text: '⏳ 필요', color: 'warning' }
+  const account: Part = r.ghAccount === ACCOUNT ? { text: `✅ ${ACCOUNT}`, color: 'success' } : { text: `⏳ ${r.ghAccount || '?'} → ${ACCOUNT}`, color: 'warning' }
+  const changed: Part = r.changed.length === 0 ? EMPTY : { text: `📝 ${r.changed.length}개` }
+  return [feedback, polish, approval, account, changed]
+}
+
+function isReady(r: Readiness): boolean {
+  return r.pending === 0 && r.polishTotal === 0 && r.ruleSyncOk && r.ghAccount === ACCOUNT
+}
+
+function timeOf(ms?: number): string {
+  return ms ? new Date(ms).toTimeString().slice(0, 5) : '--:--'
+}
+
+function ApprovalCard({ ui, r, avail, msg, onApprove, onLater }: { ui: Ui; r: Readiness; avail: number; msg: string; onApprove: () => void; onLater?: () => void }) {
+  const { Box, Text, Button } = ui
+  const stale = r.ruleSyncReasons.some(x => x.includes('승인 뒤 파일이 바뀜'))
+  return (
+    <Box flexDirection="column" gap={1} borderStyle="round" borderColor="warning" paddingX={1} width={avail}>
+      <Box flexDirection="row" justifyContent="space-between">
+        <Text bold color="warning">
+          {stale ? '✍️ rule-sync 다시 승인 필요 (승인 뒤 파일이 바뀜)' : `✍️ rule-sync 승인 필요 · 처리 결과 ${r.toApprove.length}건`}
+        </Text>
+        <Box flexDirection="row" columnGap={1}>
+          <Button key="approve" label="승인" hotkey="a" onPress={onApprove} />
+          {onLater && <Button key="later" label="나중에" hotkey="l" onPress={onLater} />}
+        </Box>
+      </Box>
+      {r.toApprove.length > 0 && (
+        <Table
+          ui={ui}
+          avail={avail - 4}
+          cols={[
+            { title: 'ID', width: 7, min: 6 },
+            { title: '메시지', width: 30, min: 10 },
+            { title: '처리', width: 10, min: 8 },
+            { title: '근거', width: 34, min: 10, drop: 1 },
+          ]}
+          rows={r.toApprove.slice(0, 8).map(x => [{ text: x.id, bold: true }, { text: x.message }, { text: x.kind, color: 'claude' }, { text: x.note, color: 'subtle' }])}
+        />
+      )}
+      <Text color="subtle" wrap="wrap">
+        대응표가 맞으면 [승인]을 누르세요(입력창 위 줄은 ctrl+x 탭이나 클릭으로 선택한 뒤 a). 승인하면 지금 파일 상태로 도장이 찍히고, 그 뒤에 파일이 바뀌면 다시 승인해야 합니다.
+      </Text>
+      {msg && (
+        <Text color={msg.startsWith('❌') ? 'error' : msg.startsWith('✅') ? 'success' : 'suggestion'} bold>
+          {msg}
+        </Text>
+      )}
+    </Box>
+  )
+}
+
+function BlogView({ ui, r, avail, onRefresh, onClose, onApprove, msg }: { ui: Ui; r: Readiness | null; avail: number; onRefresh: () => void; onClose?: () => void; onApprove: () => void; msg: string }) {
+  const { Box, Text, Button } = ui
+  const inner = avail - 4
+  const Section = ({ title, children, color = 'claude' }: { title: string; children?: RenderChildren; color?: string }) => (
+    <Box flexDirection="column">
+      <Text bold color={color}>
+        {title}
+      </Text>
+      {children}
+    </Box>
+  )
+  return (
+    <Box flexDirection="column" gap={1} borderStyle="round" borderColor="claude" paddingX={1} width={avail}>
+      <Box flexDirection="row" justifyContent="space-between">
+        <Text bold>{`📝 johny-dev 커밋 준비${r && isReady(r) ? '  ·  ✅ 커밋 가능' : ''}`}</Text>
+        <Box flexDirection="row" columnGap={1}>
+          <Button key="refresh" label="새로고침" hotkey="r" onPress={onRefresh} />
+          {onClose && <Button key="close" label="고정 해제" hotkey="x" onPress={onClose} />}
+        </Box>
+      </Box>
+      {!r ? (
+        <Text color="subtle">읽는 중…</Text>
+      ) : (
+        <Box flexDirection="column" gap={1}>
+          <Section title="🚦 커밋 준비">
+            <Table ui={ui} avail={inner} cols={READY_COLS} rows={[readinessRow(r)]} />
+            {r.ruleSyncReasons.slice(0, 4).map(x => (
+              <Text key={x} color="subtle" wrap="truncate-end">
+                {`  · ${x}`}
+              </Text>
+            ))}
+          </Section>
+          <Section title="📄 바뀐 파일">
+            {r.changed.length === 0 ? (
+              <Text color="subtle">없음</Text>
+            ) : (
+              <Table
+                ui={ui}
+                avail={inner}
+                cols={[
+                  { title: '파일', width: 40, min: 16 },
+                  { title: '상태', width: 9, min: 6, drop: 1 },
+                  { title: '폴리싱', width: 10, min: 7 },
+                ]}
+                rows={r.changed.slice(0, 15).map(c => [
+                  { text: c.path },
+                  { text: c.status, color: 'subtle' },
+                  c.polish > 0 ? { text: `❗ ${c.polish}건`, color: 'warning', bold: true } : /\.(mdx|html)$/.test(c.path) ? { text: '✅ 0', color: 'success' } : EMPTY,
+                ])}
+              />
+            )}
+          </Section>
+          {needsApproval(r) && <ApprovalCard ui={ui} r={r} avail={inner} msg={msg} onApprove={onApprove} />}
+          <Section title="💬 미처리 피드백" color={r.pending > 0 ? 'warning' : 'claude'}>
+            {r.pendingItems.length === 0 ? (
+              <Text color="subtle">없음</Text>
+            ) : (
+              <Table
+                ui={ui}
+                avail={inner}
+                cols={[
+                  { title: 'ID', width: 7, min: 6 },
+                  { title: '시각', width: 12, min: 11, drop: 1 },
+                  { title: '내용', width: 50, min: 16 },
+                ]}
+                rows={r.pendingItems.slice(0, 10).map(p => [{ text: p.id, bold: true }, { text: p.ts, color: 'subtle' }, { text: p.text }])}
+              />
+            )}
+          </Section>
+          <Text color="subtle" wrap="wrap">
+            {`범례  ✅ 충족  ⏳ 필요  ❗ 조치 필요  📝 바뀐 파일    🕒 상태 ${timeOf(r.readAt)} · 폴리싱 스캔 ${timeOf(r.polishAt)}`}
+          </Text>
+        </Box>
+      )}
+    </Box>
+  )
+}
+
+const BLOG_USAGE = [
+  '| 명령 | 동작 |',
+  '|---|---|',
+  '| `/blog` | 커밋 준비·바뀐 파일·미처리 피드백 표를 대화창에 출력 |',
+  '| `/blog --pin` | 같은 표를 입력창 위에 고정 (계속 보이고 자동 갱신) |',
+  '| `/blog --off` | 고정 해제 |',
+  '| `/blog --help` | 이 사용법 |',
+].join('\n')
+
+const PRINT_HEAD = '📝 johny-dev 커밋 준비'
+
+async function summary($: Dollar): Promise<string> {
+  const r = await read($, ready)
+  if (!r) return `${PRINT_HEAD}\n\n읽는 중입니다.`
+  const cells = readinessRow(r).map(c => ('parts' in c ? c.parts.map(p => p.text).join('') : c.text))
+  return [
+    PRINT_HEAD,
+    '',
+    '| 피드백 | 폴리싱 | 승인 | 계정 | 바뀐 파일 |',
+    '|---|---|---|---|---|',
+    `| ${cells.join(' | ')} |`,
+    ...(r.pendingItems.length > 0 ? ['', ...r.pendingItems.map(p => `- ${p.id} ${p.text}`)] : []),
+  ].join('\n')
+}
+
+// ---------------------------------------------------------------- 등록
+
+export const register: Register = on => {
+  let isActive = false
+  let timers: Timer[] = []
+  let polishDue = false
+
+  on('session.start', async ($, e, next) => {
+    const result = await next(e)
+    const home = (await $.env.get('HOME')) ?? ''
+    root = `${home}/Documents/johny-dev`
+    isActive = e.cwd === root || e.cwd.startsWith(`${root}/`)
+    for (const t of timers) t.cancel()
+    timers = []
+    if (!isActive) return result
+    await update($, waiting, () => '')
+    await $.command.register({ name: 'blog', description: 'johny-dev 커밋 준비 상태 표를 대화창에 출력한다: --pin 고정, --off 해제, --help', argumentHint: '[--pin|--off|--help]' })
+    void refresh($, true)
+    timers.push(
+      $.clock.every(FAST_MS, () => {
+        const withPolish = polishDue
+        polishDue = false
+        void refresh($, withPolish)
+      }),
+    )
+    timers.push($.clock.every(POLISH_MS, () => void refresh($, true)))
+    timers.push(
+      $.clock.every(FRAME_MS, () => {
+        void read($, waiting).then(w => (w ? update($, tick, n => (n + 1) % 1000) : undefined))
+      }),
+    )
+    return result
+  })
+
+  on('command.run', { command: 'blog' }, async ($, e) => {
+    const a = e.args.trim().toLowerCase()
+    if (a === '--help' || a === '-h') return { text: `**/blog 사용법**\n\n${BLOG_USAGE}` }
+    if (a === '--off') {
+      await update($, pinned, () => false)
+      return { text: '입력창 위 고정을 해제했습니다.' }
+    }
+    if (a !== '' && a !== '--pin') return { text: `알 수 없는 입력입니다. 사용법:\n\n${BLOG_USAGE}` }
+    await refresh($, true)
+    if (a === '--pin') {
+      await update($, pinned, () => true)
+      return { text: `입력창 위에 고정했습니다. 해제는 /blog --off\n\n${await summary($)}` }
+    }
+    return { text: await summary($) }
+  })
+
+  on('tool.call', async ($, e, next) => {
+    if (!isActive) return next(e)
+    if (e.tool === 'AskUserQuestion' || e.tool === 'ExitPlanMode') {
+      const what = e.tool === 'ExitPlanMode' ? '계획 승인 대기' : '선택 대기'
+      await update($, waiting, () => what)
+      void $.ui.notify(`⏸ ${what}: Claude 가 답을 기다립니다`)
+      try {
+        return await next(e)
+      } finally {
+        await update($, waiting, () => '')
+      }
+    }
+    let ran: Awaited<ReturnType<typeof next>>
+    try {
+      ran = await next(e)
+    } finally {
+      if ((await read($, waiting)).startsWith(APPROVAL)) await update($, waiting, () => '')
+    }
+    const path = e.tool === 'Edit' || e.tool === 'Write' ? e.file_path : ''
+    const command = e.tool === 'Bash' ? e.command : ''
+    if (/\/(blog|static\/diagrams)\//.test(path) || /scan-polishing\.py --allow/.test(command)) polishDue = true
+    if (/feedback\.py|approve\.sh|git\s+(commit|push|add|checkout|restore|stash)|gh\s+auth\s+switch/.test(command)) void refresh($, polishDue)
+    return ran
+  })
+
+  // 권한 판정이 '사람에게 묻기'면 확인 창이 뜬다(예: approve.sh): 무엇을 승인하려는지 대기 줄과 운영체제 알림으로 알린다
+  on('tool.check', async ($, e, next) => {
+    const r = await next(e)
+    if (isActive && r.decision === 'ask' && !e.op && e.tool !== 'AskUserQuestion' && e.tool !== 'ExitPlanMode') {
+      const what = `${APPROVAL}${describeCall(e.tool, e.input)}`
+      await update($, waiting, () => what)
+      void $.ui.notify(`⏸ ${what}`)
+    }
+    return r
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (!isActive || e.props.hasSurvey) return next(e)
+    const r = await read($, ready)
+    const wait = await read($, waiting)
+    const pin = await read($, pinned)
+    const frame = await read($, tick)
+    const msg = await read($, approveMsg)
+    const asking = Boolean(r) && needsApproval(r as Readiness) && (await read($, approveDismissed)) !== approvalKey(r as Readiness)
+    const show = Boolean(r) && (pin || asking || (r?.changed.length ?? 0) > 0 || (r?.pending ?? 0) > 0)
+    if (!show && !wait) return next(e)
+    const ui = $.ui.resolve(e)
+    const { Box, Text } = ui
+    const outer = Math.max(40, e.props.bodyColumns)
+    return (
+      <Box flexDirection="column" gap={1} marginTop={1}>
+        {wait && (
+          <Text color="warning" bold wrap="truncate-end">
+            {`${SPINNER[frame % SPINNER.length] ?? ''} ⏸️ ${wait} · Claude 가 답을 기다립니다`}
+          </Text>
+        )}
+        {show && r && asking && !pin && (
+          <ApprovalCard
+            ui={ui}
+            r={r}
+            avail={outer}
+            msg={msg}
+            onApprove={() => void approve($)}
+            onLater={() => void update($, approveDismissed, () => approvalKey(r))}
+          />
+        )}
+        {show && r && pin && (
+          <BlogView
+            ui={ui}
+            r={r}
+            avail={outer}
+            msg={msg}
+            onApprove={() => void approve($)}
+            onRefresh={() => void refresh($, true)}
+            onClose={() => void update($, pinned, () => false)}
+          />
+        )}
+        {show && r && !pin && (
+          <Box flexDirection="column" borderStyle="round" borderColor={isReady(r) ? 'success' : 'claude'} paddingX={1} width={outer}>
+            <Text bold>{isReady(r) ? '🚦 커밋 준비  ·  ✅ 커밋 가능' : '🚦 커밋 준비'}</Text>
+            <Table ui={ui} avail={outer - 4} cols={READY_COLS} rows={[readinessRow(r)]} />
+          </Box>
+        )}
+      </Box>
+    )
+  })
+
+  // /blog 결과 자리에 테두리 표로 그린다(상태가 바뀌면 다시 그림)
+  on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
+    if (e.props.command !== 'blog' || e.props.isErrored || !e.props.text.startsWith(PRINT_HEAD)) return next(e)
+    const ui = $.ui.resolve(e)
+    const { Box } = ui
+    return (
+      <Box marginY={1}>
+        <BlogView
+          ui={ui}
+          r={await read($, ready)}
+          avail={Math.max(40, (e.viewport?.columns ?? 120) - 2)}
+          msg={await read($, approveMsg)}
+          onApprove={() => void approve($)}
+          onRefresh={() => void refresh($, true)}
+        />
+      </Box>
+    )
+  })
+}

@@ -87,7 +87,8 @@ johny-dev/
 │   ├── hooks/policy.py          원본  Claude 전용 훅 입출력 변환(Claude JSON ↔ 정규화 입력, 결과 코드)
 │   ├── settings.local.json      로컬  개인 권한 허용 목록
 │   └── skills/<이름>            링크 → ../../.ai-agent-common/skills/<이름>
-│       └── ego-browser          링크 → ../../.agents/skills/ego-browser (로컬)
+│       ├── ego-browser          링크 → ../../.agents/skills/ego-browser (로컬)
+│       └── blog-progress/       원본  Claude 전용 mod: 입력창 위 커밋 준비 상태 표·/blog·승인 대기 표시(사용법은 그 폴더 README)
 ├── .codex/
 │   ├── hooks.json               등록  Codex 훅 목록(모든 이벤트를 hooks/policy.py 로 보낸다)
 │   ├── hooks/policy.py          원본  Codex 전용 훅 입출력 변환(Codex JSON, apply_patch ↔ 정규화 입력, 결과 코드)
