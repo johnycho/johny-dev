@@ -453,7 +453,8 @@ export const register: Register = on => {
     // 커밋 준비 표는 넓은 화면에서 내용 폭에서 멈추고, 좁으면 화면 폭에 맞춘다
     const readyTitle = r && isReady(r) ? '🚦 커밋 준비  ·  ✅ 커밋 가능' : '🚦 커밋 준비'
     const readyOuter = r ? fitBoxWidth(outer, [{ cols: READY_COLS, rows: [readinessRow(r)] }], [cellWidth(readyTitle) + buttonsWidth(false) + 1]) : outer
-    const boxWidth = r && asking ? Math.max(readyOuter, approvalWidth(r, outer)) : readyOuter
+    // 승인 대상은 입력창 위에 고정하지 않는다: approve.sh 호출 아래 대화창 카드로 보여 확인 창과 함께 보이게 한다
+    const boxWidth = readyOuter
     return (
       <Box flexDirection="column" gap={1} marginTop={1}>
         {wait && (
@@ -462,19 +463,15 @@ export const register: Register = on => {
           </Text>
         )}
         {show && r && (
-          // 승인 카드와 커밋 준비 상자는 사이를 띄우지 않고 같은 폭으로 붙인다
-          <Box flexDirection="column">
-            {asking && <ApprovalCard ui={ui} r={r} avail={boxWidth} />}
-            {/* 커밋 준비: 피드백·폴리싱·승인·계정·바뀐 파일과 rule-sync 가 막는 이유 */}
-            <Box flexDirection="column" gap={1} borderStyle="round" borderColor={isReady(r) ? 'success' : 'claude'} paddingX={1} width={boxWidth}>
-              <BoardHeader ui={ui} title={readyTitle} onRefresh={() => void manualRefresh($)} busy={await read($, refreshBusy)} frame={frame} />
-              <Table ui={ui} avail={boxWidth - 4} cols={READY_COLS} rows={[readinessRow(r)]} />
-              {r.ruleSyncReasons.map(x => (
-                <Text key={x} color="subtle" wrap="wrap">
-                  {`· ${x}`}
-                </Text>
-              ))}
-            </Box>
+          // 커밋 준비: 피드백·폴리싱·승인·계정·바뀐 파일과 rule-sync 가 막는 이유
+          <Box flexDirection="column" gap={1} borderStyle="round" borderColor={isReady(r) ? 'success' : 'claude'} paddingX={1} width={boxWidth}>
+            <BoardHeader ui={ui} title={readyTitle} onRefresh={() => void manualRefresh($)} busy={await read($, refreshBusy)} frame={frame} />
+            <Table ui={ui} avail={boxWidth - 4} cols={READY_COLS} rows={[readinessRow(r)]} />
+            {r.ruleSyncReasons.map(x => (
+              <Text key={x} color="subtle" wrap="wrap">
+                {`· ${x}`}
+              </Text>
+            ))}
           </Box>
         )}
       </Box>
