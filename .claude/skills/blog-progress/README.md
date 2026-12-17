@@ -27,6 +27,12 @@ ln -sfn ~/Documents/johny-dev/.claude/skills/blog-progress ~/.claude/skills/blog
 - **본문 속 커밋 메시지·초안 카드**: Claude 답변 본문의 코드 블록이 커밋 메시지처럼 보이면(첫 줄이 `feat:`·`fix(x):` 같은 형식이거나 `Co-Authored-By:` 줄이 있음) 본문 아래에 `✍️ 커밋 메시지 · <레포>` 카드로 펼쳐 보여 줍니다 — 바로 앞 줄의 `*레포* — 경로 아래 `a`, 새 파일 `b`` 를 파일 목록(새 파일 🆕)으로, 제목 줄은 굵게, 본문은 마크다운, Co-Authored-By 는 흐리게. 여러 레포면 레포마다 카드 하나. PR 본문·Jira·Confluence·Slack 같은 문안이 코드 블록이나 인용으로 나오면 같은 방식으로 카드로 보여 줍니다(코드 언어가 지정된 블록은 제외). 원래 본문은 그대로 둡니다.
 - **rule-sync 카드**: Claude 답변 본문에 '처리'·'근거'(또는 '반영 위치') 열이 있는 표가 나오면 `✍️ rule-sync 대응표` 카드로 건마다 세로로(머리 `F0165 · 피드백아님`, 아래 메시지·근거 전문) 보여 줍니다(공용 `hooks/rulesync.tsx`).
 - **rule-sync 원장 실행 카드**: `.ai-agent-common/skills/rule-sync/feedback.py table|pending|check|status` 실행 기록 아래 — table 은 `✍️ rule-sync 대응표`(전부, 세로 카드), pending 은 `💬 미처리 피드백`(ID·시각·메시지 전문), check 는 `✅ 통과` 또는 `❌ 남은 이유` 목록, status 는 한 줄 요약. 입력창 위 `✍️ rule-sync 승인 카드`와 `/board feedback` 의 대응표도 8건 제한 없이 건마다 세로로 펼칩니다.
+- **명령·도구 인자 속 초안 카드**: Bash 실행 기록 아래 — `gh pr create`(제목·`--body-file`/`--body` 본문 → `📝 PR 초안`), `gh pr merge`(`--subject`/`--body` → `✍️ squash 커밋 메시지`), Jira·Confluence REST 호출이 보내는 본문(`-d @파일`·`--data-binary @파일`·`--rawfile`·인라인 ADF → 마크다운), heredoc 으로 작업용 경로에 쓴 초안, `--dry-run` 출력의 Jira ADF·Slack 블록 미리보기, `orca orchestration send/reply` 로 보낸 지시. MCP 도구(Jira 이슈 생성·수정·댓글, Confluence 페이지 생성·수정, Slack 보내기·초안·예약)와 `SendMessage` 는 인자를 카드로(실행 전 권한 확인 중에도). 초안 파일을 Edit 하면 카드도 최신 내용으로.
+- **코드 리뷰 카드**: `/code-review` 의 `ReportFindings` 결과를 `🔎 코드 리뷰` 카드로 — 심각도별 건수, 건마다 `파일:줄 · 심각도 · 판정 · 결과` 머리와 요약·실패 시나리오 전문.
+- **본문 속 표·목록**: 전·후 열이 있는 표는 `✏️ 변경안`(건마다 세로), '갱신안'·'변경안' 뒤 목록은 `📝 갱신안`, 'Jira 갱신안' 뒤 표는 `🎫 Jira 갱신안`, 코드 블록 없이 쓴 'PR 본문' 은 `📝 PR 본문 초안`, Slack·회신 문안 한 줄 인용도 `💬 메시지 초안`.
+- **막힌 사유·접힌 묶음·넓은 표**: 훅·정책이 막은 도구 호출은 `⛔ 막힌 사유` 전문 카드. 읽기·짧은 명령이 한 줄로 접히는 묶음에 카드가 붙을 호출이 있으면 묶음을 펼칩니다. 카드 안 마크다운 표가 폭보다 넓으면 칸을 자르지 않고 행마다 세로로 그립니다.
+- **블로그 리뷰 결과 카드**: blog-review 리포트(분류별 지적·`어떤 항목을 수정할까요?`)가 본문에 나오면 아래에 `🔍 블로그 리뷰 결과`(필수·권장·참고 건수, 필수 지적, 완료 체크리스트 진행). code-reviewer 형식 하위 에이전트 결과도 결과 카드에 전부 펼칩니다.
+- **폴리싱 스캔 카드**: `scan-polishing.py` 출력을 `✏️ 폴리싱 스캔 · 총 n건` 카드로(파일별 지적 목록).
 
 ## 명령
 

@@ -12,9 +12,9 @@ import type { EngineInterface, Register, RenderChildren, Timer } from 'claude-co
 import type { AgentResult, ApprovalRow, ChangedFile, PendingFeedback, Readiness, SpawnedAgent } from '../types'
 import { printedSections, runBoard, sectionsOf } from './board'
 import type { BoardSpec } from './board'
-import { AnswerDraftCard, DraftCard, addDraft, draftsFromText, draftsFromToolCall, parseAnswerDrafts } from './drafts'
-import type { DraftDoc } from './drafts'
-import { AgentResultCard, IncomingCard, isReviewFormat, parseAgentResult, parseIncoming } from './messages'
+import { AnswerDraftCard, BlockedCard, DraftCard, addDraft, bashDrafts, blockedReason, callNeedsCard, draftsFromText, draftsFromToolCall, inputDraft, parseAnswerDrafts } from './drafts'
+import type { AnswerDraft, DraftDoc } from './drafts'
+import { AgentResultCard, FindingsCard, IncomingCard, parseAgentResult, parseFindings, parseIncoming } from './messages'
 import { BoardHeader, collapseHint } from './header'
 import { LedgerRows, RuleSyncCard, ruleSyncCommandOf } from './rulesync'
 import { EMPTY, Table, linesOf } from './table'
@@ -42,7 +42,8 @@ const spawned = atom({ plugin: 'blog-progress', key: 'spawned' } as const, [] as
 const docs = atom({ plugin: 'blog-progress', key: 'docs' } as const, [] as DraftDoc[], { shape: 'docs-1' })
 
 async function saveAgentResult($: EngineInterface, a: { toolUseId: string; type: string; description: string }, text: string): Promise<void> {
-  if (!text.trim() || isReviewFormat(text)) return
+  // 리뷰 형식(## Critical …)도 이 mod 에는 리뷰 카드가 따로 없으므로 결과 카드로 전부 펼친다
+  if (!text.trim()) return
   const one: AgentResult = { ...parseAgentResult(text), toolUseId: a.toolUseId, type: a.type || 'agent', description: a.description, at: await $.clock.now() }
   await update($, agentResults, list => [...list.filter(o => o.toolUseId !== a.toolUseId), one].slice(-20))
 }
@@ -342,6 +343,54 @@ async function isActiveSession($: EngineInterface): Promise<boolean> {
   return inside(await $.session.cwd(), `${(await $.env.get('HOME')) ?? ''}/Documents/johny-dev`)
 }
 
+
+
+/** 폴리싱 스캔(scan-polishing.py) 출력을 파일별 지적 목록 카드로. 스캔 명령이 아니면 null. */
+export function polishScanDraft(command: string, stdout: string): AnswerDraft | null {
+  if (!/scan-polishing\.py/.test(command) || /--allow\b/.test(command)) return null
+  const total = stdout.match(/총\s*(\d+)건/)?.[1] ?? '?'
+  const md = stdout
+    .split('\n')
+    .map(l => (/^###\s/.test(l) ? l : /^\s+\[[^\]]+\]\s+\d+:/.test(l) ? `- ${l.trim()}` : /^\s+\S.*—\s*\d+건$/.test(l) ? `- ${l.trim()}` : /^(총|※)/.test(l.trim()) ? l.trim() : ''))
+    .filter(Boolean)
+    .join('\n')
+  return { kind: 'markdown', icon: '✏️', label: `폴리싱 스캔 · 총 ${total}건`, repo: '', base: '', files: [], title: '', body: md, trailers: [] }
+}
+
+const REVIEW_GROUPS = ['지양어', 'MDX·렌더', '프론트매터·구조', '다이어그램', '코드 정렬', '인용·사실', '링크·중복', '문장 품질']
+
+/** blog-review 리포트 요약: 심각도별 지적 수, 필수 지적, 완료 체크리스트 진행. 리포트가 아니면 null. */
+export function blogReviewSummary(text: string): { counts: { label: string; count: number }[]; required: string[]; done: number; total: number } | null {
+  const groups = REVIEW_GROUPS.filter(g => text.includes(g)).length
+  if (groups < 3 && !/어떤 항목을 수정할까요/.test(text)) return null
+  const lines = text.split('\n')
+  const count = (label: string) => lines.filter(l => new RegExp(`(^|[\\s·(\\[|])${label}([\\s·)\\]|:]|$)`).test(l) && /^\s*([-*]|\d+[.)]|\|)/.test(l)).length
+  const counts = ['필수', '권장', '참고'].map(label => ({ label, count: count(label) }))
+  const required = lines.filter(l => /필수/.test(l) && /^\s*([-*]|\d+[.)]|\|)/.test(l)).map(l => l.replace(/^\s*([-*]|\d+[.)])\s*/, '').replace(/\*\*/g, '').trim())
+  const total = (text.match(/^\s*[-*]\s+\[[ xX]\]/gm) ?? []).length
+  const done = (text.match(/^\s*[-*]\s+\[[xX]\]/gm) ?? []).length
+  return { counts, required, done, total }
+}
+
+function BlogReviewCard({ ui, r }: { ui: Ui; r: NonNullable<ReturnType<typeof blogReviewSummary>> }) {
+  const { Box, Text } = ui
+  const must = r.counts.find(c => c.label === '필수')?.count ?? 0
+  return (
+    <Box flexDirection="column" borderStyle="round" borderColor={must > 0 ? 'error' : 'success'} paddingX={1} marginTop={1}>
+      <Box flexDirection="row" columnGap={2}>
+        <Text bold>🔍 블로그 리뷰 결과</Text>
+        {r.counts.map(c => (
+          <Text key={c.label} bold color={c.count === 0 ? 'success' : c.label === '필수' ? 'error' : c.label === '권장' ? 'warning' : 'subtle'}>{`${c.label} ${c.count}`}</Text>
+        ))}
+        {r.total > 0 && <Text color={r.done === r.total ? 'success' : 'warning'}>{`☑ ${r.done}/${r.total}`}</Text>}
+      </Box>
+      {r.required.map((x, i) => (
+        <Text key={String(i)} color="error" wrap="wrap">{`• ${x}`}</Text>
+      ))}
+    </Box>
+  )
+}
+
 /** 이 세션이 이 mod 가 동작할 세션인지(session.start 가 정한다) */
 let isActive = false
 let recovered = false
@@ -425,7 +474,7 @@ export const register: Register = on => {
       const status = (ran.result as { status?: string } | undefined)?.status
       if (status === undefined || status === 'completed') await saveAgentResult($, { toolUseId: e.tool_use_id, type: e.subagent_type ?? 'agent', description: e.description }, ran.text ?? '')
     }
-    if (ran.deny === undefined && !ran.isError && (e.tool === 'Write' || e.tool === 'Read' || e.tool === 'Bash')) {
+    if (ran.deny === undefined && !ran.isError && (e.tool === 'Write' || e.tool === 'Read' || e.tool === 'Edit' || e.tool === 'Bash')) {
       const readText = e.tool === 'Read' ? (ran.result as { file?: { content?: unknown } } | undefined)?.file?.content : undefined
       const found = await draftsFromToolCall({ ...(e as unknown as Record<string, unknown>), tool: e.tool, readText: typeof readText === 'string' ? readText : undefined }, p => $.fs.read(p), (await $.env.get('HOME')) ?? '')
       for (const d of found) {
@@ -527,7 +576,11 @@ export const register: Register = on => {
 
   // 리뷰 형식이 아닌 하위 에이전트 결과와 초안을 그 실행 기록 아래 카드로 보여 준다
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
-    if (!/^(Agent|Write|Read|Bash)$/.test(e.props.tool) || e.props.isRunning || !(await read($, active))) return next(e)
+    const isMcp = e.props.tool.startsWith('mcp__') || e.props.tool === 'SendMessage'
+    const blocked = blockedReason(e.props.isErrored, e.props.output)
+    if (!/^(Agent|Write|Read|Edit|MultiEdit|Bash|ReportFindings)$/.test(e.props.tool) && !isMcp && !blocked) return next(e)
+    // 실행 전(권한 확인 중)에도 보낼 글을 볼 수 있게 Bash·MCP 의 초안은 실행 중에도 그린다
+    if ((e.props.isRunning && !(e.props.tool === 'Bash' || isMcp)) || !(await read($, active))) return next(e)
     const id = e.props.tool_use_id
     const r = e.props.tool === 'Agent' ? (await read($, agentResults)).find(x => x.toolUseId === id) : undefined
     const ds = e.props.tool === 'Agent' ? [] : (await read($, docs)).filter(x => x.toolUseId === id)
@@ -535,7 +588,16 @@ export const register: Register = on => {
     const ledger = e.props.tool === 'Bash' && typeof command === 'string' ? ruleSyncCommandOf(command) : null
     const out = e.props.output as { stdout?: unknown; stderr?: unknown } | string | undefined
     const output = typeof out === 'string' ? out : `${typeof out?.stdout === 'string' ? out.stdout : ''}\n${typeof out?.stderr === 'string' ? out.stderr : ''}`
-    if (!r && ds.length === 0 && !ledger) return next(e)
+    const stdout = typeof out === 'string' ? out : typeof out?.stdout === 'string' ? out.stdout : ''
+    const findings = e.props.tool === 'ReportFindings' ? parseFindings(e.props.input) : null
+    const answers = isMcp
+      ? [inputDraft(e.props.tool, e.props.input)].filter(x => x !== null)
+      : typeof command === 'string' && e.props.tool === 'Bash'
+        ? await bashDrafts(command, e.props.isRunning ? '' : stdout, p => $.fs.read(p), (await $.env.get('HOME')) ?? '')
+        : []
+    const scan = e.props.tool === 'Bash' && !e.props.isRunning && typeof command === 'string' ? polishScanDraft(command, stdout) : null
+    if (scan) answers.push(scan)
+    if (!r && ds.length === 0 && !ledger && answers.length === 0 && !findings && !blocked) return next(e)
     const ui = $.ui.resolve(e)
     const { Box } = ui
     const width = Math.max(40, (e.viewport?.columns ?? 100) - 4)
@@ -544,7 +606,12 @@ export const register: Register = on => {
       <Box flexDirection="column">
         {row}
         {r && <AgentResultCard ui={ui} r={r} width={width} />}
-        {ledger && <RuleSyncCard ui={ui} kind={ledger} output={output} isErrored={e.props.isErrored} width={width} />}
+        {blocked && <BlockedCard ui={ui} reason={blocked} />}
+        {findings && <FindingsCard ui={ui} level={findings.level} findings={findings.findings} width={width} />}
+        {ledger && !e.props.isRunning && <RuleSyncCard ui={ui} kind={ledger} output={output} isErrored={e.props.isErrored} width={width} />}
+        {answers.map((d, i) => (
+          <AnswerDraftCard key={`answer-${String(i)}`} ui={ui} d={d} width={width} />
+        ))}
         {ds.map(d => (
           <DraftCard key={d.path || d.toolUseId} ui={ui} d={d} width={width} />
         ))}
@@ -552,11 +619,19 @@ export const register: Register = on => {
     )
   })
 
+  // 읽기·짧은 명령이 한 줄로 접히는 묶음 가운데 카드가 붙을 호출이 있으면 묶음을 펼친다
+  on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
+    if (e.props.isExpanded || !(await read($, active))) return next(e)
+    if (!e.props.calls.some(c => callNeedsCard(c.tool, c.input, /scan-polishing\.py/))) return next(e)
+    return next({ ...e, props: { ...e.props, isExpanded: true } })
+  })
+
   // Claude 본문 코드 블록·인용의 커밋 메시지·초안을 본문 아래 카드로 덧붙인다(본문은 엔진 그림 그대로)
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     if (e.props.isSummary || !(await read($, active))) return next(e)
     const found = parseAnswerDrafts(e.props.text)
-    if (found.length === 0) return next(e)
+    const review = blogReviewSummary(e.props.text)
+    if (found.length === 0 && !review) return next(e)
     const ui = $.ui.resolve(e)
     const { Box } = ui
     const width = Math.max(40, (e.viewport?.columns ?? 100) - 4)
@@ -564,6 +639,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column">
         {row}
+        {review && <BlogReviewCard ui={ui} r={review} />}
         {found.map((x, i) => (
           <AnswerDraftCard key={String(i)} ui={ui} d={x} width={width} />
         ))}
