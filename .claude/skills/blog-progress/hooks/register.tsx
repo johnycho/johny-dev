@@ -15,7 +15,7 @@ import type { BoardSpec } from './board'
 import { AnswerDraftCard, BlockedCard, DraftCard, addDraft, bashDrafts, blockedReason, callNeedsCard, draftsFromText, draftsFromToolCall, inputDraft, parseAnswerDrafts } from './drafts'
 import type { AnswerDraft, DraftDoc } from './drafts'
 import { AgentResultCard, FindingsCard, IncomingCard, parseAgentResult, parseFindings, parseIncoming } from './messages'
-import { BoardHeader, collapseHint } from './header'
+import { BoardHeader, collapseHint, refreshToast } from './header'
 import { LedgerRows, RuleSyncCard, ruleSyncCommandOf } from './rulesync'
 import { EMPTY, Table, linesOf } from './table'
 import type { Cell, Col, Part, Ui } from './table'
@@ -35,6 +35,12 @@ const tick = atom({ plugin: 'blog-progress', key: 'tick' } as const, 0)
 const active = atom({ plugin: 'blog-progress', key: 'active' } as const, false)
 /** /board --pin 으로 고정한 절(쉼표로 이음), 없으면 빈 문자열 */
 const pin = atom({ plugin: 'blog-progress', key: 'pin' } as const, '')
+// [↻ 새로고침] 을 누른 뒤 다시 읽는 중인지, 마지막으로 다 읽은 시각(ms)
+const refreshBusy = atom({ plugin: 'blog-progress', key: 'refreshBusy' } as const, false)
+const refreshedAt = atom({ plugin: 'blog-progress', key: 'refreshedAt' } as const, 0)
+
+/** 새로고침한 시각(`HH:MM:SS`), 아직이면 빈 문자열 */
+const stampOf = (ms: number) => (ms ? new Date(ms).toTimeString().slice(0, 8) : '')
 // 리뷰 형식이 아닌 하위 에이전트 결과(실행 기록 아래 카드)와, 백그라운드 결과를 원래 실행 기록에 붙이려고 둔 하위 에이전트 id → tool_use_id
 const agentResults = atom({ plugin: 'blog-progress', key: 'agentResults' } as const, [] as AgentResult[], { shape: 'agentResults-1' })
 const spawned = atom({ plugin: 'blog-progress', key: 'spawned' } as const, [] as SpawnedAgent[])
@@ -221,7 +227,7 @@ function ApprovalCard({ ui, r, avail }: { ui: Ui; r: Readiness; avail: number })
   )
 }
 
-function BlogView({ ui, r, sections, avail, onRefresh, onClose }: { ui: Ui; r: Readiness | null; sections: BoardSection[]; avail: number; onRefresh: () => void; onClose?: () => void }) {
+function BlogView({ ui, r, sections, avail, onRefresh, onClose, busy, updatedAt }: { ui: Ui; r: Readiness | null; sections: BoardSection[]; avail: number; onRefresh: () => void; onClose?: () => void; busy?: boolean; updatedAt?: string }) {
   const { Box, Text } = ui
   const inner = avail - 4
   const Section = ({ title, children, color = 'claude' }: { title: string; children?: RenderChildren; color?: string }) => (
@@ -236,7 +242,7 @@ function BlogView({ ui, r, sections, avail, onRefresh, onClose }: { ui: Ui; r: R
   )
   return (
     <Box flexDirection="column" gap={1} borderStyle="round" borderColor="claude" paddingX={1} width={avail}>
-      <BoardHeader ui={ui} title={`📝 johny-dev 커밋 준비${r && isReady(r) ? '  ·  ✅ 커밋 가능' : ''}`} inner={inner} onRefresh={onRefresh} onClose={onClose} />
+      <BoardHeader ui={ui} title={`📝 johny-dev 커밋 준비${r && isReady(r) ? '  ·  ✅ 커밋 가능' : ''}`} inner={inner} onRefresh={onRefresh} onClose={onClose} busy={busy} updatedAt={updatedAt} />
       {!r ? (
         <Text color="subtle">읽는 중…</Text>
       ) : (
@@ -391,6 +397,25 @@ function BlogReviewCard({ ui, r }: { ui: Ui; r: NonNullable<ReturnType<typeof bl
   )
 }
 
+/** [↻ 새로고침]: 바로 진행 중 표시 → 다시 읽고 → 시각 기록·결과 안내. 이미 돌고 있으면 또 돌리지 않는다. */
+async function manualRefresh($: EngineInterface): Promise<void> {
+  if (await read($, refreshBusy)) return
+  await update($, refreshBusy, () => true)
+  let error: unknown
+  try {
+    await refresh($, true)
+    const r = await read($, ready)
+    if (!r) throw new Error('상태를 읽지 못했습니다')
+    const now = await $.clock.now()
+    await update($, refreshedAt, () => now)
+  } catch (err) {
+    error = err ?? 'unknown'
+  } finally {
+    await update($, refreshBusy, () => false)
+  }
+  void $.ui.toast(refreshToast(error))
+}
+
 /** 이 세션이 이 mod 가 동작할 세션인지(session.start 가 정한다) */
 let isActive = false
 let recovered = false
@@ -524,13 +549,13 @@ export const register: Register = on => {
             r={r}
             sections={pinnedSections}
             avail={outer}
-            onRefresh={() => void refresh($, true)}
+            onRefresh={() => void manualRefresh($)} busy={await read($, refreshBusy)} updatedAt={stampOf(await read($, refreshedAt))}
             onClose={() => void update($, pin, () => '')}
           />
         )}
         {show && r && !isPinned && (
           <Box flexDirection="column" gap={1} borderStyle="round" borderColor={isReady(r) ? 'success' : 'claude'} paddingX={1} width={outer}>
-            <BoardHeader ui={ui} title={isReady(r) ? '🚦 커밋 준비  ·  ✅ 커밋 가능' : '🚦 커밋 준비'} inner={outer - 4} onRefresh={() => void refresh($, true)} />
+            <BoardHeader ui={ui} title={isReady(r) ? '🚦 커밋 준비  ·  ✅ 커밋 가능' : '🚦 커밋 준비'} inner={outer - 4} onRefresh={() => void manualRefresh($)} busy={await read($, refreshBusy)} updatedAt={stampOf(await read($, refreshedAt))} />
             <Table ui={ui} avail={outer - 4} cols={READY_COLS} rows={[readinessRow(r)]} />
           </Box>
         )}
@@ -551,7 +576,7 @@ export const register: Register = on => {
           r={await read($, ready)}
           sections={sections}
           avail={Math.max(40, (e.viewport?.columns ?? 120) - 2)}
-          onRefresh={() => void refresh($, true)}
+          onRefresh={() => void manualRefresh($)} busy={await read($, refreshBusy)} updatedAt={stampOf(await read($, refreshedAt))}
         />
       </Box>
     )
