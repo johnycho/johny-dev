@@ -12,6 +12,14 @@ type Ui = ReturnType<EngineInterface['ui']['resolve']>
 
 const DAY = 86_400
 
+/**
+ * mod 가 Claude 에 넣는 프롬프트 앞 표시. 사용자 메시지가 아니므로 피드백 원장 기록 훅이 이 표시로 시작하는 프롬프트를 기록하지 않는다.
+ */
+/** 함께 기다리기·확인 창 지시 선점의 유효 시간 */
+const CLAIM_MS = 120_000
+
+export const MOD_MARK = '[mod:blog-progress]'
+
 export function requestsFile(home: string): string {
   return `${home}/.local/state/claude-approvals/requests.jsonl`
 }
@@ -41,7 +49,7 @@ export function parseRequests(text: string, nowSec: number): ApprovalRequest[] {
       if (!r.id || !r.sessionId || !r.title) continue
       if (r.at && nowSec - r.at > DAY) continue
       if (out.some(x => x.id === r.id)) continue
-      out.push({ id: r.id, sessionId: r.sessionId, scope: r.scope ?? 'other', title: r.title, detail: r.detail ?? '', cwd: r.cwd ?? '', at: r.at ?? nowSec, orcaPath: r.orcaPath, prevComment: r.prevComment, wait: r.wait === true })
+      out.push({ id: r.id, sessionId: r.sessionId, scope: r.scope ?? 'other', title: r.title, detail: r.detail ?? '', cwd: r.cwd ?? '', at: r.at ?? nowSec, orcaPath: r.orcaPath, prevComment: r.prevComment, wait: r.wait === true, origin: r.origin ?? '' })
     } catch {
       // 깨진 줄은 건너뛴다
     }
@@ -84,7 +92,7 @@ async function removeRequest($: Dollar, home: string, id: string): Promise<void>
  * 요청한 세션(과 cc 세션: 오케스트레이션 coordinator 등)에 결과를 보낸다: 이 세션이면 프롬프트로, 다른 세션이면 메시지로.
  * 결과 안내 글을 돌려준다.
  */
-export async function decide($: Dollar, home: string, req: ApprovalRequest, ok: boolean, by: string, cc: string[] = []): Promise<string> {
+export async function decide($: Dollar, home: string, req: ApprovalRequest, ok: boolean, by: string, cc: string[] = [], quietSelf = false): Promise<string> {
   const time = new Date(await $.clock.now()).toTimeString().slice(0, 5)
   const text = ok
     ? `✅ 승인(${time}, ${by}): ${req.title}. 사용자가 승인 카드에서 승인했으니 이어서 진행하세요.`
@@ -99,7 +107,8 @@ export async function decide($: Dollar, home: string, req: ApprovalRequest, ok: 
   for (const id of targets) {
     const body = id === req.sessionId ? text : `${text} (요청: ${req.cwd.replace(/^.*\/(IdeaProjects|Documents)\//, '')} 세션 ${req.sessionId.slice(0, 8)})`
     if (id === me) {
-      void $.prompt.submit({ text: body })
+      // 이 세션의 확인 창으로 결정했으면 명령 결과로 이미 알고 있으므로 다시 알리지 않는다
+      if (!quietSelf) void $.prompt.submit({ text: `${MOD_MARK} ${body}` })
       continue
     }
     const r = await $.session.send({ to: { sessionId: id }, text: body }).catch(() => ({ isDelivered: false as const, reason: '보내기 실패' }))
@@ -143,3 +152,33 @@ export function RequestCards({ ui, reqs, avail, msg, onDecide }: { ui: Ui; reqs:
     </Box>
   )
 }
+
+/** 요청한 세션이 이 범위(roots) 밖인지. 밖이면 범위 안 세션 하나가 함께 기다린다. 경로를 모르면 밖으로 보지 않는다. */
+export function isOutside(origin: string | undefined, roots: string[]): boolean {
+  if (!origin) return false
+  return !roots.some(r => origin === r.replace(/\/$/, '') || origin.startsWith(r.endsWith('/') ? r : `${r}/`))
+}
+
+/**
+ * 범위 밖 세션이 --wait 로 기다리는 승인을, 범위 안 세션 하나(먼저 선점한 세션)도 함께 기다리게 한다.
+ * 그 세션의 Claude 에 프롬프트를 넣어 같은 결정을 기다리게 하므로 그 탭도 Orca 에서 작업 중으로 보인다.
+ * 선점은 mod 공용 저장소($.store)로 해서 같은 범위의 여러 세션이 겹쳐 기다리지 않는다.
+ */
+export async function mirrorWait($: Dollar, key: string, prompt: string): Promise<void> {
+  try {
+    const me = await $.session.id()
+    const now = await $.clock.now()
+    // 선점은 2분 동안만 유효하다 — 맡은 세션이 닫히거나 지시를 처리하지 못하면 다른 세션이 다시 맡는다
+    const held = (await $.store.get(`mirror:${key}`)) as { owner?: string; at?: number } | string | undefined
+    if (held && typeof held === 'object' && held.at && now - held.at < CLAIM_MS) return
+    await $.store.set(`mirror:${key}`, { owner: me, at: now })
+    const got = (await $.store.get(`mirror:${key}`)) as { owner?: string } | undefined
+    if (got?.owner !== me) return
+    void $.prompt.submit({ text: `${MOD_MARK} ${prompt}` })
+  } catch {
+    // 저장소·프롬프트를 못 쓰면 함께 기다리지 않는다(요청한 세션은 그대로 기다린다)
+  }
+}
+
+/** `request-approval.sh --confirm <요청ID|stamp>` — mod 가 이 명령을 '사람에게 묻기'로 바꿔 Claude Code 확인 창을 띄운다 */
+export const CONFIRM_RE = /request-approval\.sh\s+--confirm\s+(\S+)/

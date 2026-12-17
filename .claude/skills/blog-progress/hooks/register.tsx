@@ -6,7 +6,7 @@
 // 커밋 훅(require-rule-sync·require-polishing·check-git-account)이 검사하는 것을 커밋 전에 미리 보여 준다. 바꾸는 것은 사용자가 [승인]을 눌렀을 때의 승인 도장뿐이다.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren, Timer } from 'claude-code'
-import { RequestCards, decide, orcaRestore, readRequests } from './approvals'
+import { CONFIRM_RE, MOD_MARK, RequestCards, decide, isOutside, mirrorWait, orcaRestore, readRequests } from './approvals'
 import type { ApprovalRequest } from './approvals'
 
 import type { ApprovalRow, ChangedFile, PendingFeedback, Readiness } from '../types'
@@ -28,9 +28,12 @@ const tick = atom({ plugin: 'blog-progress', key: 'tick' } as const, 0)
 // 승인 요청 카드(bin/request-approval.sh --title …): 같은 범위의 모든 세션에 [승인]·[거절] 카드를 띄우고 누르면 요청한 세션에 결과를 보낸다
 const requests = atom({ plugin: 'blog-progress', key: 'requests' } as const, [] as ApprovalRequest[], { shape: 'req-1' })
 const reqMsg = atom({ plugin: 'blog-progress', key: 'reqMsg' } as const, '')
+const MOD_NAME = 'blog-progress'
 const REQ_SCOPE = 'johny-dev'
 const REQ_POLL_MS = 5000
 let reqHome = ''
+/** 이 mod 범위의 작업 폴더들 — 이 밖의 세션이 요청하면 범위 안 세션 하나가 함께 기다린다 */
+let scopeRoots: string[] = []
 const pinned = atom({ plugin: 'blog-progress', key: 'pinned' } as const, false)
 const approveMsg = atom({ plugin: 'blog-progress', key: 'approveMsg' } as const, '')
 const approveDismissed = atom({ plugin: 'blog-progress', key: 'approveDismissed' } as const, '')
@@ -180,6 +183,16 @@ async function refresh($: Dollar, withPolish: boolean): Promise<void> {
       waiters: (await readWaiters($)).length,
     }
     await update($, ready, () => value)
+    // 도장이 찍혀(확인 창 허용·카드 [승인]·직접 실행 무엇이든) 확인을 통과하면 기다리던 세션에 알린다
+    if (value.ruleSyncOk && value.waiters > 0) void notifyWaiters($)
+    // 승인만 남으면 이 레포 세션 하나(선점)가 approve.sh 를 단독 실행해 확인 창(guard-approval 훅의 ask)을 띄운다 — 카드가 뜬 탭이 Orca 에서 입력 대기 중으로 보이게
+    if (needsApproval(value)) {
+      void mirrorWait(
+        $,
+        `stamp-card:${approvalKey(value)}`,
+        `✍️ rule-sync 승인 도장 카드가 떠 있습니다(처리 결과 ${value.toApprove.length}건, 대응표는 입력창 위 ✍️ 카드). 저장소 최상위에서 \`bash .ai-agent-common/skills/rule-sync/approve.sh\` 를 다른 명령 없이 단독으로 실행하세요(확인 창이 뜹니다 — 사용자가 허용하면 승인 도장이 찍힙니다). 결과가 나오면 다른 작업은 하지 말고 결과 한 줄만 보고하고 끝내세요.`,
+      )
+    }
     // 승인만 남으면 운영체제 알림을 한 번 보낸다
     if (needsApproval(value) && (await read($, approveNotified)) !== approvalKey(value)) {
       await update($, approveNotified, () => approvalKey(value))
@@ -214,7 +227,7 @@ async function notifyWaiters($: Dollar): Promise<string> {
   const failed: string[] = []
   for (const id of ids) {
     if (id === me) {
-      void $.prompt.submit({ text })
+      void $.prompt.submit({ text: `${MOD_MARK} ${text}` })
       continue
     }
     const r = await $.session.send({ to: { sessionId: id }, text }).catch(() => ({ isDelivered: false as const, reason: '보내기 실패' }))
@@ -418,20 +431,32 @@ async function summary($: Dollar): Promise<string> {
 
 // ---------------------------------------------------------------- 등록
 
-/** 규칙·모드의 ask 가 분류기 판단 없이 사람에게 가는지 기다려 보는 시간 */
-const ASK_GRACE_MS = 1500
-/** 판정이 ask 였지만 아직 사람에게 묻는지 모르는 호출 */
-const pendingAsk = new Map<string, { what: string; judging: boolean }>()
-
-async function showApproval($: EngineInterface, what: string): Promise<void> {
-  await update($, waiting, () => what)
-  void $.ui.notify(`⏸ ${what}`)
-}
-
 async function pollRequests($: EngineInterface): Promise<void> {
   const list = (await readRequests($, reqHome)).filter(r => r.scope === REQ_SCOPE)
   const before = await read($, requests)
   if (list.map(r => r.id).join() !== before.map(r => r.id).join()) await update($, requests, () => list)
+  // 요청한 세션이 기다리지 않고 턴을 끝낸 요청: 범위 안이면 요청한 세션이, 범위 밖이면 범위 안 세션 하나가
+  // 확인 창(--confirm)을 띄운다 — 카드가 뜬 탭이 Orca 에서 확인 대기로 보이게.
+  {
+    const me = await $.session.id().catch(() => '')
+    for (const r of list.filter(x => !x.wait && (isOutside(x.origin, scopeRoots) || x.sessionId === me))) {
+      const script = `${reqHome}/.claude/skills/blog-progress/bin/request-approval.sh`
+      void mirrorWait(
+        $,
+        `confirm:${r.id}`,
+        `🙋 승인 요청 카드가 떠 있습니다: ${r.title}. \`bash ${script} --confirm ${r.id}\` 를 셸 제한 시간 600000ms 로 실행해 이 탭에 확인 창을 띄우세요(사용자가 허용하면 승인, 거부하면 거절). 결과가 나오면 다른 작업은 하지 말고 결과 한 줄만 보고하고 끝내세요.`,
+      )
+    }
+  }
+  // 범위 밖 세션이 --wait 로 기다리는 요청은 이 범위 세션 하나도 함께 기다리게 한다(그 탭도 작업 중으로 보이게)
+  for (const r of list.filter(x => x.wait && isOutside(x.origin, scopeRoots))) {
+    const script = `${reqHome}/.claude/skills/blog-progress/bin/request-approval.sh`
+    void mirrorWait(
+      $,
+      r.id,
+      `🙋 다른 세션(${(r.origin ?? '').split('/').slice(-2).join('/')})이 이 레포 승인을 기다립니다: ${r.title}. 이 세션에 확인 창을 띄워 사용자 결정을 받습니다. \`bash ${script} --confirm ${r.id}\` 를 셸 제한 시간 600000ms 로 실행하세요(확인 창이 뜹니다 — 사용자가 허용하면 승인, 거부하면 거절). 결과가 나오면 다른 작업은 하지 말고 결과 한 줄만 보고하고 끝내세요(실제 작업은 요청한 세션이 합니다).`,
+    )
+  }
   // 새 요청은 운영체제 알림으로 한 번 알린다(같은 mod 를 쓰는 세션끼리 $.store 로 겹치지 않게)
   try {
     const notified = ((await $.store.get('notifiedRequests')) as string[] | undefined) ?? []
@@ -452,6 +477,29 @@ async function onDecide($: EngineInterface, req: ApprovalRequest, ok: boolean, b
   $.clock.after(15_000, () => void update($, reqMsg, () => ''))
 }
 
+/** 확인 창 문구. 결정할 요청이 없으면 빈 글(확인 창을 띄우지 않음). */
+async function confirmReason($: EngineInterface, target: string): Promise<string> {
+  const req = (await readRequests($, reqHome)).find(r => r.id === target)
+  return req ? `🙋 승인 요청: ${req.title} — 허용 = 승인, 거부 = 거절` : ''
+}
+
+/** 확인 창의 허용·거부를 승인·거절로 기록하고 요청한 세션(과 cc)에 알린다 */
+async function onConfirm($: EngineInterface, target: string, allowed: boolean): Promise<void> {
+  const req = (await readRequests($, reqHome)).find(r => r.id === target)
+  if (!req) return
+  // 확인 창 훅(bin/confirm-hook.py)이 실제로 확인 창을 띄웠을 때만 기록한다 — 훅이 없으면 확인 창 없이 실행됐으므로 승인하지 않는다
+  const marker = `${reqHome}/.local/state/claude-approvals/asked/${target}`
+  const asked = await $.fs.read(marker).catch(() => '')
+  if (asked !== 'asked') {
+    await update($, reqMsg, () => `⚠️ 확인 창 훅이 등록되지 않아 승인하지 않았습니다 — ! bash ~/.claude/skills/${MOD_NAME}/bin/install-hook.sh`)
+    return
+  }
+  await $.fs.write(marker, '')
+  const m = await decide($, reqHome, req, allowed, '확인 창', [], true)
+  await update($, reqMsg, () => m)
+  await pollRequests($)
+}
+
 export const register: Register = on => {
   let isActive = false
   let timers: Timer[] = []
@@ -467,6 +515,10 @@ export const register: Register = on => {
     timers = []
     if (!isActive) return result
     reqHome = (await $.env.get('HOME')) ?? ''
+    {
+      const home = reqHome
+      scopeRoots = [`${home}/Documents/johny-dev`]
+    }
     void pollRequests($)
     timers.push($.clock.every(REQ_POLL_MS, () => void pollRequests($)))
     await update($, waiting, () => '')
@@ -516,11 +568,17 @@ export const register: Register = on => {
         await update($, waiting, () => '')
       }
     }
+    const confirmTarget = e.tool === 'Bash' ? e.command.match(CONFIRM_RE)?.[1] : undefined
+    if (confirmTarget) {
+      const out = await next(e)
+      await update($, waiting, () => '')
+      await onConfirm($, confirmTarget, out.deny === undefined && !out.isError)
+      return out
+    }
     let ran: Awaited<ReturnType<typeof next>>
     try {
       ran = await next(e)
     } finally {
-      pendingAsk.delete(e.tool_use_id)
       if ((await read($, waiting)).startsWith(APPROVAL)) await update($, waiting, () => '')
     }
     const path = e.tool === 'Edit' || e.tool === 'Write' ? e.file_path : ''
@@ -530,40 +588,6 @@ export const register: Register = on => {
     return ran
   })
 
-  // 확인 창 대기 표시: 실제로 사람에게 묻는 경우만 보여 준다.
-  // 훅(PreToolUse)이 낸 ask 는 늘 사람에게 간다 → 바로 표시.
-  // 규칙·모드가 낸 ask 는 auto 모드면 분류기(tool.judge)가 먼저 판단한다 → 분류기도 ask 일 때만 표시하고,
-  // 분류기가 돌지 않으면(기본 모드) 잠깐 뒤 표시한다. 분류기가 허용하면 아무것도 띄우지 않는다.
-  on('tool.check', async ($, e, next) => {
-    const r = await next(e)
-    if (isActive && r.decision === 'ask' && !e.op && e.tool !== 'AskUserQuestion' && e.tool !== 'ExitPlanMode') {
-      const what = `${APPROVAL}${describeCall(e.tool, e.input)}`
-      const id = e.tool_use_id
-      if (r.hook || !id) await showApproval($, what)
-      else {
-        pendingAsk.set(id, { what, judging: false })
-        $.clock.after(ASK_GRACE_MS, () => {
-          const p = pendingAsk.get(id)
-          if (p && !p.judging) {
-            pendingAsk.delete(id)
-            void showApproval($, p.what)
-          }
-        })
-      }
-    }
-    return r
-  })
-
-  on('tool.judge', async ($, e, next) => {
-    const p = pendingAsk.get(e.tool_use_id)
-    if (p) p.judging = true
-    const r = await next(e)
-    if (p) {
-      pendingAsk.delete(e.tool_use_id)
-      if (r.decision === 'ask') await showApproval($, p.what)
-    }
-    return r
-  })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (!isActive || e.props.hasSurvey) return next(e)

@@ -3,12 +3,16 @@
 # 기다리는 동안 Orca 작업 공간을 안 읽음 + 메모 "🙋 승인 대기" 로 표시하고, 처리되면 mod 가 원래 메모로 되돌린다.
 #
 #   request-approval.sh --title "<무엇을 승인받나>" [--detail "<근거·영향>"] [--wait]
-#       결정 승인 요청. 같은 범위(inbound·johny-dev·joylangcenter)의 모든 Claude 세션 입력창 위에
+#       결정 승인 요청. 이 mod 범위의 모든 Claude 세션 입력창 위에
 #       🙋 카드([승인]·[거절])가 뜬다.
 #       --wait 이면 턴을 끝내지 않고 결정될 때까지 기다린다(그동안 Orca 상태 "작업 중").
 #         승인 → 종료코드 0, 거절 → 1, 9분 안에 결정이 없으면 → 3 (--wait-id <요청ID> 로 이어서 기다린다).
 #         셸 명령 제한 시간은 10분(600000ms)으로 준다.
 #       --wait 없이 쓰면 턴을 끝내도 되고, 결정되면 이 세션에 "✅ 승인"/"❌ 거절" 메시지가 온다.
+#   request-approval.sh --confirm <요청ID>
+#       이 탭에 Claude Code 확인 창을 띄워 Orca 상태를 입력 대기 중으로 한다.
+#       허용 = 승인, 거부 = 거절(mod 가 기록). 확인 창은 사용자 설정 훅(bin/confirm-hook.py, bin/install-hook.sh 로 등록)이 띄운다.
+#       셸 제한 시간 600000ms 로 실행한다.
 #   request-approval.sh --wait-id <요청ID>
 #       이미 남긴 요청의 결정을 이어서 기다린다.
 #   request-approval.sh [--wait]
@@ -35,6 +39,8 @@ except Exception: pass' 2>/dev/null || true)"
   printf '%s' "$prev"
 }
 top="$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)"
+# 요청한 세션의 작업 공간(Orca). 이 mod 범위 밖의 세션이 요청하면, 범위 안 세션 하나가 함께 기다려 그 탭도 작업 중으로 보이게 한다
+origin="${ORCA_WORKTREE_ID##*::}"; [[ "$origin" == "${ORCA_WORKTREE_ID:-}" ]] && origin=""
 
 # 결정 기록(decisions.jsonl)에서 요청 ID 의 결과를 기다린다
 wait_decision() {
@@ -63,13 +69,14 @@ wait_stamp() {
   exit 3
 }
 
-title="" detail="" wait="" wait_id=""
+title="" detail="" wait="" wait_id="" confirm=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --title) title="${2:?--title 값이 없습니다}"; shift 2 ;;
     --detail) detail="${2:?--detail 값이 없습니다}"; shift 2 ;;
     --wait) wait=1; shift ;;
     --wait-id) wait_id="${2:?--wait-id 값이 없습니다}"; shift 2 ;;
+    --confirm) confirm="${2:?--confirm 값이 없습니다}"; shift 2 ;;
     *) echo "알 수 없는 인자: $1 (사용법: --title <제목> [--detail <내용>] [--wait] | --wait-id <ID> | [--wait])" >&2; exit 2 ;;
   esac
 done
@@ -77,12 +84,19 @@ done
 wflag=false; [[ -n "$wait" ]] && wflag=true
 [[ -n "$wait_id" ]] && wait_decision "$wait_id"
 
+# --confirm: 확인 창은 mod 가 띄우고, 허용·거부 기록(승인 도장 포함)도 mod 가 한다. 이 스크립트는 기록하지 않는다
+# (mod 가 없는 세션에서 확인 창 없이 승인되지 않도록).
+if [[ -n "$confirm" ]]; then
+  echo "확인 창 응답을 받았습니다(요청: $confirm). 결과는 mod 가 기록하고 요청한 세션에 알립니다"
+  exit 0
+fi
+
 if [[ -z "$title" ]]; then
   dir="$HOME/.local/state/$mod"
   mkdir -p "$dir"
   if ! grep -qF "\"sessionId\":\"$id\"" "$dir/approval-waiters.jsonl" 2>/dev/null; then
     prev="$(orca_mark "$top" "✍️ 승인 대기: 승인 도장")"
-    printf '{"sessionId":"%s","at":%s,"orcaPath":%s,"prevComment":%s,"wait":%s}\n' "$id" "$now" "$(json "$top")" "$(json "$prev")" "$wflag" >>"$dir/approval-waiters.jsonl"
+    printf '{"sessionId":"%s","at":%s,"orcaPath":%s,"prevComment":%s,"wait":%s,"origin":%s}\n' "$id" "$now" "$(json "$top")" "$(json "$prev")" "$wflag" "$(json "$origin")" >>"$dir/approval-waiters.jsonl"
     echo "승인 도장 대기 등록: $id — 승인 카드에서 [승인]을 누르면 알립니다"
   fi
   [[ -n "$wait" ]] && wait_stamp "$dir/approval-waiters.jsonl"
@@ -90,17 +104,13 @@ if [[ -z "$title" ]]; then
 fi
 
 cwd="$(pwd -P)"
-case "$cwd" in
-  "$HOME/IdeaProjects/inbound-rules"* | "$HOME/IdeaProjects/worktrees/"*) scope=inbound ;;
-  "$HOME/Documents/johny-dev"*) scope=johny-dev ;;
-  "$HOME/Documents/joylangcenter"*) scope=joylangcenter ;;
-  *) scope=other ;;
-esac
+# 이 mod 의 범위: 같은 범위의 세션에만 카드가 뜬다
+scope="johny-dev"
 rid="$(date +%s)-$$-$RANDOM"
 mkdir -p "$adir"
 prev="$(orca_mark "$top" "🙋 승인 대기: $title")"
-printf '{"id":"%s","sessionId":"%s","scope":"%s","title":%s,"detail":%s,"cwd":%s,"at":%s,"orcaPath":%s,"prevComment":%s,"wait":%s}\n' \
-  "$rid" "$id" "$scope" "$(json "$title")" "$(json "$detail")" "$(json "$cwd")" "$now" "$(json "$top")" "$(json "$prev")" "$wflag" >>"$adir/requests.jsonl"
+printf '{"id":"%s","sessionId":"%s","scope":"%s","title":%s,"detail":%s,"cwd":%s,"at":%s,"orcaPath":%s,"prevComment":%s,"wait":%s,"origin":%s}\n' \
+  "$rid" "$id" "$scope" "$(json "$title")" "$(json "$detail")" "$(json "$cwd")" "$now" "$(json "$top")" "$(json "$prev")" "$wflag" "$(json "$origin")" >>"$adir/requests.jsonl"
 echo "승인 요청 등록($scope): $title — 입력창 위 🙋 카드에서 [승인]/[거절]"
 [[ -n "$wait" ]] && wait_decision "$rid"
 echo "결정되면 이 세션에 메시지가 옵니다(요청 ID: $rid)"

@@ -52,3 +52,40 @@ test('승인 대기 세션 기록을 읽는다', async () => {
   expect(parseWaiters(text, 2000)).toEqual(['a', 'b'])
   expect(parseWaiters(text, 1000 + 90_000)).toEqual([])
 })
+
+const BAND = {
+  plugin: 'blog-progress',
+  component: 'AbovePrompt',
+  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 30, bodyColumns: 120, scroll: { offset: 0, bodyRows: 30 } },
+} as const
+
+test('승인만 남으면 입력창 위에 승인 카드를 그린다', async ($, on) => {
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('env.get', () => ({ value: '/home/u' }))
+  on('fs.read', () => ({ value: '' }))
+  on('fs.write', () => ({ value: undefined }))
+  on('session.id', () => ({ value: 'me' }))
+  on('store.get', () => ({ value: undefined }))
+  on('store.set', () => ({ value: undefined }))
+  on('command.register', () => ({ value: { command: 'blog' } }))
+  on('clock.now', () => ({ value: 1_000_000 }))
+  on('clock.every', () => ({ value: { cancel: () => undefined } }))
+  on('clock.after', () => ({ value: { cancel: () => undefined } }))
+  on('ui.notify', () => ({ value: { isSent: true, channel: 'test' } }))
+  on('process.run', (_, e) => {
+    const argv = (e as { argv: string[] }).argv.join(' ')
+    const out = (stdout: string, exitCode = 0) => ({ value: { exitCode, stdout, stderr: '' } })
+    if (argv.includes('feedback.py status')) return out('기록 1건(자동 처리 0, 처리 1, 미처리 0)')
+    if (argv.includes('feedback.py pending')) return out('미처리 메시지 없음')
+    if (argv.includes('feedback.py check')) return out('  - 미승인 처리 결과 F0161 (피드백아님)\n  - 승인 뒤 파일이 바뀜: 다시 승인', 1)
+    if (argv.includes('feedback.py table')) return out('| id | 메시지 | 처리 | 근거 |\n|---|---|---|---|\n| F0161 | 대기 | 피드백아님 | mod 프롬프트 |')
+    if (argv.startsWith('gh ')) return out('  ✓ Logged in to github.com account johnycho (keyring)\n  - Active account: true')
+    if (argv.startsWith('git ')) return out('')
+    return out('총 0건')
+  })
+  await $.session.start({ cwd: '/home/u/Documents/johny-dev', surface: 'terminal', isInteractive: true })
+  await new Promise(r => setTimeout(r, 50))
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /승인 필요/ })).toBeDefined()
+  await ui.unmount()
+})
