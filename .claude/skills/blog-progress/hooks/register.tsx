@@ -119,11 +119,12 @@ export function approvalKey(r: Pick<Readiness, 'toApprove' | 'ruleSyncReasons'>)
 }
 
 /** bin/request-approval.sh 가 남긴 승인 대기 세션 기록(한 줄에 하나)을 읽는다. 하루 지난 기록은 버린다. */
-export function parseWaiters(text: string, nowSec: number): string[] {
+export function parseWaiters(text: string, nowSec: number, withWaiting = true): string[] {
   const ids: string[] = []
   for (const line of text.split('\n')) {
     try {
-      const w = JSON.parse(line) as { sessionId?: string; at?: number }
+      const w = JSON.parse(line) as { sessionId?: string; at?: number; wait?: boolean }
+      if (!withWaiting && w.wait) continue
       if (w.sessionId && (!w.at || nowSec - w.at < 86_400) && !ids.includes(w.sessionId)) ids.push(w.sessionId)
     } catch {
       // 깨진 줄은 건너뛴다
@@ -199,8 +200,15 @@ async function readWaiters($: Dollar): Promise<string[]> {
 
 /** 승인을 기다리던 세션에 승인 완료를 알린다: 이 세션이면 프롬프트로, 다른 세션이면 메시지로. */
 async function notifyWaiters($: Dollar): Promise<string> {
-  const ids = await readWaiters($)
-  if (ids.length === 0) return ''
+  const all = await readWaiters($)
+  if (all.length === 0) return ''
+  // --wait 로 기다리는 세션은 기록이 지워지는 것으로 결과를 받으므로 메시지를 보내지 않는다
+  let ids: string[] = []
+  try {
+    ids = parseWaiters(await $.fs.read(waitersFile), Math.floor((await $.clock.now()) / 1000), false)
+  } catch {
+    ids = all
+  }
   const me = await $.session.id()
   const text = `✅ johny-dev rule-sync 승인 완료(${new Date(await $.clock.now()).toTimeString().slice(0, 5)}). 승인 도장이 찍혔으니 feedback.py check 로 확인하고 커밋을 이어서 진행하세요.`
   const failed: string[] = []
@@ -222,7 +230,7 @@ async function notifyWaiters($: Dollar): Promise<string> {
     // 기록을 못 읽으면 표시만 남는다
   }
   await $.fs.write(waitersFile, '')
-  return failed.length === 0 ? ` · 기다리던 세션 ${ids.length}개에 알림` : ` · 알림 실패 ${failed.join(', ')}(세션이 닫혔을 수 있음)`
+  return failed.length === 0 ? ` · 기다리던 세션 ${all.length}개에 알림` : ` · 알림 실패 ${failed.join(', ')}(세션이 닫혔을 수 있음)`
 }
 
 /** 사용자가 [승인]을 누르면 approve.sh 를 실행한다. 승인은 사람이 버튼을 눌러야만 일어난다. */
@@ -613,7 +621,8 @@ export const register: Register = on => {
 
   // /blog 결과 자리에 테두리 표로 그린다(상태가 바뀌면 다시 그림)
   on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
-    if (e.props.command !== 'blog' || e.props.isErrored || !e.props.text.startsWith(PRINT_HEAD)) return next(e)
+    // 명령 결과 글 앞에 Claude Code 가 붙이는 플러그인 이름("blog-progress: ")은 떼고 본다
+    if (e.props.command !== 'blog' || e.props.isErrored || !e.props.text.replace(/^[\w-]+:\s*/, '').startsWith(PRINT_HEAD)) return next(e)
     const ui = $.ui.resolve(e)
     const { Box } = ui
     return (

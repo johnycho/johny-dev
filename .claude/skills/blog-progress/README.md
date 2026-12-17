@@ -12,7 +12,7 @@ ln -sfn ~/Documents/johny-dev/.claude/skills/blog-progress ~/.claude/skills/blog
 
 ## 보여 주는 것
 
-- **🙋 승인 요청 카드**: Claude 세션이 `bash ~/.claude/skills/blog-progress/bin/request-approval.sh --title "<무엇을>" [--detail "<내용>"]` 로 요청하면 johny-dev 범위의 모든 세션 입력창 위에 [승인]·[거절] 카드가 뜨고 운영체제 알림이 한 번 간다. 누르면 결과는 요청한 세션에 간다. 한 세션에서 누르면 다른 세션의 카드도 사라진다.
+- **🙋 승인 요청 카드**: Claude 세션이 `bash ~/.claude/skills/blog-progress/bin/request-approval.sh --title "<무엇을>" [--detail "<내용>"]` 로 요청하면 johny-dev 범위의 모든 세션 입력창 위에 [승인]·[거절] 카드가 뜨고 운영체제 알림이 한 번 간다. 누르면 결과는 요청한 세션에 간다. 한 세션에서 누르면 다른 세션의 카드도 사라진다. `--wait` 를 붙이면 요청한 Claude 가 턴을 끝내지 않고 결정을 기다려 Orca 상태가 "작업 중"으로 유지된다(승인 0·거절 1·9분 경과 3 → `--wait-id <요청ID>`). 기다리는 동안 Orca 작업 공간은 안 읽음 + 메모 "🙋 승인 대기".
 
 - **입력창 위 표** (바뀐 파일이나 미처리 피드백이 있을 때): `피드백 │ 폴리싱 │ 승인 │ 계정 │ 바뀐 파일`. 모두 충족하면 테두리가 초록이고 `✅ 커밋 가능`.
 - **`/blog`**: 커밋 준비·바뀐 파일(파일별 폴리싱 지적)·미처리 피드백 표를 대화창에 출력합니다. `--pin` 이면 입력창 위에 고정, `--off` 해제, `--help` 사용법.
