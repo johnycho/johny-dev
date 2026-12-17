@@ -15,7 +15,7 @@ import type { BoardSpec } from './board'
 import { DraftCard, addDraft, draftsFromText, draftsFromToolCall } from './drafts'
 import type { DraftDoc } from './drafts'
 import { AgentResultCard, IncomingCard, isReviewFormat, parseAgentResult, parseIncoming } from './messages'
-import { EMPTY, Table } from './table'
+import { EMPTY, Table, linesOf } from './table'
 import type { Cell, Col, Part, Ui } from './table'
 
 type Dollar = EngineInterface
@@ -336,7 +336,7 @@ export const BOARD: BoardSpec<BoardSection> = {
 async function summary($: Dollar, sections: BoardSection[]): Promise<string> {
   const r = await read($, ready)
   if (!r) return '읽는 중입니다.'
-  const plain = (c: Cell) => ('parts' in c ? c.parts.map(p => p.text).join('') : c.text)
+  const plain = (c: Cell) => linesOf(c).map(l => l.map(p => p.text).join('')).join(' / ')
   const out: string[] = []
   if (sections.includes('ready')) out.push('| 피드백 | 폴리싱 | 승인 | 계정 | 바뀐 파일 |', '|---|---|---|---|---|', `| ${readinessRow(r).map(plain).join(' | ')} |`, '')
   if (sections.includes('files')) out.push(r.changed.length === 0 ? '바뀐 파일 없음' : r.changed.map(c => `- ${c.path} (${c.status})${c.polish > 0 ? ` 폴리싱 ${c.polish}건` : ''}`).join('\n'), '')
