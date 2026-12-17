@@ -16,6 +16,7 @@ import { AnswerDraftCard, DraftCard, addDraft, draftsFromText, draftsFromToolCal
 import type { DraftDoc } from './drafts'
 import { AgentResultCard, IncomingCard, isReviewFormat, parseAgentResult, parseIncoming } from './messages'
 import { BoardHeader, collapseHint } from './header'
+import { LedgerRows, RuleSyncCard, ruleSyncCommandOf } from './rulesync'
 import { EMPTY, Table, linesOf } from './table'
 import type { Cell, Col, Part, Ui } from './table'
 
@@ -211,19 +212,7 @@ function ApprovalCard({ ui, r, avail }: { ui: Ui; r: Readiness; avail: number })
       <Text bold color="warning">
         {stale ? '✍️ rule-sync 다시 승인 필요 (승인 뒤 파일이 바뀜)' : `✍️ rule-sync 승인 필요 · 처리 결과 ${r.toApprove.length}건`}
       </Text>
-      {r.toApprove.length > 0 && (
-        <Table
-          ui={ui}
-          avail={avail - 4}
-          cols={[
-            { title: 'ID', width: 7, min: 6 },
-            { title: '메시지', width: 30, min: 10 },
-            { title: '처리', width: 10, min: 8 },
-            { title: '근거', width: 34, min: 10, drop: 1 },
-          ]}
-          rows={r.toApprove.slice(0, 8).map(x => [{ text: x.id, bold: true }, { text: x.message }, { text: x.kind, color: 'claude' }, { text: x.note, color: 'subtle' }])}
-        />
-      )}
+      {r.toApprove.length > 0 && <LedgerRows ui={ui} rows={r.toApprove} width={avail - 4} />}
       <Text color="subtle" wrap="wrap">
         Claude 가 저장소 최상위에서 approve.sh 를 단독으로 실행하면 확인 창이 뜹니다(Orca 입력 대기 중). 대응표가 맞으면 허용하세요.
       </Text>
@@ -542,7 +531,11 @@ export const register: Register = on => {
     const id = e.props.tool_use_id
     const r = e.props.tool === 'Agent' ? (await read($, agentResults)).find(x => x.toolUseId === id) : undefined
     const ds = e.props.tool === 'Agent' ? [] : (await read($, docs)).filter(x => x.toolUseId === id)
-    if (!r && ds.length === 0) return next(e)
+    const command = (e.props.input as { command?: unknown } | undefined)?.command
+    const ledger = e.props.tool === 'Bash' && typeof command === 'string' ? ruleSyncCommandOf(command) : null
+    const out = e.props.output as { stdout?: unknown; stderr?: unknown } | string | undefined
+    const output = typeof out === 'string' ? out : `${typeof out?.stdout === 'string' ? out.stdout : ''}\n${typeof out?.stderr === 'string' ? out.stderr : ''}`
+    if (!r && ds.length === 0 && !ledger) return next(e)
     const ui = $.ui.resolve(e)
     const { Box } = ui
     const width = Math.max(40, (e.viewport?.columns ?? 100) - 4)
@@ -551,6 +544,7 @@ export const register: Register = on => {
       <Box flexDirection="column">
         {row}
         {r && <AgentResultCard ui={ui} r={r} width={width} />}
+        {ledger && <RuleSyncCard ui={ui} kind={ledger} output={output} isErrored={e.props.isErrored} width={width} />}
         {ds.map(d => (
           <DraftCard key={d.path || d.toolUseId} ui={ui} d={d} width={width} />
         ))}
