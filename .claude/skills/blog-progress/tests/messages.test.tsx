@@ -85,3 +85,15 @@ test('작업용 마크다운 Write·커밋 메시지 실행 기록 아래 초안
     await c.unmount()
   }
 })
+
+test('대화창 보드 머리글 버튼 이름에 아이콘을 붙인다', async ($, on) => {
+  mocks(on)
+  await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
+  const out = (columns: number) => ({ plugin: PLUGIN, component: 'CommandOutput', surface: 'terminal', viewport: { columns, rows: 40 }, props: { command: 'board', text: 'blog-progress: 📋 화면 출력: 커밋 준비\n\n…', isErrored: false } }) as const
+  const wide = await $.ui.mount(out(160) as never)
+  expect((await wide.find({ type: 'Button', key: 'refresh' }))?.props).toMatchObject({ label: '↻ 새로고침' })
+  await wide.unmount()
+  const narrow = await $.ui.mount(out(30) as never)
+  expect((await narrow.find({ type: 'Button', key: 'refresh' }))?.props).toMatchObject({ label: '↻ 새로고침' })
+  await narrow.unmount()
+})

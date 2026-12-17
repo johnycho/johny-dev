@@ -15,6 +15,7 @@ import type { BoardSpec } from './board'
 import { DraftCard, addDraft, draftsFromText, draftsFromToolCall } from './drafts'
 import type { DraftDoc } from './drafts'
 import { AgentResultCard, IncomingCard, isReviewFormat, parseAgentResult, parseIncoming } from './messages'
+import { BoardHeader, collapseHint } from './header'
 import { EMPTY, Table, linesOf } from './table'
 import type { Cell, Col, Part, Ui } from './table'
 
@@ -228,7 +229,7 @@ function ApprovalCard({ ui, r, avail }: { ui: Ui; r: Readiness; avail: number })
 }
 
 function BlogView({ ui, r, sections, avail, onRefresh, onClose }: { ui: Ui; r: Readiness | null; sections: BoardSection[]; avail: number; onRefresh: () => void; onClose?: () => void }) {
-  const { Box, Text, Button } = ui
+  const { Box, Text } = ui
   const inner = avail - 4
   const Section = ({ title, children, color = 'claude' }: { title: string; children?: RenderChildren; color?: string }) => (
     <Box flexDirection="column">
@@ -242,13 +243,7 @@ function BlogView({ ui, r, sections, avail, onRefresh, onClose }: { ui: Ui; r: R
   )
   return (
     <Box flexDirection="column" gap={1} borderStyle="round" borderColor="claude" paddingX={1} width={avail}>
-      <Box flexDirection="row" justifyContent="space-between">
-        <Text bold>{`📝 johny-dev 커밋 준비${r && isReady(r) ? '  ·  ✅ 커밋 가능' : ''}`}</Text>
-        <Box flexDirection="row" columnGap={1}>
-          <Button key="refresh" label="새로고침" hotkey="r" onPress={onRefresh} />
-          {onClose && <Button key="close" label="고정 해제" hotkey="x" onPress={onClose} />}
-        </Box>
-      </Box>
+      <BoardHeader ui={ui} title={`📝 johny-dev 커밋 준비${r && isReady(r) ? '  ·  ✅ 커밋 가능' : ''}`} inner={inner} onRefresh={onRefresh} onClose={onClose} />
       {!r ? (
         <Text color="subtle">읽는 중…</Text>
       ) : (
@@ -305,7 +300,7 @@ function BlogView({ ui, r, sections, avail, onRefresh, onClose }: { ui: Ui; r: R
           </Section>
           )}
           <Text color="subtle" wrap="wrap">
-            {`범례  ✅ 충족·확인됨  💬 미처리 피드백 수  ✏️ 다듬을 곳 수(폴리싱)  ✍️ rule-sync 승인 필요(다시: 승인 뒤 파일이 바뀜)  🔑 gh 계정 전환 필요  📝 바뀐 파일    🕒 상태 ${timeOf(r.readAt)} · 폴리싱 스캔 ${timeOf(r.polishAt)}`}
+            {`${onClose && collapseHint(inner) ? `${collapseHint(inner)}\n` : ''}범례  ✅ 충족·확인됨  💬 미처리 피드백 수  ✏️ 다듬을 곳 수(폴리싱)  ✍️ rule-sync 승인 필요(다시: 승인 뒤 파일이 바뀜)  🔑 gh 계정 전환 필요  📝 바뀐 파일    🕒 상태 ${timeOf(r.readAt)} · 폴리싱 스캔 ${timeOf(r.polishAt)}`}
           </Text>
         </Box>
       )}
