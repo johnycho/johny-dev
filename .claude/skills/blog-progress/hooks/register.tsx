@@ -6,6 +6,8 @@
 // 커밋 훅(require-rule-sync·require-polishing·check-git-account)이 검사하는 것을 커밋 전에 미리 보여 준다. 바꾸는 것은 사용자가 [승인]을 눌렀을 때의 승인 도장뿐이다.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren, Timer } from 'claude-code'
+import { RequestCards, decide, orcaRestore, readRequests } from './approvals'
+import type { ApprovalRequest } from './approvals'
 
 import type { ApprovalRow, ChangedFile, PendingFeedback, Readiness } from '../types'
 import { EMPTY, Table } from './table'
@@ -23,6 +25,12 @@ const ACCOUNT = 'johnycho'
 const ready = atom({ plugin: 'blog-progress', key: 'ready' } as const, null, { shape: 'ready-3' })
 const waiting = atom({ plugin: 'blog-progress', key: 'waiting' } as const, '')
 const tick = atom({ plugin: 'blog-progress', key: 'tick' } as const, 0)
+// 승인 요청 카드(bin/request-approval.sh --title …): 같은 범위의 모든 세션에 [승인]·[거절] 카드를 띄우고 누르면 요청한 세션에 결과를 보낸다
+const requests = atom({ plugin: 'blog-progress', key: 'requests' } as const, [] as ApprovalRequest[], { shape: 'req-1' })
+const reqMsg = atom({ plugin: 'blog-progress', key: 'reqMsg' } as const, '')
+const REQ_SCOPE = 'johny-dev'
+const REQ_POLL_MS = 5000
+let reqHome = ''
 const pinned = atom({ plugin: 'blog-progress', key: 'pinned' } as const, false)
 const approveMsg = atom({ plugin: 'blog-progress', key: 'approveMsg' } as const, '')
 const approveDismissed = atom({ plugin: 'blog-progress', key: 'approveDismissed' } as const, '')
@@ -203,6 +211,15 @@ async function notifyWaiters($: Dollar): Promise<string> {
     }
     const r = await $.session.send({ to: { sessionId: id }, text }).catch(() => ({ isDelivered: false as const, reason: '보내기 실패' }))
     if (!r.isDelivered) failed.push(id.slice(0, 8))
+  }
+  // 등록 때 표시한 Orca 작업 공간(✍️ 승인 대기)을 되돌린다
+  try {
+    for (const line of (await $.fs.read(waitersFile)).split('\n').filter(Boolean)) {
+      const w = JSON.parse(line) as { orcaPath?: string; prevComment?: string }
+      void orcaRestore($, w.orcaPath, w.prevComment)
+    }
+  } catch {
+    // 기록을 못 읽으면 표시만 남는다
   }
   await $.fs.write(waitersFile, '')
   return failed.length === 0 ? ` · 기다리던 세션 ${ids.length}개에 알림` : ` · 알림 실패 ${failed.join(', ')}(세션이 닫혔을 수 있음)`
@@ -403,6 +420,30 @@ async function showApproval($: EngineInterface, what: string): Promise<void> {
   void $.ui.notify(`⏸ ${what}`)
 }
 
+async function pollRequests($: EngineInterface): Promise<void> {
+  const list = (await readRequests($, reqHome)).filter(r => r.scope === REQ_SCOPE)
+  const before = await read($, requests)
+  if (list.map(r => r.id).join() !== before.map(r => r.id).join()) await update($, requests, () => list)
+  // 새 요청은 운영체제 알림으로 한 번 알린다(같은 mod 를 쓰는 세션끼리 $.store 로 겹치지 않게)
+  try {
+    const notified = ((await $.store.get('notifiedRequests')) as string[] | undefined) ?? []
+    const fresh = list.filter(r => !notified.includes(r.id))
+    if (fresh.length > 0) {
+      await $.store.set('notifiedRequests', [...notified, ...fresh.map(r => r.id)].slice(-200))
+      for (const r of fresh) void $.ui.notify(`🙋 승인 요청: ${r.title}`)
+    }
+  } catch {
+    // 저장소를 못 쓰면 알림만 건너뛴다
+  }
+}
+
+async function onDecide($: EngineInterface, req: ApprovalRequest, ok: boolean, by: string): Promise<void> {
+  const m = await decide($, reqHome, req, ok, by)
+  await update($, reqMsg, () => m)
+  await pollRequests($)
+  $.clock.after(15_000, () => void update($, reqMsg, () => ''))
+}
+
 export const register: Register = on => {
   let isActive = false
   let timers: Timer[] = []
@@ -417,6 +458,9 @@ export const register: Register = on => {
     for (const t of timers) t.cancel()
     timers = []
     if (!isActive) return result
+    reqHome = (await $.env.get('HOME')) ?? ''
+    void pollRequests($)
+    timers.push($.clock.every(REQ_POLL_MS, () => void pollRequests($)))
     await update($, waiting, () => '')
     await $.command.register({ name: 'blog', description: 'johny-dev 커밋 준비 상태 표를 대화창에 출력한다: --pin 고정, --off 해제, --help', argumentHint: '[--pin|--off|--help]' })
     void refresh($, true)
@@ -515,6 +559,8 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (!isActive || e.props.hasSurvey) return next(e)
+    const reqs = await read($, requests)
+    const rmsg = await read($, reqMsg)
     const r = await read($, ready)
     const wait = await read($, waiting)
     const pin = await read($, pinned)
@@ -522,12 +568,13 @@ export const register: Register = on => {
     const msg = await read($, approveMsg)
     const asking = Boolean(r) && needsApproval(r as Readiness) && (await read($, approveDismissed)) !== approvalKey(r as Readiness)
     const show = Boolean(r) && (pin || asking || (r?.changed.length ?? 0) > 0 || (r?.pending ?? 0) > 0)
-    if (!show && !wait) return next(e)
+    if (!show && !wait && reqs.length === 0 && !rmsg) return next(e)
     const ui = $.ui.resolve(e)
     const { Box, Text } = ui
     const outer = Math.max(40, e.props.bodyColumns)
     return (
       <Box flexDirection="column" gap={1} marginTop={1}>
+        <RequestCards ui={ui} reqs={reqs} avail={Math.max(40, e.props.bodyColumns)} msg={rmsg} onDecide={(r, ok) => void onDecide($, r, ok, 'johny-dev')} />
         {wait && (
           <Text color="warning" bold wrap="truncate-end">
             {`${SPINNER[frame % SPINNER.length] ?? ''} ⏸️ ${wait} · Claude 가 답을 기다립니다`}
