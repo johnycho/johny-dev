@@ -199,17 +199,40 @@ function isReady(r: Readiness): boolean {
   return r.pending === 0 && r.polishTotal === 0 && r.ruleSyncOk && r.ghAccount === ACCOUNT
 }
 
+/** 승인 카드의 바뀐 파일 표 열 */
+const CHANGED_COLS: Col[] = [
+  { title: '바뀐 파일', width: 30, min: 12 },
+  { title: '상태', width: 6, min: 4 },
+]
+
+/** 승인 카드 제목 */
+function approvalTitle(r: Readiness): string {
+  const stale = r.ruleSyncReasons.some(x => x.includes('승인 뒤 파일이 바뀜'))
+  return stale ? '✍️ rule-sync 다시 승인 필요 (승인 뒤 파일이 바뀜)' : `✍️ rule-sync 승인 필요 · 처리 결과 ${r.toApprove.length}건`
+}
+
+/** 승인 카드의 바뀐 파일 행: 승인 도장은 처리 결과와 함께 지금 파일 상태를 남기므로 승인 대상이다 */
+function changedRows(r: Readiness): Cell[][] {
+  return r.changed.map(c => [{ text: c.path }, { text: c.status, color: 'subtle' }])
+}
+
+/** 승인 카드 상자 폭: 커밋 준비 상자와 같은 규칙(넓으면 내용 폭에서 멈춘다) */
+function approvalWidth(r: Readiness, screen: number): number {
+  return fitBoxWidth(screen, [{ cols: CHANGED_COLS, rows: changedRows(r) }], [cellWidth(approvalTitle(r))])
+}
+
 function ApprovalCard({ ui, r, avail }: { ui: Ui; r: Readiness; avail: number }) {
   const { Box, Text } = ui
-  const stale = r.ruleSyncReasons.some(x => x.includes('승인 뒤 파일이 바뀜'))
+  const files = changedRows(r)
   return (
     <Box flexDirection="column" gap={1} borderStyle="round" borderColor="warning" paddingX={1} width={avail}>
       <Text bold color="warning">
-        {stale ? '✍️ rule-sync 다시 승인 필요 (승인 뒤 파일이 바뀜)' : `✍️ rule-sync 승인 필요 · 처리 결과 ${r.toApprove.length}건`}
+        {approvalTitle(r)}
       </Text>
       {r.toApprove.length > 0 && <LedgerRows ui={ui} rows={r.toApprove} width={avail - 4} />}
+      {files.length > 0 && <Table ui={ui} avail={avail - 4} cols={CHANGED_COLS} rows={files} />}
       <Text color="subtle" wrap="wrap">
-        Claude 가 저장소 최상위에서 approve.sh 를 단독으로 실행하면 확인 창이 뜹니다(Orca 입력 대기 중). 대응표가 맞으면 허용하세요.
+        Claude 가 저장소 최상위에서 approve.sh 를 단독으로 실행하면 확인 창이 뜹니다(Orca 입력 대기 중). 위 처리 결과·바뀐 파일이 맞으면 허용하세요.
       </Text>
     </Box>
   )
@@ -425,6 +448,7 @@ export const register: Register = on => {
     // 커밋 준비 표는 넓은 화면에서 내용 폭에서 멈추고, 좁으면 화면 폭에 맞춘다
     const readyTitle = r && isReady(r) ? '🚦 커밋 준비  ·  ✅ 커밋 가능' : '🚦 커밋 준비'
     const readyOuter = r ? fitBoxWidth(outer, [{ cols: READY_COLS, rows: [readinessRow(r)] }], [cellWidth(readyTitle) + buttonsWidth(false) + 1]) : outer
+    const boxWidth = r && asking ? Math.max(readyOuter, approvalWidth(r, outer)) : readyOuter
     return (
       <Box flexDirection="column" gap={1} marginTop={1}>
         {wait && (
@@ -432,19 +456,20 @@ export const register: Register = on => {
             {`${SPINNER[frame % SPINNER.length] ?? ''} ⏸️ ${wait} · Claude 가 답을 기다립니다`}
           </Text>
         )}
-        {show && r && asking && (
-          <ApprovalCard ui={ui} r={r} avail={outer} />
-        )}
         {show && r && (
-          // 커밋 준비: 피드백·폴리싱·승인·계정·바뀐 파일과 rule-sync 가 막는 이유
-          <Box flexDirection="column" gap={1} borderStyle="round" borderColor={isReady(r) ? 'success' : 'claude'} paddingX={1} width={readyOuter}>
-            <BoardHeader ui={ui} title={readyTitle} onRefresh={() => void manualRefresh($)} busy={await read($, refreshBusy)} frame={frame} />
-            <Table ui={ui} avail={readyOuter - 4} cols={READY_COLS} rows={[readinessRow(r)]} />
-            {r.ruleSyncReasons.map(x => (
-              <Text key={x} color="subtle" wrap="wrap">
-                {`· ${x}`}
-              </Text>
-            ))}
+          // 승인 카드와 커밋 준비 상자는 사이를 띄우지 않고 같은 폭으로 붙인다
+          <Box flexDirection="column">
+            {asking && <ApprovalCard ui={ui} r={r} avail={boxWidth} />}
+            {/* 커밋 준비: 피드백·폴리싱·승인·계정·바뀐 파일과 rule-sync 가 막는 이유 */}
+            <Box flexDirection="column" gap={1} borderStyle="round" borderColor={isReady(r) ? 'success' : 'claude'} paddingX={1} width={boxWidth}>
+              <BoardHeader ui={ui} title={readyTitle} onRefresh={() => void manualRefresh($)} busy={await read($, refreshBusy)} frame={frame} />
+              <Table ui={ui} avail={boxWidth - 4} cols={READY_COLS} rows={[readinessRow(r)]} />
+              {r.ruleSyncReasons.map(x => (
+                <Text key={x} color="subtle" wrap="wrap">
+                  {`· ${x}`}
+                </Text>
+              ))}
+            </Box>
           </Box>
         )}
       </Box>
