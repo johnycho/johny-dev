@@ -12,9 +12,9 @@ import type { AgentResult, ApprovalRow, ChangedFile, PendingFeedback, Readiness,
 import { AnswerDraftCard, BlockedCard, DraftCard, addDraft, bashDrafts, blockedReason, callNeedsCard, draftsFromText, draftsFromToolCall, inputDraft, parseAnswerDrafts } from './drafts'
 import type { AnswerDraft, DraftDoc } from './drafts'
 import { AgentResultCard, FindingsCard, IncomingCard, parseAgentResult, parseFindings, parseIncoming } from './messages'
-import { BoardHeader, refreshToast } from './header'
+import { BoardHeader, buttonsWidth, refreshToast } from './header'
 import { LedgerRows, RuleSyncCard, ruleSyncCommandOf } from './rulesync'
-import { EMPTY, Table } from './table'
+import { EMPTY, Table, cellWidth, fitBoxWidth } from './table'
 import type { Cell, Col, Part, Ui } from './table'
 
 type Dollar = EngineInterface
@@ -422,6 +422,9 @@ export const register: Register = on => {
     const ui = $.ui.resolve(e)
     const { Box, Text } = ui
     const outer = Math.max(40, e.props.bodyColumns)
+    // 커밋 준비 표는 넓은 화면에서 내용 폭에서 멈추고, 좁으면 화면 폭에 맞춘다
+    const readyTitle = r && isReady(r) ? '🚦 커밋 준비  ·  ✅ 커밋 가능' : '🚦 커밋 준비'
+    const readyOuter = r ? fitBoxWidth(outer, [{ cols: READY_COLS, rows: [readinessRow(r)] }], [cellWidth(readyTitle) + buttonsWidth(false) + 1]) : outer
     return (
       <Box flexDirection="column" gap={1} marginTop={1}>
         {wait && (
@@ -434,9 +437,9 @@ export const register: Register = on => {
         )}
         {show && r && (
           // 커밋 준비: 피드백·폴리싱·승인·계정·바뀐 파일과 rule-sync 가 막는 이유
-          <Box flexDirection="column" gap={1} borderStyle="round" borderColor={isReady(r) ? 'success' : 'claude'} paddingX={1} width={outer}>
-            <BoardHeader ui={ui} title={isReady(r) ? '🚦 커밋 준비  ·  ✅ 커밋 가능' : '🚦 커밋 준비'} onRefresh={() => void manualRefresh($)} busy={await read($, refreshBusy)} frame={frame} />
-            <Table ui={ui} avail={outer - 4} cols={READY_COLS} rows={[readinessRow(r)]} />
+          <Box flexDirection="column" gap={1} borderStyle="round" borderColor={isReady(r) ? 'success' : 'claude'} paddingX={1} width={readyOuter}>
+            <BoardHeader ui={ui} title={readyTitle} onRefresh={() => void manualRefresh($)} busy={await read($, refreshBusy)} frame={frame} />
+            <Table ui={ui} avail={readyOuter - 4} cols={READY_COLS} rows={[readinessRow(r)]} />
             {r.ruleSyncReasons.map(x => (
               <Text key={x} color="subtle" wrap="wrap">
                 {`· ${x}`}

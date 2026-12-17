@@ -12,7 +12,6 @@ export type Cell = Part | { parts: Part[] } | { lines: Part[][] }
 export type Col = { title: string; width: number; min?: number; max?: number; drop?: number }
 
 const GAP_MIN = 1
-const GAP_MAX = 4
 const MAX_DEFAULT = 60
 
 /** 글자 폭: 한글·한자·그림 문자는 두 칸. */
@@ -42,7 +41,7 @@ export function measureColumns(cols: Col[], rows: Cell[][]): Col[] {
 /**
  * 쓸 수 있는 폭에 맞춰 보일 열·열 폭·간격을 정한다. 폭이 바뀔 때마다 다시 계산한다.
  *
- * <p>넉넉하면 간격을 먼저 넓히고 남는 폭은 가장 넓은 열에 준다(짧은 열은 내용 폭 그대로). 모자라면 가장 넓은 열부터
+ * <p>넉넉하면 열마다 내용 폭, 세로줄 양옆 한 칸으로 두고 남는 폭은 쓰지 않는다. 모자라면 가장 넓은 열부터
  * `min` 까지 줄이고, 그래도 모자라면 `drop` 순서로 열을 숨긴다.
  */
 export function layoutColumns(cols: Col[], avail: number): { shown: number[]; widths: number[]; gap: number } {
@@ -56,16 +55,8 @@ export function layoutColumns(cols: Col[], avail: number): { shown: number[]; wi
   }
   const ideal = shown.reduce((a, i) => a + (cols[i]?.width ?? 0), 0)
   const n = shown.length
-  const widest = (ws: number[]) => ws.reduce((best, w, k) => (w > (ws[best] ?? 0) ? k : best), 0)
-  const spare = avail - ideal - sep(n, GAP_MIN)
-  if (spare >= 0) {
-    const gap = n > 1 ? Math.min(GAP_MAX, GAP_MIN + Math.floor(spare / (2 * (n - 1)))) : GAP_MIN
-    const widths = shown.map(i => cols[i]?.width ?? 0)
-    const rest = avail - ideal - sep(n, gap)
-    const k = widest(widths)
-    if (widths.length > 0) widths[k] = (widths[k] ?? 0) + Math.max(0, rest)
-    return { shown, widths, gap }
-  }
+  // 넉넉하면 열은 내용 폭, 간격은 최소로 둔다(남는 폭은 표 오른쪽에 비워 칸 안에 여백이 생기지 않게)
+  if (ideal + sep(n, GAP_MIN) <= avail) return { shown, widths: shown.map(i => cols[i]?.width ?? 0), gap: GAP_MIN }
   const room = Math.max(0, avail - sep(n, GAP_MIN))
   const widths = shown.map(i => cols[i]?.width ?? 0)
   const mins = shown.map(i => Math.min(cols[i]?.min ?? 4, cols[i]?.width ?? 0))
@@ -81,6 +72,23 @@ export function layoutColumns(cols: Col[], avail: number): { shown: number[]; wi
     over--
   }
   return { shown, widths, gap: GAP_MIN }
+}
+
+/** 표를 내용 폭으로 그릴 때의 폭: 열마다 내용 폭, 열 사이는 세로줄 양옆 한 칸씩, 그림 문자 보정 포함. */
+export function naturalWidth(cols: Col[], rows: Cell[][]): number {
+  if (rows.length === 0) return 0
+  const widths = measureColumns(cols, rows).map(c => c.width)
+  const slack = rows.reduce((n, r) => Math.max(n, wideCount(r)), 0)
+  return widths.reduce((a, w) => a + w, 0) + Math.max(0, widths.length - 1) * (GAP_MIN * 2 + 1) + slack
+}
+
+/**
+ * 표를 담는 테두리 상자 폭(테두리·안쪽 여백 4칸 포함): 화면이 넓으면 내용 폭에서 멈추고, 좁으면 화면 폭에 맞춘다.
+ * `lines` 는 상자 안에 표와 함께 보이는 한 줄 글들의 폭으로, 상자가 그보다 좁아지지 않게 한다.
+ */
+export function fitBoxWidth(screen: number, tables: { cols: Col[]; rows: Cell[][] }[], lines: number[] = []): number {
+  const content = Math.max(0, ...lines, ...tables.map(t => naturalWidth(t.cols, t.rows)))
+  return Math.min(screen, Math.max(40, content + 4))
 }
 
 export const EMPTY: Part = { text: '—', color: 'inactive' }
@@ -176,7 +184,7 @@ export function Table({ ui, cols, rows, avail }: { ui: Ui; cols: Col[]; rows: Ce
   return (
     <Box flexDirection="column" width={avail}>
       {line(cols.map(c => ({ text: c.title })), true, 'head')}
-      <Text color="inactive">{'─'.repeat(Math.max(0, avail))}</Text>
+      <Text color="inactive">{'─'.repeat(Math.max(0, Math.min(avail, widths.reduce((a, w) => a + w, 0) + Math.max(0, shown.length - 1) * (gap * 2 + 1))))}</Text>
       {rows.map((r, i) => line(r, false, String(i)))}
     </Box>
   )
