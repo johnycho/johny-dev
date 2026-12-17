@@ -4,6 +4,7 @@
 //   - 선택지 질문·계획 승인 창이 떠 있는 동안 대기 줄과 운영체제 알림
 //   - rule-sync 승인만 남으면 대응표 카드(승인은 Claude 가 approve.sh 를 단독 실행해 guard-approval 확인 창으로 받는다)
 // 커밋 훅(require-rule-sync·require-polishing·check-git-account)이 검사하는 것을 커밋 전에 미리 보여 줄 뿐, 아무것도 바꾸지 않는다.
+//   - 작업용 경로의 초안(작업 지시서·커밋 메시지·Jira·Confluence·메시지·마크다운)을 실행 기록 아래 카드로
 //   - 받은 메시지(하위 에이전트·다른 세션)를 접힌 한 줄 대신 펼친 카드로, 리뷰 형식이 아닌 하위 에이전트 결과는 실행 기록 아래 카드로
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren, Timer } from 'claude-code'
@@ -11,6 +12,8 @@ import type { EngineInterface, Register, RenderChildren, Timer } from 'claude-co
 import type { AgentResult, ApprovalRow, ChangedFile, PendingFeedback, Readiness, SpawnedAgent } from '../types'
 import { printedSections, runBoard, sectionsOf } from './board'
 import type { BoardSpec } from './board'
+import { DraftCard, addDraft, draftsFromText, draftsFromToolCall } from './drafts'
+import type { DraftDoc } from './drafts'
 import { AgentResultCard, IncomingCard, isReviewFormat, parseAgentResult, parseIncoming } from './messages'
 import { EMPTY, Table } from './table'
 import type { Cell, Col, Part, Ui } from './table'
@@ -33,6 +36,8 @@ const pin = atom({ plugin: 'blog-progress', key: 'pin' } as const, '')
 // 리뷰 형식이 아닌 하위 에이전트 결과(실행 기록 아래 카드)와, 백그라운드 결과를 원래 실행 기록에 붙이려고 둔 하위 에이전트 id → tool_use_id
 const agentResults = atom({ plugin: 'blog-progress', key: 'agentResults' } as const, [] as AgentResult[], { shape: 'agentResults-1' })
 const spawned = atom({ plugin: 'blog-progress', key: 'spawned' } as const, [] as SpawnedAgent[])
+// 작업용 경로의 초안(작업 지시서·커밋 메시지·Jira·Confluence·메시지·마크다운). 같은 파일은 최신 것만
+const docs = atom({ plugin: 'blog-progress', key: 'docs' } as const, [] as DraftDoc[], { shape: 'docs-1' })
 
 async function saveAgentResult($: EngineInterface, a: { toolUseId: string; type: string; description: string }, text: string): Promise<void> {
   if (!text.trim() || isReviewFormat(text)) return
@@ -418,6 +423,14 @@ export const register: Register = on => {
       const status = (ran.result as { status?: string } | undefined)?.status
       if (status === undefined || status === 'completed') await saveAgentResult($, { toolUseId: e.tool_use_id, type: e.subagent_type ?? 'agent', description: e.description }, ran.text ?? '')
     }
+    if (ran.deny === undefined && !ran.isError && (e.tool === 'Write' || e.tool === 'Read' || e.tool === 'Bash')) {
+      const readText = e.tool === 'Read' ? (ran.result as { file?: { content?: unknown } } | undefined)?.file?.content : undefined
+      const found = await draftsFromToolCall({ ...(e as unknown as Record<string, unknown>), tool: e.tool, readText: typeof readText === 'string' ? readText : undefined }, p => $.fs.read(p), (await $.env.get('HOME')) ?? '')
+      for (const d of found) {
+        const one: DraftDoc = { ...d, toolUseId: e.tool_use_id, at: await $.clock.now() }
+        await update($, docs, list => addDraft(list, one))
+      }
+    }
     const path = e.tool === 'Edit' || e.tool === 'Write' ? e.file_path : ''
     const command = e.tool === 'Bash' ? e.command : ''
     if (/\/(blog|static\/diagrams)\//.test(path) || /scan-polishing\.py --allow/.test(command)) polishDue = true
@@ -509,18 +522,24 @@ export const register: Register = on => {
     return out
   })
 
-  // 리뷰 형식이 아닌 하위 에이전트 결과를 그 실행 기록 아래 카드로 보여 준다
+  // 리뷰 형식이 아닌 하위 에이전트 결과와 초안을 그 실행 기록 아래 카드로 보여 준다
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
-    if (e.props.tool !== 'Agent' || e.props.isRunning || !(await read($, active))) return next(e)
-    const r = (await read($, agentResults)).find(x => x.toolUseId === e.props.tool_use_id)
-    if (!r) return next(e)
+    if (!/^(Agent|Write|Read|Bash)$/.test(e.props.tool) || e.props.isRunning || !(await read($, active))) return next(e)
+    const id = e.props.tool_use_id
+    const r = e.props.tool === 'Agent' ? (await read($, agentResults)).find(x => x.toolUseId === id) : undefined
+    const ds = e.props.tool === 'Agent' ? [] : (await read($, docs)).filter(x => x.toolUseId === id)
+    if (!r && ds.length === 0) return next(e)
     const ui = $.ui.resolve(e)
     const { Box } = ui
+    const width = Math.max(40, (e.viewport?.columns ?? 100) - 4)
     const row = await next(e)
     return (
       <Box flexDirection="column">
         {row}
-        <AgentResultCard ui={ui} r={r} width={Math.max(40, (e.viewport?.columns ?? 100) - 4)} />
+        {r && <AgentResultCard ui={ui} r={r} width={width} />}
+        {ds.map(d => (
+          <DraftCard key={d.path || d.toolUseId} ui={ui} d={d} width={width} />
+        ))}
       </Box>
     )
   })
@@ -531,6 +550,20 @@ export const register: Register = on => {
     if (!e.props.from && !e.props.text.includes('<cross-session-message')) return next(e)
     const m = parseIncoming(e.props.text, e.props.from?.name ?? '', e.props.origin.kind)
     if (m.lines.length === 0) return next(e)
-    return <IncomingCard ui={$.ui.resolve(e)} icon={m.icon} from={m.from} text={m.lines.join('\n')} more={m.more} width={Math.max(40, (e.viewport?.columns ?? 100) - 4)} />
+    const ui = $.ui.resolve(e)
+    const width = Math.max(40, (e.viewport?.columns ?? 100) - 4)
+    const card = <IncomingCard ui={ui} icon={m.icon} from={m.from} text={m.lines.join('\n')} more={m.more} width={width} />
+    // 메시지에 작업용 경로의 초안 파일이 나오면 읽어 바로 아래에 붙인다
+    const found = await draftsFromText(e.props.text, p => $.fs.read(p), (await $.env.get('HOME')) ?? '')
+    if (found.length === 0) return card
+    const { Box } = ui
+    return (
+      <Box flexDirection="column">
+        {card}
+        {found.map(d => (
+          <DraftCard key={d.path} ui={ui} d={d} width={width} />
+        ))}
+      </Box>
+    )
   })
 }

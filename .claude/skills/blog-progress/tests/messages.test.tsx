@@ -12,6 +12,9 @@ test('받은 메시지·하위 에이전트 결과를 읽는다', async () => {
   expect(parseMarkdown('# 제목\n- a\n  - b').map(b => b.kind)).toEqual(['heading', 'list', 'list'])
 })
 
+const PLUGIN = 'blog-progress'
+const CWD = '/home/u/Documents/johny-dev'
+
 const mocks = (on: Parameters<Parameters<typeof test>[1]>[1]) => {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('env.get', () => ({ value: '/home/u' }))
@@ -56,4 +59,29 @@ test('받은 메시지는 펼친 카드, 리뷰 형식이 아닌 하위 에이�
 
 test('그림 문자 뒤에 FE0F 가 붙어도 한 개로 센다', async () => {
   expect(wideCount([{ text: '✏️ 3' }, { text: '✍️ 다시' }, { text: '⏭️ x' }])).toBe(3)
+})
+
+test('작업용 마크다운 Write·커밋 메시지 실행 기록 아래 초안 카드', async ($, on) => {
+  mocks(on)
+  const ids: string[] = []
+  on('tool.call', (_, e) => {
+    ids.push(e.tool_use_id)
+    return e.tool === 'Bash' ? { result: { stdout: '', stderr: '', interrupted: false }, text: '' } : { result: { type: 'create', filePath: '/tmp/specs/a.md', content: '', structuredPatch: [], originalFile: null } }
+  })
+  await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: 'Write', file_path: '/tmp/x/specs/a.md', content: '# 지시\n- [ ] 첫 일' })
+  await $.tool.call({ tool: 'Write', file_path: '/home/u/repo/README.md', content: '# 문서' })
+  await $.tool.call({ tool: 'Bash', command: 'git commit -m "feat: 무엇"' })
+  const row = (id: string, tool: string) => ({ plugin: PLUGIN, component: 'ToolUse', props: { tool_use_id: id, tool, input: {}, isRunning: false, isErrored: false, isInterrupted: false } }) as const
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const w = await $.ui.mount({ ...row(ids[0] ?? '', 'Write'), surface })
+    expect(await w.find({ type: 'Text', text: '📋 작업 지시서 · a.md' })).toBeDefined()
+    await w.unmount()
+    const doc = await $.ui.mount({ ...row(ids[1] ?? '', 'Write'), surface })
+    expect(await doc.find({ type: 'Text', text: /README/ })).toBeUndefined()
+    await doc.unmount()
+    const c = await $.ui.mount({ ...row(ids[2] ?? '', 'Bash'), surface })
+    expect(await c.find({ type: 'Text', text: 'feat: 무엇' })).toBeDefined()
+    await c.unmount()
+  }
 })
