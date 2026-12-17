@@ -24,6 +24,8 @@ const ACCOUNT = 'johnycho'
 const ready = atom({ plugin: 'blog-progress', key: 'ready' } as const, null, { shape: 'ready-3' })
 const waiting = atom({ plugin: 'blog-progress', key: 'waiting' } as const, '')
 const tick = atom({ plugin: 'blog-progress', key: 'tick' } as const, 0)
+// 이 세션이 표를 보일 세션인지. 입력창 위 영역은 session.start 가 끝나기 전에 처음 그려지므로, 그리는 쪽이 이 값을 읽어 두어야 판정이 끝날 때 다시 그려진다
+const active = atom({ plugin: 'blog-progress', key: 'active' } as const, false)
 /** /board --pin 으로 고정한 절(쉼표로 이음), 없으면 빈 문자열 */
 const pin = atom({ plugin: 'blog-progress', key: 'pin' } as const, '')
 
@@ -347,6 +349,7 @@ export const register: Register = on => {
     const home = (await $.env.get('HOME')) ?? ''
     root = `${home}/Documents/johny-dev`
     isActive = e.cwd === root || e.cwd.startsWith(`${root}/`)
+    await update($, active, () => isActive)
     for (const t of timers) t.cancel()
     timers = []
     if (!isActive) return result
@@ -412,7 +415,7 @@ export const register: Register = on => {
 
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    if (!isActive || e.props.hasSurvey) return next(e)
+    if (!(await read($, active)) || e.props.hasSurvey) return next(e)
     const r = await read($, ready)
     const wait = await read($, waiting)
     const pinnedSections = sectionsOf(BOARD, await read($, pin))
