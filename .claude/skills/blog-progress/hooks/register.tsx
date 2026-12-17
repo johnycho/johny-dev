@@ -126,12 +126,17 @@ async function run($: Dollar, argv: string[]): Promise<{ code: number; out: stri
 
 const FEEDBACK = '.ai-agent-common/skills/rule-sync/feedback.py'
 
-/** 갱신이 겹쳐 하위 프로세스가 여러 벌 돌지 않게 한다 */
-let refreshing = false
+/** 갱신이 겹쳐 하위 프로세스가 여러 벌 돌지 않게 한다. 진행 중이면 새로 돌리지 않고 그 갱신이 끝나길 기다린다 */
+let inflight: Promise<void> | null = null
 
-async function refresh($: Dollar, withPolish: boolean): Promise<void> {
-  if (refreshing) return
-  refreshing = true
+function refresh($: Dollar, withPolish: boolean): Promise<void> {
+  inflight ??= readAll($, withPolish).finally(() => {
+    inflight = null
+  })
+  return inflight
+}
+
+async function readAll($: Dollar, withPolish: boolean): Promise<void> {
   try {
     const before = await read($, ready)
     const status = await run($, ['python3', FEEDBACK, 'status'])
@@ -167,8 +172,6 @@ async function refresh($: Dollar, withPolish: boolean): Promise<void> {
     await update($, ready, () => value)
   } catch {
     // 조회에 실패하면 이전 값을 그대로 둔다
-  } finally {
-    refreshing = false
   }
 }
 
@@ -350,8 +353,21 @@ async function isActiveSession($: EngineInterface): Promise<boolean> {
   return inside(await $.session.cwd(), `${(await $.env.get('HOME')) ?? ''}/Documents/johny-dev`)
 }
 
+/** 이 세션이 이 mod 가 동작할 세션인지(session.start 가 정한다) */
+let isActive = false
+let recovered = false
+
+/** 모듈을 다시 불러오면(파일 수정) 모듈 변수는 비고 session.start 는 다시 오지 않으므로, 처음 쓸 때 세션 폴더로 다시 정한다. */
+async function recover($: EngineInterface): Promise<void> {
+  if (isActive || recovered) return
+  recovered = true
+  const home = (await $.env.get('HOME')) ?? ''
+  root = `${home}/Documents/johny-dev`
+  const cwd = await $.session.cwd()
+  isActive = cwd === root || cwd.startsWith(`${root}/`)
+}
+
 export const register: Register = on => {
-  let isActive = false
   let timers: Timer[] = []
   let polishDue = false
 
@@ -391,16 +407,18 @@ export const register: Register = on => {
 
   // 세 mod 가 같은 이름(/board)을 쓰므로, 자기 레포 세션이 아니면 다음 mod 에 넘긴다.
   // 다시 불러온 직후 session.start 가 끝나기 전이면 isActive 가 비어 있어 세션 폴더로 직접 판단한다.
-  on('command.run', { command: 'board' }, async ($, e, next) =>
-    !(isActive || (await isActiveSession($))) ? next(e) : runBoard($, BOARD, e.args, {
+  on('command.run', { command: 'board' }, async ($, e, next) => {
+    await recover($)
+    return !(isActive || (await isActiveSession($))) ? next(e) : runBoard($, BOARD, e.args, {
       getPin: () => read($, pin),
       setPin: async p => void (await update($, pin, () => p)),
       refresh: () => refresh($, true),
       summary: sections => summary($, sections),
-    }),
-  )
+    })
+  })
 
   on('tool.call', async ($, e, next) => {
+    await recover($)
     if (!isActive) return next(e)
     if (e.tool === 'AskUserQuestion' || e.tool === 'ExitPlanMode') {
       const what = e.tool === 'ExitPlanMode' ? '계획 승인 대기' : '선택 대기'
@@ -446,7 +464,8 @@ export const register: Register = on => {
     const isPinned = pinnedSections.length > 0
     const frame = await read($, tick)
     const asking = Boolean(r) && needsApproval(r as Readiness)
-    const show = Boolean(r) && (isPinned || asking || (r?.changed.length ?? 0) > 0 || (r?.pending ?? 0) > 0)
+    // 고정했으면 아직 읽기 전(r 없음)이어도 보드를 그린다(읽는 중 표시)
+    const show = isPinned || (Boolean(r) && (asking || (r?.changed.length ?? 0) > 0 || (r?.pending ?? 0) > 0))
     if (!show && !wait) return next(e)
     const ui = $.ui.resolve(e)
     const { Box, Text } = ui
@@ -461,7 +480,7 @@ export const register: Register = on => {
         {show && r && asking && !isPinned && (
           <ApprovalCard ui={ui} r={r} avail={outer} />
         )}
-        {show && r && isPinned && (
+        {show && isPinned && (
           <BlogView
             ui={ui}
             r={r}
@@ -473,7 +492,7 @@ export const register: Register = on => {
         )}
         {show && r && !isPinned && (
           <Box flexDirection="column" gap={1} borderStyle="round" borderColor={isReady(r) ? 'success' : 'claude'} paddingX={1} width={outer}>
-            <Text bold>{isReady(r) ? '🚦 커밋 준비  ·  ✅ 커밋 가능' : '🚦 커밋 준비'}</Text>
+            <BoardHeader ui={ui} title={isReady(r) ? '🚦 커밋 준비  ·  ✅ 커밋 가능' : '🚦 커밋 준비'} inner={outer - 4} onRefresh={() => void refresh($, true)} />
             <Table ui={ui} avail={outer - 4} cols={READY_COLS} rows={[readinessRow(r)]} />
           </Box>
         )}
