@@ -4,12 +4,14 @@
 //   - 선택지 질문·계획 승인 창이 떠 있는 동안 대기 줄과 운영체제 알림
 //   - rule-sync 승인만 남으면 대응표 카드(승인은 Claude 가 approve.sh 를 단독 실행해 guard-approval 확인 창으로 받는다)
 // 커밋 훅(require-rule-sync·require-polishing·check-git-account)이 검사하는 것을 커밋 전에 미리 보여 줄 뿐, 아무것도 바꾸지 않는다.
+//   - 받은 메시지(하위 에이전트·다른 세션)를 접힌 한 줄 대신 펼친 카드로, 리뷰 형식이 아닌 하위 에이전트 결과는 실행 기록 아래 카드로
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren, Timer } from 'claude-code'
 
-import type { ApprovalRow, ChangedFile, PendingFeedback, Readiness } from '../types'
+import type { AgentResult, ApprovalRow, ChangedFile, PendingFeedback, Readiness, SpawnedAgent } from '../types'
 import { printedSections, runBoard, sectionsOf } from './board'
 import type { BoardSpec } from './board'
+import { AgentResultCard, IncomingCard, isReviewFormat, parseAgentResult, parseIncoming } from './messages'
 import { EMPTY, Table } from './table'
 import type { Cell, Col, Part, Ui } from './table'
 
@@ -28,6 +30,15 @@ const tick = atom({ plugin: 'blog-progress', key: 'tick' } as const, 0)
 const active = atom({ plugin: 'blog-progress', key: 'active' } as const, false)
 /** /board --pin 으로 고정한 절(쉼표로 이음), 없으면 빈 문자열 */
 const pin = atom({ plugin: 'blog-progress', key: 'pin' } as const, '')
+// 리뷰 형식이 아닌 하위 에이전트 결과(실행 기록 아래 카드)와, 백그라운드 결과를 원래 실행 기록에 붙이려고 둔 하위 에이전트 id → tool_use_id
+const agentResults = atom({ plugin: 'blog-progress', key: 'agentResults' } as const, [] as AgentResult[], { shape: 'agentResults-1' })
+const spawned = atom({ plugin: 'blog-progress', key: 'spawned' } as const, [] as SpawnedAgent[])
+
+async function saveAgentResult($: EngineInterface, a: { toolUseId: string; type: string; description: string }, text: string): Promise<void> {
+  if (!text.trim() || isReviewFormat(text)) return
+  const one: AgentResult = { ...parseAgentResult(text), toolUseId: a.toolUseId, type: a.type || 'agent', description: a.description, at: await $.clock.now() }
+  await update($, agentResults, list => [...list.filter(o => o.toolUseId !== a.toolUseId), one].slice(-20))
+}
 
 // ---------------------------------------------------------------- 읽기·해석 (순수 함수)
 
@@ -166,11 +177,11 @@ const READY_COLS: Col[] = [
 ]
 
 function readinessRow(r: Readiness): Cell[] {
-  const feedback: Part = r.pending === 0 ? { text: '✅ 0', color: 'success' } : { text: `❗ ${r.pending}건`, color: 'warning', bold: true }
-  const polish: Part = r.polishTotal < 0 ? EMPTY : r.polishTotal === 0 ? { text: '✅ 0', color: 'success' } : { text: `❗ ${r.polishTotal}건`, color: 'warning', bold: true }
+  const feedback: Part = r.pending === 0 ? { text: '✅ 0', color: 'success' } : { text: `💬 ${r.pending}`, color: 'warning', bold: true }
+  const polish: Part = r.polishTotal < 0 ? EMPTY : r.polishTotal === 0 ? { text: '✅ 0', color: 'success' } : { text: `✏️ ${r.polishTotal}`, color: 'warning', bold: true }
   const stale = r.ruleSyncReasons.some(x => x.includes('승인 뒤 파일이 바뀜'))
-  const approval: Part = r.ruleSyncOk ? { text: '✅ 확인됨', color: 'success' } : stale ? { text: '❗ 다시 승인', color: 'warning', bold: true } : { text: '⏳ 필요', color: 'warning' }
-  const account: Part = r.ghAccount === ACCOUNT ? { text: `✅ ${ACCOUNT}`, color: 'success' } : { text: `⏳ ${r.ghAccount || '?'} → ${ACCOUNT}`, color: 'warning' }
+  const approval: Part = r.ruleSyncOk ? { text: '✅', color: 'success' } : stale ? { text: '✍️ 다시', color: 'warning', bold: true } : { text: '✍️', color: 'warning' }
+  const account: Part = r.ghAccount === ACCOUNT ? { text: `✅ ${ACCOUNT}`, color: 'success' } : { text: `🔑 ${r.ghAccount || '?'} → ${ACCOUNT}`, color: 'warning' }
   const changed: Part = r.changed.length === 0 ? EMPTY : { text: `📝 ${r.changed.length}개` }
   return [feedback, polish, approval, account, changed]
 }
@@ -263,7 +274,7 @@ function BlogView({ ui, r, sections, avail, onRefresh, onClose }: { ui: Ui; r: R
                 rows={r.changed.slice(0, 15).map(c => [
                   { text: c.path },
                   { text: c.status, color: 'subtle' },
-                  c.polish > 0 ? { text: `❗ ${c.polish}건`, color: 'warning', bold: true } : /\.(mdx|html)$/.test(c.path) ? { text: '✅ 0', color: 'success' } : EMPTY,
+                  c.polish > 0 ? { text: `✏️ ${c.polish}`, color: 'warning', bold: true } : /\.(mdx|html)$/.test(c.path) ? { text: '✅ 0', color: 'success' } : EMPTY,
                 ])}
               />
             )}
@@ -289,7 +300,7 @@ function BlogView({ ui, r, sections, avail, onRefresh, onClose }: { ui: Ui; r: R
           </Section>
           )}
           <Text color="subtle" wrap="wrap">
-            {`범례  ✅ 충족  ⏳ 필요  ❗ 조치 필요  📝 바뀐 파일    🕒 상태 ${timeOf(r.readAt)} · 폴리싱 스캔 ${timeOf(r.polishAt)}`}
+            {`범례  ✅ 충족·확인됨  💬 미처리 피드백 수  ✏️ 다듬을 곳 수(폴리싱)  ✍️ rule-sync 승인 필요(다시: 승인 뒤 파일이 바뀜)  🔑 gh 계정 전환 필요  📝 바뀐 파일    🕒 상태 ${timeOf(r.readAt)} · 폴리싱 스캔 ${timeOf(r.polishAt)}`}
           </Text>
         </Box>
       )}
@@ -402,6 +413,11 @@ export const register: Register = on => {
       }
     }
     const ran = await next(e)
+    if (e.tool === 'Agent' && ran.deny === undefined) {
+      // 백그라운드로 띄운 호출의 결과는 시작 안내라서 끝난 결과(completed)만 본다. 백그라운드 결과는 agent.report 가 붙인다
+      const status = (ran.result as { status?: string } | undefined)?.status
+      if (status === undefined || status === 'completed') await saveAgentResult($, { toolUseId: e.tool_use_id, type: e.subagent_type ?? 'agent', description: e.description }, ran.text ?? '')
+    }
     const path = e.tool === 'Edit' || e.tool === 'Write' ? e.file_path : ''
     const command = e.tool === 'Bash' ? e.command : ''
     if (/\/(blog|static\/diagrams)\//.test(path) || /scan-polishing\.py --allow/.test(command)) polishDue = true
@@ -474,5 +490,47 @@ export const register: Register = on => {
         />
       </Box>
     )
+  })
+
+  on('agent.spawn', async ($, e, next) => {
+    const r = await next(e)
+    if (isActive && r.agentId) {
+      const one: SpawnedAgent = { agentId: r.agentId, toolUseId: e.tool_use_id, type: e.subagentType, description: e.description }
+      await update($, spawned, list => [...list.filter(a => a.agentId !== one.agentId), one].slice(-50))
+    }
+    return r
+  })
+
+  on('agent.report', async ($, e, next) => {
+    const out = await next(e)
+    if (!isActive || e.status !== 'completed') return out
+    const a = (await read($, spawned)).find(x => x.agentId === e.agentId)
+    if (a) await saveAgentResult($, { toolUseId: a.toolUseId, type: a.type, description: a.description ?? '' }, e.text)
+    return out
+  })
+
+  // 리뷰 형식이 아닌 하위 에이전트 결과를 그 실행 기록 아래 카드로 보여 준다
+  on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
+    if (e.props.tool !== 'Agent' || e.props.isRunning || !(await read($, active))) return next(e)
+    const r = (await read($, agentResults)).find(x => x.toolUseId === e.props.tool_use_id)
+    if (!r) return next(e)
+    const ui = $.ui.resolve(e)
+    const { Box } = ui
+    const row = await next(e)
+    return (
+      <Box flexDirection="column">
+        {row}
+        <AgentResultCard ui={ui} r={r} width={Math.max(40, (e.viewport?.columns ?? 100) - 4)} />
+      </Box>
+    )
+  })
+
+  // 하위 에이전트·teammate·다른 세션이 보낸 메시지는 접힌 한 줄 대신 본문을 펼친 카드로 그린다. 펼친 화면(ctrl+o)은 엔진 그대로 둔다
+  on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
+    if (e.props.isExpanded || !(await read($, active))) return next(e)
+    if (!e.props.from && !e.props.text.includes('<cross-session-message')) return next(e)
+    const m = parseIncoming(e.props.text, e.props.from?.name ?? '', e.props.origin.kind)
+    if (m.lines.length === 0) return next(e)
+    return <IncomingCard ui={$.ui.resolve(e)} icon={m.icon} from={m.from} text={m.lines.join('\n')} more={m.more} width={Math.max(40, (e.viewport?.columns ?? 100) - 4)} />
   })
 }
