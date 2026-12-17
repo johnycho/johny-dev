@@ -67,8 +67,6 @@ declare module 'claude-code' {
       tick: number
       /** 이 세션이 표를 보일 세션인지 */
       active: boolean
-      /** /board --pin 으로 고정한 절(쉼표로 이음), 없으면 빈 문자열 */
-      pin: string
       /** [↻ 새로고침] 을 누른 뒤 다시 읽는 중 */
       refreshBusy: boolean
       /** 마지막으로 새로고침을 마친 시각(ms) */

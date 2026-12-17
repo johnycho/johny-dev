@@ -1,23 +1,20 @@
 // blog-progress: johny-dev 커밋 준비 상태를 보여 준다.
 //   - 입력창 위 표: 미처리 피드백·폴리싱 지적·rule-sync 승인·gh 계정·바뀐 파일 (바뀐 것이 있거나 고정했을 때)
-//   - /board [ready,files,feedback] [--pin|--off|--help]: 커밋 준비·바뀐 파일·미처리 피드백을 골라 대화창에 출력하거나 입력창 위에 고정
 //   - 선택지 질문·계획 승인 창이 떠 있는 동안 대기 줄과 운영체제 알림
 //   - rule-sync 승인만 남으면 대응표 카드(승인은 Claude 가 approve.sh 를 단독 실행해 guard-approval 확인 창으로 받는다)
 // 커밋 훅(require-rule-sync·require-polishing·check-git-account)이 검사하는 것을 커밋 전에 미리 보여 줄 뿐, 아무것도 바꾸지 않는다.
 //   - 작업용 경로의 초안(작업 지시서·커밋 메시지·Jira·Confluence·메시지·마크다운)을 실행 기록 아래 카드로
 //   - 받은 메시지(하위 에이전트·다른 세션)를 접힌 한 줄 대신 펼친 카드로, 리뷰 형식이 아닌 하위 에이전트 결과는 실행 기록 아래 카드로
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, RenderChildren, Timer } from 'claude-code'
+import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import type { AgentResult, ApprovalRow, ChangedFile, PendingFeedback, Readiness, SpawnedAgent } from '../types'
-import { printedSections, runBoard, sectionsOf } from './board'
-import type { BoardSpec } from './board'
 import { AnswerDraftCard, BlockedCard, DraftCard, addDraft, bashDrafts, blockedReason, callNeedsCard, draftsFromText, draftsFromToolCall, inputDraft, parseAnswerDrafts } from './drafts'
 import type { AnswerDraft, DraftDoc } from './drafts'
 import { AgentResultCard, FindingsCard, IncomingCard, parseAgentResult, parseFindings, parseIncoming } from './messages'
-import { BoardHeader, collapseHint, refreshToast } from './header'
+import { BoardHeader, refreshToast } from './header'
 import { LedgerRows, RuleSyncCard, ruleSyncCommandOf } from './rulesync'
-import { EMPTY, Table, linesOf } from './table'
+import { EMPTY, Table } from './table'
 import type { Cell, Col, Part, Ui } from './table'
 
 type Dollar = EngineInterface
@@ -33,8 +30,6 @@ const waiting = atom({ plugin: 'blog-progress', key: 'waiting' } as const, '')
 const tick = atom({ plugin: 'blog-progress', key: 'tick' } as const, 0)
 // 이 세션이 표를 보일 세션인지. 입력창 위 영역은 session.start 가 끝나기 전에 처음 그려지므로, 그리는 쪽이 이 값을 읽어 두어야 판정이 끝날 때 다시 그려진다
 const active = atom({ plugin: 'blog-progress', key: 'active' } as const, false)
-/** /board --pin 으로 고정한 절(쉼표로 이음), 없으면 빈 문자열 */
-const pin = atom({ plugin: 'blog-progress', key: 'pin' } as const, '')
 // [↻ 새로고침] 을 누른 뒤 다시 읽는 중인지, 마지막으로 다 읽은 시각(ms)
 const refreshBusy = atom({ plugin: 'blog-progress', key: 'refreshBusy' } as const, false)
 const refreshedAt = atom({ plugin: 'blog-progress', key: 'refreshedAt' } as const, 0)
@@ -207,10 +202,6 @@ function isReady(r: Readiness): boolean {
   return r.pending === 0 && r.polishTotal === 0 && r.ruleSyncOk && r.ghAccount === ACCOUNT
 }
 
-function timeOf(ms?: number): string {
-  return ms ? new Date(ms).toTimeString().slice(0, 5) : '--:--'
-}
-
 function ApprovalCard({ ui, r, avail }: { ui: Ui; r: Readiness; avail: number }) {
   const { Box, Text } = ui
   const stale = r.ruleSyncReasons.some(x => x.includes('승인 뒤 파일이 바뀜'))
@@ -227,129 +218,12 @@ function ApprovalCard({ ui, r, avail }: { ui: Ui; r: Readiness; avail: number })
   )
 }
 
-function BlogView({ ui, r, sections, avail, onRefresh, onClose, busy, updatedAt }: { ui: Ui; r: Readiness | null; sections: BoardSection[]; avail: number; onRefresh: () => void; onClose?: () => void; busy?: boolean; updatedAt?: string }) {
-  const { Box, Text } = ui
-  const inner = avail - 4
-  const Section = ({ title, children, color = 'claude' }: { title: string; children?: RenderChildren; color?: string }) => (
-    <Box flexDirection="column">
-      <Text bold color={color}>
-        {title}
-      </Text>
-      <Box flexDirection="column" marginTop={1}>
-        {children}
-      </Box>
-    </Box>
-  )
-  return (
-    <Box flexDirection="column" gap={1} borderStyle="round" borderColor="claude" paddingX={1} width={avail}>
-      <BoardHeader ui={ui} title={`📝 johny-dev 커밋 준비${r && isReady(r) ? '  ·  ✅ 커밋 가능' : ''}`} inner={inner} onRefresh={onRefresh} onClose={onClose} busy={busy} updatedAt={updatedAt} />
-      {!r ? (
-        <Text color="subtle">읽는 중…</Text>
-      ) : (
-        <Box flexDirection="column" gap={1}>
-          {sections.includes('ready') && (
-          <Section title="🚦 커밋 준비">
-            <Table ui={ui} avail={inner} cols={READY_COLS} rows={[readinessRow(r)]} />
-            {r.ruleSyncReasons.slice(0, 4).map(x => (
-              <Text key={x} color="subtle" wrap="truncate-end">
-                {`  · ${x}`}
-              </Text>
-            ))}
-          </Section>
-          )}
-          {sections.includes('files') && (
-          <Section title="📄 바뀐 파일">
-            {r.changed.length === 0 ? (
-              <Text color="subtle">없음</Text>
-            ) : (
-              <Table
-                ui={ui}
-                avail={inner}
-                cols={[
-                  { title: '파일', width: 40, min: 16 },
-                  { title: '상태', width: 9, min: 6, drop: 1 },
-                  { title: '폴리싱', width: 10, min: 7 },
-                ]}
-                rows={r.changed.slice(0, 15).map(c => [
-                  { text: c.path },
-                  { text: c.status, color: 'subtle' },
-                  c.polish > 0 ? { text: `✏️ ${c.polish}`, color: 'warning', bold: true } : /\.(mdx|html)$/.test(c.path) ? { text: '✅ 0', color: 'success' } : EMPTY,
-                ])}
-              />
-            )}
-          </Section>
-          )}
-          {sections.includes('feedback') && needsApproval(r) && <ApprovalCard ui={ui} r={r} avail={inner} />}
-          {sections.includes('feedback') && (
-          <Section title="💬 미처리 피드백" color={r.pending > 0 ? 'warning' : 'claude'}>
-            {r.pendingItems.length === 0 ? (
-              <Text color="subtle">없음</Text>
-            ) : (
-              <Table
-                ui={ui}
-                avail={inner}
-                cols={[
-                  { title: 'ID', width: 7, min: 6 },
-                  { title: '시각', width: 12, min: 11, drop: 1 },
-                  { title: '내용', width: 50, min: 16 },
-                ]}
-                rows={r.pendingItems.slice(0, 10).map(p => [{ text: p.id, bold: true }, { text: p.ts, color: 'subtle' }, { text: p.text }])}
-              />
-            )}
-          </Section>
-          )}
-          <Text color="subtle" wrap="wrap">
-            {`${onClose && collapseHint(inner) ? `${collapseHint(inner)}\n` : ''}범례  ✅ 충족·확인됨  💬 미처리 피드백 수  ✏️ 다듬을 곳 수(폴리싱)  ✍️ rule-sync 승인 필요(다시: 승인 뒤 파일이 바뀜)  🔑 gh 계정 전환 필요  📝 바뀐 파일    🕒 상태 ${timeOf(r.readAt)} · 폴리싱 스캔 ${timeOf(r.polishAt)}`}
-          </Text>
-        </Box>
-      )}
-    </Box>
-  )
-}
-
-export const BOARD_SECTIONS = ['ready', 'files', 'feedback'] as const
-export type BoardSection = (typeof BOARD_SECTIONS)[number]
-
-export const BOARD: BoardSpec<BoardSection> = {
-  order: BOARD_SECTIONS,
-  aliases: {
-    ready: 'ready', 준비: 'ready', commit: 'ready', 커밋: 'ready',
-    files: 'files', file: 'files', 파일: 'files',
-    feedback: 'feedback', 피드백: 'feedback', approval: 'feedback', 승인: 'feedback',
-  },
-  names: { ready: '커밋 준비', files: '바뀐 파일', feedback: '미처리 피드백' },
-  choices: {
-    ready: '커밋 준비 (피드백·폴리싱·승인·계정)',
-    files: '바뀐 파일 (파일별 폴리싱 지적)',
-    feedback: '미처리 피드백 (rule-sync 승인 대응표 포함)',
-  },
-  legend: '`ready`(준비) 피드백·폴리싱·승인·계정 · `files`(파일) 바뀐 파일·폴리싱 지적 · `feedback`(피드백) 미처리 피드백·승인 대응표',
-}
-
-/** /board 의 기록용 요약(마크다운). 화면에는 CommandOutput·AbovePrompt 훅이 표를 그린다. */
-async function summary($: Dollar, sections: BoardSection[]): Promise<string> {
-  const r = await read($, ready)
-  if (!r) return '읽는 중입니다.'
-  const plain = (c: Cell) => linesOf(c).map(l => l.map(p => p.text).join('')).join(' / ')
-  const out: string[] = []
-  if (sections.includes('ready')) out.push('| 피드백 | 폴리싱 | 승인 | 계정 | 바뀐 파일 |', '|---|---|---|---|---|', `| ${readinessRow(r).map(plain).join(' | ')} |`, '')
-  if (sections.includes('files')) out.push(r.changed.length === 0 ? '바뀐 파일 없음' : r.changed.map(c => `- ${c.path} (${c.status})${c.polish > 0 ? ` 폴리싱 ${c.polish}건` : ''}`).join('\n'), '')
-  if (sections.includes('feedback')) out.push(r.pendingItems.length === 0 ? '미처리 피드백 없음' : r.pendingItems.map(p => `- ${p.id} ${p.text}`).join('\n'))
-  return out.join('\n').trim()
-}
 
 // ---------------------------------------------------------------- 등록
 
 function inside(cwd: string, root: string): boolean {
   return cwd === root || cwd.startsWith(`${root}/`)
 }
-
-/** 이 세션이 이 mod 가 동작할 폴더에서 열렸는지 */
-async function isActiveSession($: EngineInterface): Promise<boolean> {
-  return inside(await $.session.cwd(), `${(await $.env.get('HOME')) ?? ''}/Documents/johny-dev`)
-}
-
-
 
 /** 폴리싱 스캔(scan-polishing.py) 출력을 파일별 지적 목록 카드로. 스캔 명령이 아니면 null. */
 export function polishScanDraft(command: string, stdout: string): AnswerDraft | null {
@@ -492,27 +366,9 @@ export const register: Register = on => {
     stopTimers()
     if (!isActive) return result
     await update($, waiting, () => '')
-    await $.command.register({
-      name: 'board',
-      description: 'johny-dev 커밋 준비 보드를 대화창에 출력한다: ready·files·feedback 을 쉼표로 골라, --pin 이면 입력창 위 고정, --off 해제',
-      argumentHint: '[ready,files,feedback] [--pin|--off|--help]',
-    })
     void refresh($, true)
     startTimers($)
     return result
-  })
-
-  // 세 mod 가 같은 이름(/board)을 쓰므로, 자기 레포 세션이 아니면 다음 mod 에 넘긴다.
-  // 다시 불러온 직후 session.start 가 끝나기 전이면 isActive 가 비어 있어 세션 폴더로 직접 판단한다.
-  on('command.run', { command: 'board' }, async ($, e, next) => {
-    await recover($)
-    ensureTimers($)
-    return !(isActive || (await isActiveSession($))) ? next(e) : runBoard($, BOARD, e.args, {
-      getPin: () => read($, pin),
-      setPin: async p => void (await update($, pin, () => p)),
-      refresh: () => refresh($, true),
-      summary: sections => summary($, sections),
-    })
   })
 
   on('tool.call', async ($, e, next) => {
@@ -561,12 +417,9 @@ export const register: Register = on => {
     ensureTimers($)
     const r = await read($, ready)
     const wait = await read($, waiting)
-    const pinnedSections = sectionsOf(BOARD, await read($, pin))
-    const isPinned = pinnedSections.length > 0
     const frame = await read($, tick)
     const asking = Boolean(r) && needsApproval(r as Readiness)
-    // 고정했으면 아직 읽기 전(r 없음)이어도 보드를 그린다(읽는 중 표시)
-    const show = isPinned || (Boolean(r) && (asking || (r?.changed.length ?? 0) > 0 || (r?.pending ?? 0) > 0))
+    const show = Boolean(r) && (asking || (r?.changed.length ?? 0) > 0 || (r?.pending ?? 0) > 0)
     if (!show && !wait) return next(e)
     const ui = $.ui.resolve(e)
     const { Box, Text } = ui
@@ -578,44 +431,21 @@ export const register: Register = on => {
             {`${SPINNER[frame % SPINNER.length] ?? ''} ⏸️ ${wait} · Claude 가 답을 기다립니다`}
           </Text>
         )}
-        {show && r && asking && !isPinned && (
+        {show && r && asking && (
           <ApprovalCard ui={ui} r={r} avail={outer} />
         )}
-        {show && isPinned && (
-          <BlogView
-            ui={ui}
-            r={r}
-            sections={pinnedSections}
-            avail={outer}
-            onRefresh={() => void manualRefresh($)} busy={await read($, refreshBusy)} updatedAt={stampOf(await read($, refreshedAt))}
-            onClose={() => void update($, pin, () => '')}
-          />
-        )}
-        {show && r && !isPinned && (
+        {show && r && (
+          // 커밋 준비: 피드백·폴리싱·승인·계정·바뀐 파일과 rule-sync 가 막는 이유
           <Box flexDirection="column" gap={1} borderStyle="round" borderColor={isReady(r) ? 'success' : 'claude'} paddingX={1} width={outer}>
             <BoardHeader ui={ui} title={isReady(r) ? '🚦 커밋 준비  ·  ✅ 커밋 가능' : '🚦 커밋 준비'} inner={outer - 4} onRefresh={() => void manualRefresh($)} busy={await read($, refreshBusy)} updatedAt={stampOf(await read($, refreshedAt))} />
             <Table ui={ui} avail={outer - 4} cols={READY_COLS} rows={[readinessRow(r)]} />
+            {r.ruleSyncReasons.map(x => (
+              <Text key={x} color="subtle" wrap="wrap">
+                {`· ${x}`}
+              </Text>
+            ))}
           </Box>
         )}
-      </Box>
-    )
-  })
-
-  // /board 결과 자리에 테두리 표로 그린다(상태가 바뀌면 다시 그림)
-  on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
-    const sections = e.props.command === 'board' && !e.props.isErrored ? printedSections(BOARD, e.props.text) : []
-    if (sections.length === 0) return next(e)
-    const ui = $.ui.resolve(e)
-    const { Box } = ui
-    return (
-      <Box marginY={1}>
-        <BlogView
-          ui={ui}
-          r={await read($, ready)}
-          sections={sections}
-          avail={Math.max(40, (e.viewport?.columns ?? 120) - 2)}
-          onRefresh={() => void manualRefresh($)} busy={await read($, refreshBusy)} updatedAt={stampOf(await read($, refreshedAt))}
-        />
       </Box>
     )
   })

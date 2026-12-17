@@ -1,7 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { BOARD, activeAccount, needsApproval, parseApprovalTable, parseChanged, parsePending, parsePolish, pendingCount } from '../hooks/register'
-import { parseBoard, printedSections, sectionsOfAnswer } from '../hooks/board'
+import { activeAccount, needsApproval, parseApprovalTable, parseChanged, parsePending, parsePolish, pendingCount } from '../hooks/register'
 import { layoutColumns } from '../hooks/table'
 
 test('피드백 원장 출력을 읽는다', async () => {
@@ -55,7 +54,6 @@ const BAND = {
 test('승인만 남으면 입력창 위에 승인 카드를 그린다', async ($, on) => {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('env.get', () => ({ value: '/home/u' }))
-  on('command.register', () => ({ value: { command: 'board' } }))
   on('clock.now', () => ({ value: 1_000_000 }))
   on('clock.every', () => ({ value: { cancel: () => undefined } }))
   on('process.run', (_, e) => {
@@ -74,15 +72,4 @@ test('승인만 남으면 입력창 위에 승인 카드를 그린다', async ($
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await ui.find({ type: 'Text', text: /승인 필요/ })).toBeDefined()
   await ui.unmount()
-})
-
-test('/board 인자를 읽는다', async () => {
-  expect(parseBoard(BOARD, '')).toEqual({ op: 'choose', display: 'print' })
-  expect(parseBoard(BOARD, 'files,피드백 --pin')).toEqual({ op: 'show', sections: ['files', 'feedback'], display: 'pin' })
-  expect(parseBoard(BOARD, 'files --off')).toEqual({ op: 'hide', sections: ['files'] })
-  expect(parseBoard(BOARD, '--off')).toEqual({ op: 'hide', sections: [] })
-  expect(parseBoard(BOARD, '--help')).toEqual({ op: 'help' })
-  expect(parseBoard(BOARD, 'demo')).toMatchObject({ op: 'unknown' })
-  expect(printedSections(BOARD, 'blog-progress: 📋 화면 출력: 커밋 준비 · 미처리 피드백\n\n…')).toEqual(['ready', 'feedback'])
-  expect(sectionsOfAnswer(BOARD, '바뀐 파일 (파일별 폴리싱 지적)')).toEqual(['files'])
 })
