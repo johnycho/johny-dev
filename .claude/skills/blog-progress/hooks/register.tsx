@@ -9,6 +9,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import type { AgentResult, ApprovalRow, ChangedFile, PendingFeedback, Readiness, SpawnedAgent } from '../types'
+import { CardRule } from './markdown'
 import { AnswerDraftCard, BlockedCard, DraftCard, addDraft, bashDrafts, blockedReason, callNeedsCard, draftsFromText, draftsFromToolCall, inputDraft, parseAnswerDrafts } from './drafts'
 import type { AnswerDraft, DraftDoc } from './drafts'
 import { AgentResultCard, FindingsCard, IncomingCard, parseAgentResult, parseFindings, parseIncoming } from './messages'
@@ -276,18 +277,19 @@ export function blogReviewSummary(text: string): { counts: { label: string; coun
   return { counts, required, done, total }
 }
 
-function BlogReviewCard({ ui, r }: { ui: Ui; r: NonNullable<ReturnType<typeof blogReviewSummary>> }) {
+function BlogReviewCard({ ui, r, width = 80 }: { ui: Ui; r: NonNullable<ReturnType<typeof blogReviewSummary>>; width?: number }) {
   const { Box, Text } = ui
   const must = r.counts.find(c => c.label === '필수')?.count ?? 0
   return (
     <Box flexDirection="column" borderStyle="round" borderColor={must > 0 ? 'error' : 'success'} paddingX={1} marginTop={1}>
-      <Box flexDirection="row" columnGap={2} marginBottom={1}>
+      <Box flexDirection="row" columnGap={2}>
         <Text bold>🔍 블로그 리뷰 결과</Text>
         {r.counts.map(c => (
           <Text key={c.label} bold color={c.count === 0 ? 'success' : c.label === '필수' ? 'error' : c.label === '권장' ? 'warning' : 'subtle'}>{`${c.label} ${c.count}`}</Text>
         ))}
         {r.total > 0 && <Text color={r.done === r.total ? 'success' : 'warning'}>{`☑ ${r.done}/${r.total}`}</Text>}
       </Box>
+      {r.required.length > 0 && <CardRule ui={ui} width={width - 4} />}
       {r.required.map((x, i) => (
         <Text key={String(i)} color="error" wrap="wrap">{`• ${x}`}</Text>
       ))}
@@ -585,7 +587,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column">
         {row}
-        {review && <BlogReviewCard ui={ui} r={review} />}
+        {review && <BlogReviewCard ui={ui} r={review} width={width} />}
         {found.map((x, i) => (
           <AnswerDraftCard key={String(i)} ui={ui} d={x} width={width} />
         ))}
