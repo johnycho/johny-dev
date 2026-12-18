@@ -471,6 +471,8 @@ export const register: Register = on => {
     const scan = e.props.tool === 'Bash' && !e.props.isRunning && typeof command === 'string' ? polishScanDraft(command, stdout) : null
     if (scan) answers.push(scan)
     if (!r && ds.length === 0 && !ledger && answers.length === 0 && !findings && !blocked) return next(e)
+    // 대응표 카드에는 승인 대상인 지금 바뀐 파일도 함께 보인다(승인 도장이 파일 상태도 남긴다)
+    const changedNow = ledger === 'table' ? ((await read($, ready))?.changed ?? []).map(c => ({ path: c.path, status: c.status })) : []
     const ui = $.ui.resolve(e)
     const { Box } = ui
     const width = Math.max(40, (e.viewport?.columns ?? 100) - 4)
@@ -481,7 +483,7 @@ export const register: Register = on => {
         {r && <AgentResultCard ui={ui} r={r} width={width} />}
         {blocked && <BlockedCard ui={ui} reason={blocked} />}
         {findings && <FindingsCard ui={ui} level={findings.level} findings={findings.findings} width={width} />}
-        {ledger && !e.props.isRunning && <RuleSyncCard ui={ui} kind={ledger} output={output} isErrored={e.props.isErrored} width={width} />}
+        {ledger && !e.props.isRunning && <RuleSyncCard ui={ui} kind={ledger} output={output} isErrored={e.props.isErrored} width={width} files={ledger === 'table' ? changedNow : []} />}
         {answers.map((d, i) => (
           <AnswerDraftCard key={`answer-${String(i)}`} ui={ui} d={d} width={width} />
         ))}
