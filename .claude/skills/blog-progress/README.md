@@ -12,8 +12,8 @@ ln -sfn ~/Documents/johny-dev/.claude/skills/blog-progress ~/.claude/skills/blog
 
 ## 보여 주는 것
 
-- **입력창 위 표** (바뀐 파일이나 미처리 피드백이 있을 때): `피드백 │ 폴리싱 │ 승인 │ 계정 │ 바뀐 파일`. 칸은 이모지와 숫자만 씁니다: 피드백 `✅ 0`·`💬 3`(미처리 피드백 수), 폴리싱 `✅ 0`·`✏️ 3`(다듬을 곳 수), 승인 `✅`(확인됨)·`✍️`(rule-sync 승인 필요)·`✍️ 다시`(승인 뒤 파일이 바뀜). 모두 충족하면 테두리가 초록이고 `✅ 커밋 가능`.
-- **rule-sync 승인**: 승인 대상은 입력창 위에 고정하지 않습니다. Claude 가 저장소 최상위에서 `approve.sh` 를 단독으로 실행하면 guard-approval 확인 창(Orca 입력 대기 중)이 뜨고, 그 사유 글에 미승인 처리 결과와 바뀐 파일이 함께 보입니다. 승인 전에는 `feedback.py table` 실행 기록 아래 `✍️ rule-sync 대응표` 카드에서 미승인 처리 결과와 지금 바뀐 파일(승인 도장이 함께 남기는 대상)을 봅니다. 확인 창 사유 글은 화면에 나오는지 보장되지 않아 이 카드가 기준입니다.
+- **입력창 위 표** (변경된 파일이나 미처리 피드백이 있을 때): `피드백 │ 폴리싱 │ 승인 │ 계정 │ 변경된 파일`. 칸은 이모지와 숫자만 씁니다: 피드백 `✅ 0`·`💬 3`(미처리 피드백 수), 폴리싱 `✅ 0`·`✏️ 3`(다듬을 곳 수), 승인 `✅`(확인됨)·`✍️`(rule-sync 승인 필요)·`✍️ 다시`(승인 뒤 파일이 바뀜). 모두 충족하면 테두리가 초록이고 `✅ 커밋 가능`.
+- **rule-sync 승인**: 승인 대상은 입력창 위에 고정하지 않습니다. Claude 가 저장소 최상위에서 `approve.sh` 를 단독으로 실행하면 guard-approval 확인 창(Orca 입력 대기 중)이 뜨고, 그 사유 글에 미승인 처리 결과와 변경된 파일이 함께 보입니다. 승인 전에는 `feedback.py table` 실행 기록 아래 `✍️ rule-sync 대응표` 카드에서 미승인 처리 결과와 지금 변경된 파일(승인 도장이 함께 남기는 대상)을 봅니다. 확인 창 사유 글은 화면에 나오는지 보장되지 않아 이 카드가 기준입니다.
 - **선택 대기**: 선택지 질문·계획 승인 창이 떠 있는 동안 입력창 위 대기 줄과 운영체제 알림.
 - **승인 요청(확인 창)**: `bash ~/.claude/skills/blog-progress/bin/request-approval.sh --title "<무엇을>" [--detail "<근거>"]` 를 실행하면 사용자 설정 훅(`bin/confirm-hook.py`)이 그 탭에 Claude Code 확인 창을 띄운다(일반 권한 확인과 같아 Orca 에서 입력 대기 중). 허용 = 승인(종료코드 0), 거부 = 거절. 훅이 확인 창을 띄울 때 남긴 표시를 스크립트가 확인하므로, 훅 없이 실행되면 승인으로 보지 않는다(종료코드 2). mod 화면(카드 등)은 쓰지 않는다 — mod 의 tool.check 는 기본 보안 플러그인이 먼저 처리해 확인 창을 띄울 수 없다. 훅 등록은 사용자가 PC 마다 한 번: `! bash ~/.claude/skills/blog-progress/bin/install-hook.sh`.
 - **받은 메시지 펼침**: 하위 에이전트·teammate·다른 세션이 보낸 메시지는 접힌 한 줄(`Message from @… (ctrl+o to expand)`) 대신 테두리 카드(`🤖 <에이전트>`·`📨 <세션>`)로 본문을 마크다운 포맷팅해 보여 줍니다(앞쪽 harness 안내 줄은 뺌). ctrl+o 로 펼친 화면은 그대로입니다.
@@ -36,7 +36,7 @@ ln -sfn ~/Documents/johny-dev/.claude/skills/blog-progress ~/.claude/skills/blog
 
 ## 명령
 
-이 mod 는 명령을 등록하지 않습니다. 입력창 위 `🚦 커밋 준비` 표가 바뀐 파일·미처리 피드백이 있을 때 저절로 보입니다.
+이 mod 는 명령을 등록하지 않습니다. 입력창 위 `🚦 커밋 준비` 표가 변경된 파일·미처리 피드백이 있을 때 저절로 보입니다.
 
 ## 읽는 곳
 
@@ -45,4 +45,4 @@ ln -sfn ~/Documents/johny-dev/.claude/skills/blog-progress ~/.claude/skills/blog
 | 미처리 피드백·rule-sync 승인 | `feedback.py status`·`pending`·`check` | 30초, 원장·승인·git 명령 직후 |
 | 폴리싱 지적 | `scan-polishing.py --check blog/*.mdx static/diagrams/*.html` (전체 약 3초) | 30초 갱신 중 마지막 스캔이 2분 지났거나 글을 고친 뒤 |
 | gh 계정 | `gh auth status` 활성 계정 | 30초 |
-| 바뀐 파일 | `git status --porcelain` | 30초 |
+| 변경된 파일 | `git status --porcelain` | 30초 |

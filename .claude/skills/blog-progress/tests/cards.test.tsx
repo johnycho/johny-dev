@@ -60,8 +60,8 @@ test('원장 스크립트 실행 기록 아래 rule-sync 카드', async ($, on) 
   await $.session.start({ cwd: CWD, surface: 'terminal', isInteractive: true })
   const out = '=== F0159 (2026-12-17T13:02:15)\n여러 줄\n내용\n\n미처리 1건. 각각 …'
   const ui = await $.ui.mount({ plugin: PLUGIN, component: 'ToolUse', surface: 'terminal', props: { tool_use_id: 't1', tool: 'Bash', input: { command: 'python3 .ai-agent-common/skills/rule-sync/feedback.py pending' }, isRunning: false, isErrored: false, isInterrupted: false, output: { stdout: out, stderr: '' } } })
-  expect(await ui.find({ type: 'Text', text: '💬 미처리 피드백 · 1건' })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: 'F0159 · 2026-12-17T13:02:15' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '💬 미처리 피드백 1건' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'F0159  2026-12-17T13:02:15' })).toBeDefined()
   await ui.unmount()
 })
 

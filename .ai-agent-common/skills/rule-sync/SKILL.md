@@ -84,7 +84,7 @@ description: 커밋 전에 이번 작업에서 받은 피드백(지양어, 표�
    - `피드백아님`은 판단이 갈릴 수 있으니 이유를 구체적으로 적는다(사용자가 대응표에서 검토한다).
    - 고친 뒤 다시 `resolve`하면 덮어쓰고, 다시 승인이 필요하다.
 
-10. **보고 후 승인 요청**: 사용자에게 아래를 짧게 알리고 `feedback.py table` 대응표를 그대로 보여 준 뒤 `bash .ai-agent-common/skills/rule-sync/approve.sh`를 단독으로 실행한다. 사용자가 권한 확인 창에서 허용하면 승인되고, 그 뒤에 커밋한다(커밋은 [git 계정 정책](.ai-agent-common/wiki/git-account.md)대로 johnycho).
+10. **보고 후 승인 요청**: 사용자에게 아래를 짧게 알리고 `feedback.py table` 대응표를 그대로 보여 준 뒤 `bash .ai-agent-common/skills/rule-sync/approve.sh`를 단독으로 실행한다. 사용자가 권한 확인 창에서 허용하면 승인되고, 그 뒤에 커밋한다(커밋은 [git 계정 정책](.ai-agent-common/wiki/git-account.md)대로 johnycho). 이 확인 창 허용이 커밋·푸시 확인이다. 다른 세션이 맡긴 커밋도 커밋·푸시 여부를 따로 묻지 않고 대응표 → 확인 창 → 커밋·푸시 순서로 한다(확인 창을 한 번만 띄운다).
    - 추가, 수정한 규칙(파일별)
    - 스윕으로 고친 글 수와 대표 예시
    - 일부러 그대로 둔 문맥과 판단이 필요한 항목(예: 글의 핵심 용어라 바꾸면 제목까지 바뀌는 경우)

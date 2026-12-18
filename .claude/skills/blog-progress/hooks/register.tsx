@@ -1,5 +1,5 @@
 // blog-progress: johny-dev 커밋 준비 상태를 보여 준다.
-//   - 입력창 위 표: 미처리 피드백·폴리싱 지적·rule-sync 승인·gh 계정·바뀐 파일 (바뀐 것이 있거나 고정했을 때)
+//   - 입력창 위 표: 미처리 피드백·폴리싱 지적·rule-sync 승인·gh 계정·변경된 파일 (바뀐 것이 있거나 고정했을 때)
 //   - 선택지 질문·계획 승인 창이 떠 있는 동안 대기 줄과 운영체제 알림
 //   - rule-sync 승인만 남으면 대응표 카드(승인은 Claude 가 approve.sh 를 단독 실행해 guard-approval 확인 창으로 받는다)
 // 커밋 훅(require-rule-sync·require-polishing·check-git-account)이 검사하는 것을 커밋 전에 미리 보여 줄 뿐, 아무것도 바꾸지 않는다.
@@ -182,7 +182,7 @@ const READY_COLS: Col[] = [
   { title: '폴리싱', width: 12, min: 8 },
   { title: '승인', width: 14, min: 8, drop: 2 },
   { title: '계정', width: 24, min: 10, drop: 1 },
-  { title: '바뀐 파일', width: 10, min: 8, drop: 3 },
+  { title: '변경된 파일', width: 10, min: 8, drop: 3 },
 ]
 
 function readinessRow(r: Readiness): Cell[] {
@@ -415,7 +415,7 @@ export const register: Register = on => {
           </Text>
         )}
         {show && r && (
-          // 커밋 준비: 피드백·폴리싱·승인·계정·바뀐 파일과 rule-sync 가 막는 이유
+          // 커밋 준비: 피드백·폴리싱·승인·계정·변경된 파일과 rule-sync 가 막는 이유
           <Box flexDirection="column" gap={1} borderStyle="round" borderColor={isReady(r) ? 'success' : 'claude'} paddingLeft={1} width={boxWidth}>
             <BoardHeader ui={ui} title={readyTitle} onRefresh={() => void manualRefresh($)} busy={await read($, refreshBusy)} frame={frame} />
             <Table ui={ui} avail={boxWidth - 4} cols={READY_COLS} rows={[readinessRow(r)]} />
@@ -471,7 +471,7 @@ export const register: Register = on => {
     const scan = e.props.tool === 'Bash' && !e.props.isRunning && typeof command === 'string' ? polishScanDraft(command, stdout) : null
     if (scan) answers.push(scan)
     if (!r && ds.length === 0 && !ledger && answers.length === 0 && !findings && !blocked) return next(e)
-    // 대응표 카드에는 승인 대상인 지금 바뀐 파일도 함께 보인다(승인 도장이 파일 상태도 남긴다)
+    // 대응표 카드에는 승인 대상인 지금 변경된 파일도 함께 보인다(승인 도장이 파일 상태도 남긴다)
     const changedNow = ledger === 'table' ? ((await read($, ready))?.changed ?? []).map(c => ({ path: c.path, status: c.status })) : []
     const ui = $.ui.resolve(e)
     const { Box } = ui
