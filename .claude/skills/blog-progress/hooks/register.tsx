@@ -12,8 +12,8 @@ import type { AgentResult, ApprovalRow, ChangedFile, PendingFeedback, Readiness,
 import { AnswerDraftCard, BlockedCard, DraftCard, addDraft, bashDrafts, blockedReason, callNeedsCard, draftsFromText, draftsFromToolCall, inputDraft, parseAnswerDrafts } from './drafts'
 import type { AnswerDraft, DraftDoc } from './drafts'
 import { AgentResultCard, FindingsCard, IncomingCard, parseAgentResult, parseFindings, parseIncoming } from './messages'
-import { BoardHeader, buttonsWidth, refreshToast } from './header'
-import { LedgerRows, RuleSyncCard, ruleSyncCommandOf } from './rulesync'
+import { BoardHeader, buttonsWidth } from './header'
+import { RuleSyncCard, ruleSyncCommandOf } from './rulesync'
 import { EMPTY, Table, cellWidth, fitBoxWidth } from './table'
 import type { Cell, Col, Part, Ui } from './table'
 
@@ -199,51 +199,6 @@ function isReady(r: Readiness): boolean {
   return r.pending === 0 && r.polishTotal === 0 && r.ruleSyncOk && r.ghAccount === ACCOUNT
 }
 
-/** 승인 카드의 바뀐 파일 표 열 */
-const CHANGED_COLS: Col[] = [
-  { title: '바뀐 파일', width: 30, min: 12 },
-  { title: '상태', width: 6, min: 4 },
-]
-
-/** 승인 카드 제목 */
-function approvalTitle(r: Readiness): string {
-  const stale = r.ruleSyncReasons.some(x => x.includes('승인 뒤 파일이 바뀜'))
-  return stale ? '✍️ rule-sync 다시 승인 필요 (승인 뒤 파일이 바뀜)' : `✍️ rule-sync 승인 필요 · 처리 결과 ${r.toApprove.length}건`
-}
-
-/** 승인 카드의 바뀐 파일 행: 승인 도장은 처리 결과와 함께 지금 파일 상태를 남기므로 승인 대상이다 */
-function changedRows(r: Readiness): Cell[][] {
-  return r.changed.map(c => [{ text: c.path }, { text: c.status, color: 'subtle' }])
-}
-
-/** 사용자 승인 명령(approve.sh 단독 실행)인지 */
-export function isApproveCommand(command: string): boolean {
-  return /^\s*bash\s+\S*rule-sync\/approve\.sh\s*$/.test(command)
-}
-
-/** 승인 카드 상자 폭: 커밋 준비 상자와 같은 규칙(넓으면 내용 폭에서 멈춘다) */
-function approvalWidth(r: Readiness, screen: number): number {
-  return fitBoxWidth(screen, [{ cols: CHANGED_COLS, rows: changedRows(r) }], [cellWidth(approvalTitle(r))])
-}
-
-function ApprovalCard({ ui, r, avail }: { ui: Ui; r: Readiness; avail: number }) {
-  const { Box, Text } = ui
-  const files = changedRows(r)
-  return (
-    <Box flexDirection="column" gap={1} borderStyle="round" borderColor="warning" paddingX={1} width={avail}>
-      <Text bold color="warning">
-        {approvalTitle(r)}
-      </Text>
-      {r.toApprove.length > 0 && <LedgerRows ui={ui} rows={r.toApprove} width={avail - 4} />}
-      {files.length > 0 && <Table ui={ui} avail={avail - 4} cols={CHANGED_COLS} rows={files} />}
-      <Text color="subtle" wrap="wrap">
-        Claude 가 저장소 최상위에서 approve.sh 를 단독으로 실행하면 확인 창이 뜹니다(Orca 입력 대기 중). 위 처리 결과·바뀐 파일이 맞으면 허용하세요.
-      </Text>
-    </Box>
-  )
-}
-
-
 // ---------------------------------------------------------------- 등록
 
 function inside(cwd: string, root: string): boolean {
@@ -305,17 +260,14 @@ async function animate($: Dollar): Promise<void> {
 async function manualRefresh($: EngineInterface): Promise<void> {
   if (await read($, refreshBusy)) return
   await update($, refreshBusy, () => true)
-  let error: unknown
+  // 결과 알림은 띄우지 않는다(표가 다시 그려진다)
   try {
     await refresh($, true)
-    const r = await read($, ready)
-    if (!r) throw new Error('상태를 읽지 못했습니다')
-  } catch (err) {
-    error = err ?? 'unknown'
+  } catch {
+    // 읽지 못하면 이전 표를 그대로 둔다
   } finally {
     await update($, refreshBusy, () => false)
   }
-  void $.ui.toast(refreshToast(error))
 }
 
 /** 이 세션이 이 mod 가 동작할 세션인지(session.start 가 정한다) */
@@ -453,7 +405,7 @@ export const register: Register = on => {
     // 커밋 준비 표는 넓은 화면에서 내용 폭에서 멈추고, 좁으면 화면 폭에 맞춘다
     const readyTitle = r && isReady(r) ? '🚦 커밋 준비  ·  ✅ 커밋 가능' : '🚦 커밋 준비'
     const readyOuter = r ? fitBoxWidth(outer, [{ cols: READY_COLS, rows: [readinessRow(r)] }], [cellWidth(readyTitle) + buttonsWidth(false) + 1]) : outer
-    // 승인 대상은 입력창 위에 고정하지 않는다: approve.sh 호출 아래 대화창 카드로 보여 확인 창과 함께 보이게 한다
+    // 승인 대상은 입력창 위에 고정하지 않는다: approve.sh 확인 창의 사유 글(guard-approval)에 함께 보인다
     const boxWidth = readyOuter
     return (
       <Box flexDirection="column" gap={1} marginTop={1}>
@@ -464,7 +416,7 @@ export const register: Register = on => {
         )}
         {show && r && (
           // 커밋 준비: 피드백·폴리싱·승인·계정·바뀐 파일과 rule-sync 가 막는 이유
-          <Box flexDirection="column" gap={1} borderStyle="round" borderColor={isReady(r) ? 'success' : 'claude'} paddingX={1} width={boxWidth}>
+          <Box flexDirection="column" gap={1} borderStyle="round" borderColor={isReady(r) ? 'success' : 'claude'} paddingLeft={1} width={boxWidth}>
             <BoardHeader ui={ui} title={readyTitle} onRefresh={() => void manualRefresh($)} busy={await read($, refreshBusy)} frame={frame} />
             <Table ui={ui} avail={boxWidth - 4} cols={READY_COLS} rows={[readinessRow(r)]} />
             {r.ruleSyncReasons.map(x => (
@@ -518,10 +470,7 @@ export const register: Register = on => {
         : []
     const scan = e.props.tool === 'Bash' && !e.props.isRunning && typeof command === 'string' ? polishScanDraft(command, stdout) : null
     if (scan) answers.push(scan)
-    // approve.sh 가 확인 창에서 허용을 기다리는 동안 그 호출 아래에 승인 대상(처리 결과·바뀐 파일)을 보인다.
-    // 확인 창이 떠 있으면 질문 창 위 승인 카드가 보이지 않고, approve 출력의 표는 승인한 뒤에야 나온다
-    const approving = e.props.isRunning && typeof command === 'string' && isApproveCommand(command) ? await read($, ready) : null
-    if (!r && ds.length === 0 && !ledger && answers.length === 0 && !findings && !blocked && !approving) return next(e)
+    if (!r && ds.length === 0 && !ledger && answers.length === 0 && !findings && !blocked) return next(e)
     const ui = $.ui.resolve(e)
     const { Box } = ui
     const width = Math.max(40, (e.viewport?.columns ?? 100) - 4)
@@ -530,7 +479,6 @@ export const register: Register = on => {
       <Box flexDirection="column">
         {row}
         {r && <AgentResultCard ui={ui} r={r} width={width} />}
-        {approving && <ApprovalCard ui={ui} r={approving} avail={approvalWidth(approving, width)} />}
         {blocked && <BlockedCard ui={ui} reason={blocked} />}
         {findings && <FindingsCard ui={ui} level={findings.level} findings={findings.findings} width={width} />}
         {ledger && !e.props.isRunning && <RuleSyncCard ui={ui} kind={ledger} output={output} isErrored={e.props.isErrored} width={width} />}
@@ -547,7 +495,7 @@ export const register: Register = on => {
   // 읽기·짧은 명령이 한 줄로 접히는 묶음 가운데 카드가 붙을 호출이 있으면 묶음을 펼친다
   on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
     if (e.props.isExpanded || !(await read($, active))) return next(e)
-    if (!e.props.calls.some(c => callNeedsCard(c.tool, c.input, /scan-polishing\.py|rule-sync\/approve\.sh/))) return next(e)
+    if (!e.props.calls.some(c => callNeedsCard(c.tool, c.input, /scan-polishing\.py/))) return next(e)
     return next({ ...e, props: { ...e.props, isExpanded: true } })
   })
 

@@ -112,7 +112,7 @@ test('폴리싱 스캔 출력은 파일별 지적 카드', async ($, on) => {
   await ui.unmount()
 })
 
-test('[↻] 을 누르면 다시 읽고 결과 안내를 보이며 버튼은 첫 줄 그대로', async ($, on) => {
+test('[↻] 을 누르면 다시 읽고 알림 없이 표만 다시 그리며 버튼은 첫 줄 그대로', async ($, on) => {
   const counter = mocks(on)
   const toasts: string[] = []
   on('ui.toast', (_, e) => {
@@ -125,7 +125,8 @@ test('[↻] 을 누르면 다시 읽고 결과 안내를 보이며 버튼은 첫
   const before = counter.runs
   await ui.press({ key: 'refresh' })
   expect(counter.runs).toBeGreaterThan(before)
-  expect(toasts.some(t => t === '↻ 새로고침했습니다' || t.startsWith('⚠️ 새로고침 실패'))).toBe(true)
+  // 새로고침 결과는 알림으로 띄우지 않는다
+  expect(toasts.filter(t => t.includes('새로고침'))).toEqual([])
   await ui.unmount()
   const after = await $.ui.mount({ ...band(160), surface: 'terminal' })
   // 머리글에는 갱신 시각을 두지 않는다

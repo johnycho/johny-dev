@@ -11,7 +11,26 @@ case "${HOOK_TOOL:-}" in
     target="${target#"${target%%[![:space:]]*}"}"
     target="${target%"${target##*[![:space:]]}"}"
     if [ "$target" = "bash .ai-agent-common/skills/rule-sync/approve.sh" ]; then
-      echo "rule-sync 승인: 대화에 보인 처리 결과 대응표를 확인했으면 허용하세요. 허용하면 승인 도장이 찍히고 커밋할 수 있습니다."
+      # 확인 창에는 이 사유 글이 보이므로 승인 대상(미승인 처리 결과·바뀐 파일)을 함께 넣는다
+      root="$(cd "$(dirname "$0")/../.." && pwd)"
+      echo "rule-sync 승인: 아래 처리 결과·바뀐 파일이 맞으면 허용하세요. 허용하면 승인 도장이 찍히고 커밋할 수 있습니다."
+      echo
+      (cd "$root" && python3 .ai-agent-common/skills/rule-sync/feedback.py table 2>/dev/null) | python3 -c '
+import re, sys
+rows = [[c.strip() for c in re.split(r"(?<!\\)\|", l.strip())[1:-1]] for l in sys.stdin if re.match(r"^\| F\d+ \|", l)]
+print(f"처리 결과 {len(rows)}건(미승인):")
+for c in rows[:15]:
+    print(f"  {c[0]} {c[2]} · {c[1][:40]}")
+if len(rows) > 15:
+    print(f"  … 외 {len(rows) - 15}건")
+' 2>/dev/null
+      files="$(cd "$root" && git status --porcelain --untracked-files=all 2>/dev/null)"
+      if [ -n "$files" ]; then
+        echo "바뀐 파일 $(printf '%s\n' "$files" | wc -l | tr -d ' ')개:"
+        printf '%s\n' "$files" | sed 's/^/  /'
+      else
+        echo "바뀐 파일 없음"
+      fi
       exit 3
     fi
     pattern='approve\.sh|feedback\.py[[:space:]]+(approve|log)|rule-sync-stamp|\.ai-agent-common/state/'

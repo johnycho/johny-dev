@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { activeAccount, isApproveCommand, needsApproval, parseApprovalTable, parseChanged, parsePending, parsePolish, pendingCount } from '../hooks/register'
+import { activeAccount, needsApproval, parseApprovalTable, parseChanged, parsePending, parsePolish, pendingCount } from '../hooks/register'
 import { layoutColumns } from '../hooks/table'
 
 test('피드백 원장 출력을 읽는다', async () => {
@@ -51,7 +51,7 @@ const BAND = {
   props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 30, bodyColumns: 120, scroll: { offset: 0, bodyRows: 30 } },
 } as const
 
-test('승인 카드는 입력창 위에 고정하지 않고, approve.sh 가 확인 창을 기다리는 동안 그 호출 아래에 그린다', async ($, on) => {
+test('승인 카드는 입력창 위에 고정하지 않는다(승인 대상은 approve.sh 확인 창 사유 글에 보인다)', async ($, on) => {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('env.get', () => ({ value: '/home/u' }))
   on('clock.now', () => ({ value: 1_000_000 }))
@@ -73,15 +73,4 @@ test('승인 카드는 입력창 위에 고정하지 않고, approve.sh 가 확�
   expect(await ui.find({ type: 'Text', text: /승인 필요/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /커밋 준비/ })).toBeDefined()
   await ui.unmount()
-  const input = { command: ['bash', '.ai-agent-common/skills/rule-sync/approve.sh'].join(' ') }
-  const row = await $.ui.mount({ plugin: 'blog-progress', component: 'ToolUse', surface: 'terminal', props: { tool_use_id: 't1', tool: 'Bash', input, isRunning: true, isErrored: false, isInterrupted: false } })
-  expect(await row.find({ type: 'Text', text: /승인 필요/ })).toBeDefined()
-  await row.unmount()
-})
-
-test('사용자 승인 명령은 approve.sh 단독 실행만', () => {
-  expect(isApproveCommand('bash .ai-agent-common/skills/rule-sync/approve.sh')).toBe(true)
-  expect(isApproveCommand('  bash .ai-agent-common/skills/rule-sync/approve.sh ')).toBe(true)
-  expect(isApproveCommand('bash .ai-agent-common/skills/rule-sync/approve.sh && git commit')).toBe(false)
-  expect(isApproveCommand('python3 .ai-agent-common/skills/rule-sync/feedback.py table')).toBe(false)
 })
