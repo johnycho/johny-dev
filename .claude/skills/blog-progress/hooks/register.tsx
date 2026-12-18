@@ -258,7 +258,7 @@ export function polishScanDraft(command: string, stdout: string): AnswerDraft | 
     .map(l => (/^###\s/.test(l) ? l : /^\s+\[[^\]]+\]\s+\d+:/.test(l) ? `- ${l.trim()}` : /^\s+\S.*—\s*\d+건$/.test(l) ? `- ${l.trim()}` : /^(총|※)/.test(l.trim()) ? l.trim() : ''))
     .filter(Boolean)
     .join('\n')
-  return { kind: 'markdown', icon: '✏️', label: `폴리싱 스캔 · 총 ${total}건`, repo: '', base: '', files: [], title: '', body: md, trailers: [] }
+  return { kind: 'markdown', icon: '✏️', label: `폴리싱 스캔  총 ${total}건`, repo: '', base: '', files: [], title: '', body: md, trailers: [] }
 }
 
 const REVIEW_GROUPS = ['지양어', 'MDX·렌더', '프론트매터·구조', '다이어그램', '코드 정렬', '인용·사실', '링크·중복', '문장 품질']
@@ -281,7 +281,7 @@ function BlogReviewCard({ ui, r }: { ui: Ui; r: NonNullable<ReturnType<typeof bl
   const must = r.counts.find(c => c.label === '필수')?.count ?? 0
   return (
     <Box flexDirection="column" borderStyle="round" borderColor={must > 0 ? 'error' : 'success'} paddingX={1} marginTop={1}>
-      <Box flexDirection="row" columnGap={2}>
+      <Box flexDirection="row" columnGap={2} marginBottom={1}>
         <Text bold>🔍 블로그 리뷰 결과</Text>
         {r.counts.map(c => (
           <Text key={c.label} bold color={c.count === 0 ? 'success' : c.label === '필수' ? 'error' : c.label === '권장' ? 'warning' : 'subtle'}>{`${c.label} ${c.count}`}</Text>
