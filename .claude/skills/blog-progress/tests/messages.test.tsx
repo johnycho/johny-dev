@@ -17,6 +17,7 @@ const CWD = '/home/u/Documents/johny-dev'
 
 const mocks = (on: Parameters<Parameters<typeof test>[1]>[1]) => {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('command.register', () => ({ value: { command: 'commit-status' } }))
   on('env.get', () => ({ value: '/home/u' }))
   on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: 'offline' } }))
   on('fs.read', () => {

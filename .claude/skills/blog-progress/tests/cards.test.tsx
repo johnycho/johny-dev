@@ -10,6 +10,7 @@ type On = Parameters<Parameters<typeof test>[1]>[1]
 const mocks = (on: On) => {
   const counter = { runs: 0 }
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('command.register', () => ({ value: { command: 'commit-status' } }))
   on('env.get', () => ({ value: '/home/u' }))
   on('ui.notify', () => ({ value: undefined }))
   const clock = mock.clock(on, { now: 1_000_000 })

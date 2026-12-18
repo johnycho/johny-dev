@@ -14,6 +14,7 @@ import type { AnswerDraft, DraftDoc } from './drafts'
 import { AgentResultCard, FindingsCard, IncomingCard, parseAgentResult, parseFindings, parseIncoming } from './messages'
 import { BoardHeader, buttonsWidth } from './header'
 import { RuleSyncCard, ruleSyncCommandOf } from './rulesync'
+import { isPrintedOutput, runStatus } from './status-command'
 import { EMPTY, Table, cellWidth, fitBoxWidth } from './table'
 import type { Cell, Col, Part, Ui } from './table'
 
@@ -32,6 +33,10 @@ const tick = atom({ plugin: 'blog-progress', key: 'tick' } as const, 0)
 const active = atom({ plugin: 'blog-progress', key: 'active' } as const, false)
 // [↻] 을 누른 뒤 다시 읽는 중인지
 const refreshBusy = atom({ plugin: 'blog-progress', key: 'refreshBusy' } as const, false)
+/** /commit-status --pin 으로 고정했으면 빈 문자열이 아닌 값 */
+const pin = atom({ plugin: 'blog-progress', key: 'pin' } as const, '')
+/** 저절로 보이는 커밋 준비 표를 [✕] 로 숨겼는지(이 세션). /commit-status 를 실행하면 다시 보인다 */
+const bandHidden = atom({ plugin: 'blog-progress', key: 'bandHidden' } as const, false)
 
 // 리뷰 형식이 아닌 하위 에이전트 결과(실행 기록 아래 카드)와, 백그라운드 결과를 원래 실행 기록에 붙이려고 둔 하위 에이전트 id → tool_use_id
 const agentResults = atom({ plugin: 'blog-progress', key: 'agentResults' } as const, [] as AgentResult[], { shape: 'agentResults-1' })
@@ -199,6 +204,45 @@ function isReady(r: Readiness): boolean {
   return r.pending === 0 && r.polishTotal === 0 && r.ruleSyncOk && r.ghAccount === ACCOUNT
 }
 
+const STATUS_COMMAND = 'commit-status'
+const STATUS_WHAT = '커밋 준비'
+
+/** 커밋 준비 상자 제목: 커밋할 수 있으면 뒤에 표시를 붙인다 */
+function readyTitleOf(r: Readiness | null): string {
+  return r && isReady(r) ? '🚦 커밋 준비  ✅ 커밋 가능' : '🚦 커밋 준비'
+}
+
+/** 커밋 준비 상자(입력창 위·/commit-status 출력 카드): 피드백·폴리싱·승인·계정·변경된 파일과 rule-sync 가 막는 이유 */
+function ReadyBox(p: { ui: Ui; r: Readiness | null; screen: number; frame: number; busy: boolean; onRefresh: () => void; onClose?: () => void }) {
+  const { ui, r } = p
+  const { Box, Text } = ui
+  const title = readyTitleOf(r)
+  // 넓은 화면에서는 내용 폭에서 멈추고, 좁으면 화면 폭에 맞춘다
+  const outer = r ? fitBoxWidth(p.screen, [{ cols: READY_COLS, rows: [readinessRow(r)] }], [cellWidth(title) + buttonsWidth(Boolean(p.onClose)) + 1]) : Math.min(p.screen, 60)
+  return (
+    <Box flexDirection="column" gap={1} borderStyle="round" borderColor={r && isReady(r) ? 'success' : 'claude'} paddingLeft={1} width={outer}>
+      <BoardHeader ui={ui} title={title} onRefresh={p.onRefresh} onClose={p.onClose} busy={p.busy} frame={p.frame} />
+      {!r && <Text color="subtle">읽는 중…</Text>}
+      {r && <Table ui={ui} avail={outer - 4} cols={READY_COLS} rows={[readinessRow(r)]} />}
+      {r?.ruleSyncReasons.map(x => (
+        <Text key={x} color="subtle" wrap="wrap">
+          {`- ${x}`}
+        </Text>
+      ))}
+    </Box>
+  )
+}
+
+/** /commit-status 기록용 요약(마크다운 표) */
+async function statusSummary($: EngineInterface): Promise<string> {
+  const r = await read($, ready)
+  if (!r) return '읽는 중입니다.'
+  const cells = readinessRow(r).map(c => ('text' in c ? c.text : 'parts' in c ? c.parts.map(x => x.text).join('') : ''))
+  const out = [`| ${READY_COLS.map(c => c.title).join(' | ')} |`, `|${READY_COLS.map(() => '---').join('|')}|`, `| ${cells.join(' | ')} |`]
+  if (r.ruleSyncReasons.length > 0) out.push('', ...r.ruleSyncReasons.map(x => `- ${x}`))
+  return out.join('\n')
+}
+
 // ---------------------------------------------------------------- 등록
 
 function inside(cwd: string, root: string): boolean {
@@ -344,9 +388,27 @@ export const register: Register = on => {
     stopTimers()
     if (!isActive) return result
     await update($, waiting, () => '')
+    await $.command.register({
+      name: STATUS_COMMAND,
+      description: '커밋 준비(피드백·폴리싱·rule-sync 승인·gh 계정·변경된 파일)를 대화창에 출력한다. --pin 이면 입력창 위 고정, --off 해제',
+      argumentHint: '[--pin|--off|--help]',
+    })
     void refresh($, true)
     startTimers($)
     return result
+  })
+
+  // 자기 레포 세션이 아니면 다음 mod 에 넘긴다. 실행하면 [✕] 로 숨긴 커밋 준비 표도 다시 보인다
+  on('command.run', { command: STATUS_COMMAND }, async ($, e, next) => {
+    await recover($)
+    ensureTimers($)
+    if (!(isActive || (await isActiveNow($)))) return next(e)
+    await update($, bandHidden, () => false)
+    return runStatus(STATUS_COMMAND, STATUS_WHAT, e.args, {
+      setPinned: async isOn => void (await update($, pin, () => (isOn ? 'ready' : ''))),
+      refresh: () => refresh($, true),
+      summary: () => statusSummary($),
+    })
   })
 
   on('tool.call', async ($, e, next) => {
@@ -396,36 +458,44 @@ export const register: Register = on => {
     const r = await read($, ready)
     const wait = await read($, waiting)
     const frame = await read($, tick)
+    const isPinned = (await read($, pin)) !== ''
     const asking = Boolean(r) && needsApproval(r as Readiness)
-    const show = Boolean(r) && (asking || (r?.changed.length ?? 0) > 0 || (r?.pending ?? 0) > 0)
+    // 고정했으면 늘, 아니면 변경·미처리·승인이 남았을 때 저절로 보인다([✕] 로 숨기면 그 세션에서는 안 보인다)
+    const auto = Boolean(r) && (asking || (r?.changed.length ?? 0) > 0 || (r?.pending ?? 0) > 0) && !(await read($, bandHidden))
+    const show = isPinned || auto
     if (!show && !wait) return next(e)
     const ui = $.ui.resolve(e)
     const { Box, Text } = ui
-    const outer = Math.max(40, e.props.bodyColumns)
-    // 커밋 준비 표는 넓은 화면에서 내용 폭에서 멈추고, 좁으면 화면 폭에 맞춘다
-    const readyTitle = r && isReady(r) ? '🚦 커밋 준비  ·  ✅ 커밋 가능' : '🚦 커밋 준비'
-    const readyOuter = r ? fitBoxWidth(outer, [{ cols: READY_COLS, rows: [readinessRow(r)] }], [cellWidth(readyTitle) + buttonsWidth(false) + 1]) : outer
-    // 승인 대상은 입력창 위에 고정하지 않는다: approve.sh 확인 창의 사유 글(guard-approval)에 함께 보인다
-    const boxWidth = readyOuter
     return (
       <Box flexDirection="column" gap={1} marginTop={1}>
         {wait && (
           <Text color="warning" bold wrap="truncate-end">
-            {`${SPINNER[frame % SPINNER.length] ?? ''} ⏸️ ${wait} · Claude 가 답을 기다립니다`}
+            {`${SPINNER[frame % SPINNER.length] ?? ''} ⏸️ ${wait}  Claude 가 답을 기다립니다`}
           </Text>
         )}
-        {show && r && (
-          // 커밋 준비: 피드백·폴리싱·승인·계정·변경된 파일과 rule-sync 가 막는 이유
-          <Box flexDirection="column" gap={1} borderStyle="round" borderColor={isReady(r) ? 'success' : 'claude'} paddingLeft={1} width={boxWidth}>
-            <BoardHeader ui={ui} title={readyTitle} onRefresh={() => void manualRefresh($)} busy={await read($, refreshBusy)} frame={frame} />
-            <Table ui={ui} avail={boxWidth - 4} cols={READY_COLS} rows={[readinessRow(r)]} />
-            {r.ruleSyncReasons.map(x => (
-              <Text key={x} color="subtle" wrap="wrap">
-                {`· ${x}`}
-              </Text>
-            ))}
-          </Box>
+        {show && (
+          <ReadyBox
+            ui={ui}
+            r={r}
+            screen={Math.max(40, e.props.bodyColumns)}
+            frame={frame}
+            busy={await read($, refreshBusy)}
+            onRefresh={() => void manualRefresh($)}
+            onClose={() => void (isPinned ? update($, pin, () => '') : update($, bandHidden, () => true))}
+          />
         )}
+      </Box>
+    )
+  })
+
+  // /commit-status 를 --pin 없이 실행한 결과 자리에 테두리 표로 그린다(상태가 바뀌면 다시 그림)
+  on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
+    if (e.props.command !== STATUS_COMMAND || e.props.isErrored || !isPrintedOutput(e.props.text)) return next(e)
+    const ui = $.ui.resolve(e)
+    const { Box } = ui
+    return (
+      <Box marginY={1}>
+        <ReadyBox ui={ui} r={await read($, ready)} screen={Math.max(40, (e.viewport?.columns ?? 120) - 2)} frame={await read($, tick)} busy={await read($, refreshBusy)} onRefresh={() => void manualRefresh($)} />
       </Box>
     )
   })

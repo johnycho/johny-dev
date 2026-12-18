@@ -69,6 +69,10 @@ declare module 'claude-code' {
       active: boolean
       /** [↻ 새로고침] 을 누른 뒤 다시 읽는 중 */
       refreshBusy: boolean
+      /** /commit-status --pin 으로 고정했으면 빈 문자열이 아닌 값 */
+      pin: string
+      /** 저절로 보이는 커밋 준비 표를 [✕] 로 숨겼는지(이 세션) */
+      bandHidden: boolean
       /** 리뷰 형식이 아닌 하위 에이전트 결과, 최근 20건 */
       agentResults: Shaped<AgentResult[]>
       /** 하위 에이전트 id → 그 Agent 호출의 tool_use_id */
