@@ -208,9 +208,20 @@ function isReady(r: Readiness): boolean {
 const STATUS_COMMAND = 'commit-status'
 const STATUS_WHAT = '커밋 준비'
 
-/** 커밋 준비 상자 제목: 커밋할 수 있으면 뒤에 표시를 붙인다 */
+/**
+ * 커밋 준비 상자 제목 뒤 신호등: 🟢 바로 커밋할 수 있음, 🟡 승인·폴리싱·gh 계정 같은 남은 일이 있음,
+ * 🔴 처리하지 않은 피드백이 있어 커밋이 막힘. 아직 읽지 못했으면 표시하지 않는다.
+ */
+export function readySignalOf(r: Readiness | null): string {
+  if (!r) return ''
+  if (isReady(r)) return '🟢 커밋 가능'
+  if (r.pending > 0) return '🔴 커밋 막힘'
+  return '🟡 할 일 남음'
+}
+
 function readyTitleOf(r: Readiness | null): string {
-  return r && isReady(r) ? '🚦 커밋 준비  ✅ 커밋 가능' : '🚦 커밋 준비'
+  const signal = readySignalOf(r)
+  return signal ? `🚦 커밋 준비  ${signal}` : '🚦 커밋 준비'
 }
 
 /** 커밋 준비 상자(입력창 위·/commit-status 출력 카드): 피드백·폴리싱·승인·계정·변경된 파일과 rule-sync 가 막는 이유 */
