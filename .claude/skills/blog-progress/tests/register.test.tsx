@@ -115,12 +115,12 @@ test('/commit-status: [✕] 로 저절로 보이는 표를 숨기고, 명령으�
   await after.unmount()
 })
 
-test('커밋 준비 신호등: 커밋 가능 🟢, 남은 일 🟡, 미처리 피드백 🔴', async () => {
+test('커밋 준비 신호등: 커밋 가능 🟢, 조치 필요 🟡, 미처리 피드백 🔴', async () => {
   const base = { pending: 0, pendingItems: [], ruleSyncOk: true, ruleSyncReasons: [], polishTotal: 0, polishByFile: [], ghAccount: 'johnycho', changed: [], readAt: 0, polishAt: 0, toApprove: [] }
   expect(readySignalOf(null)).toBe('')
   expect(readySignalOf(base)).toBe('🟢 커밋 가능')
-  expect(readySignalOf({ ...base, ruleSyncOk: false })).toBe('🟡 할 일 남음')
-  expect(readySignalOf({ ...base, polishTotal: 2 })).toBe('🟡 할 일 남음')
-  expect(readySignalOf({ ...base, ghAccount: 'johny-cho' })).toBe('🟡 할 일 남음')
-  expect(readySignalOf({ ...base, pending: 1, ruleSyncOk: false })).toBe('🔴 커밋 막힘')
+  expect(readySignalOf({ ...base, ruleSyncOk: false })).toBe('🟡 조치 필요')
+  expect(readySignalOf({ ...base, polishTotal: 2 })).toBe('🟡 조치 필요')
+  expect(readySignalOf({ ...base, ghAccount: 'johny-cho' })).toBe('🟡 조치 필요')
+  expect(readySignalOf({ ...base, pending: 1, ruleSyncOk: false })).toBe('🔴 커밋 불가')
 })
