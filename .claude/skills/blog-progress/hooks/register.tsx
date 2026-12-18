@@ -221,8 +221,10 @@ function ReadyBox(p: { ui: Ui; r: Readiness | null; screen: number; frame: numbe
   // 넓은 화면에서는 내용 폭에서 멈추고, 좁으면 화면 폭에 맞춘다
   const outer = r ? fitBoxWidth(p.screen, [{ cols: READY_COLS, rows: [readinessRow(r)] }], [cellWidth(title) + buttonsWidth(Boolean(p.onClose)) + 1]) : Math.min(p.screen, 60)
   return (
-    <Box flexDirection="column" gap={1} borderStyle="round" borderColor={r && isReady(r) ? 'success' : 'claude'} paddingLeft={1} width={outer}>
+    <Box flexDirection="column" borderStyle="round" borderColor={r && isReady(r) ? 'success' : 'claude'} paddingLeft={1} width={outer}>
       <BoardHeader ui={ui} title={title} onRefresh={p.onRefresh} onClose={p.onClose} busy={p.busy} frame={p.frame} />
+      <CardRule ui={ui} width={outer - 4} />
+      <Box flexDirection="column" gap={1}>
       {!r && <Text color="subtle">읽는 중…</Text>}
       {r && <Table ui={ui} avail={outer - 4} cols={READY_COLS} rows={[readinessRow(r)]} />}
       {r?.ruleSyncReasons.map(x => (
@@ -230,6 +232,7 @@ function ReadyBox(p: { ui: Ui; r: Readiness | null; screen: number; frame: numbe
           {`- ${x}`}
         </Text>
       ))}
+      </Box>
     </Box>
   )
 }
