@@ -32,7 +32,7 @@ const waiting = atom({ plugin: 'blog-progress', key: 'waiting' } as const, '')
 const tick = atom({ plugin: 'blog-progress', key: 'tick' } as const, 0)
 // 이 세션이 표를 보일 세션인지. 입력창 위 영역은 session.start 가 끝나기 전에 처음 그려지므로, 그리는 쪽이 이 값을 읽어 두어야 판정이 끝날 때 다시 그려진다
 const active = atom({ plugin: 'blog-progress', key: 'active' } as const, false)
-// [↻] 을 누른 뒤 다시 읽는 중인지
+// [🔄] 을 누른 뒤 다시 읽는 중인지
 const refreshBusy = atom({ plugin: 'blog-progress', key: 'refreshBusy' } as const, false)
 /** /commit-status --pin 으로 고정했으면 빈 문자열이 아닌 값 */
 const pin = atom({ plugin: 'blog-progress', key: 'pin' } as const, '')
@@ -316,7 +316,7 @@ async function animate($: Dollar): Promise<void> {
   if ((await read($, waiting)) || (await read($, refreshBusy))) await update($, tick, n => (n + 1) % 1000)
 }
 
-/** [↻]: 바로 진행 중 표시 → 다시 읽고 → 결과 안내. 이미 돌고 있으면 또 돌리지 않는다. */
+/** [🔄]: 바로 진행 중 표시 → 다시 읽고 → 결과 안내. 이미 돌고 있으면 또 돌리지 않는다. */
 async function manualRefresh($: EngineInterface): Promise<void> {
   if (await read($, refreshBusy)) return
   await update($, refreshBusy, () => true)

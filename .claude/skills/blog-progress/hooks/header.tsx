@@ -11,7 +11,7 @@ export function textWidth(s: string): number {
   return n
 }
 
-export const REFRESH_LABEL = '↻'
+export const REFRESH_LABEL = '🔄'
 export const CLOSE_LABEL = '✕'
 export const BUSY_LABEL = '⏳'
 /** 새로고침 중 번갈아 보이는 모래시계: 둘 다 두 칸이라 바뀌어도 버튼 폭이 같다 */
@@ -22,11 +22,20 @@ export function busyLabelOf(frame: number): string {
   return BUSY_FRAMES[Math.floor(frame / 4) % BUSY_FRAMES.length] ?? BUSY_LABEL
 }
 
+/**
+ * 새로고침 버튼 글자: 도는 중이면 모래시계, 아니면 🔄. 둘 다 두 칸이라 버튼 폭과 좌우 여백이 같다.
+ * 폭이 다르면 모자란 만큼 뒤에 빈칸을 붙여 버튼 폭만은 맞춘다.
+ */
+export function refreshLabelOf(busy: boolean, frame: number): string {
+  if (busy) return busyLabelOf(frame)
+  return REFRESH_LABEL + ' '.repeat(Math.max(0, textWidth(BUSY_LABEL) - textWidth(REFRESH_LABEL)))
+}
+
 /** 터미널 버튼은 `[ 이름 ]` 으로 그려 이름보다 네 칸 넓다. */
 const buttonWidth = (label: string) => textWidth(label) + 4
 
 /**
- * 머리글 오른쪽 버튼 영역 폭: `[ ↻ ][ ✕ ]`(사이 빈칸 없이 붙임)가 차지하는 폭으로 고정해 제목 줄이 흔들리지 않게 한다.
+ * 머리글 오른쪽 버튼 영역 폭: `[ 🔄 ][ ✕ ]`(사이 빈칸 없이 붙임)가 차지하는 폭으로 고정해 제목 줄이 흔들리지 않게 한다.
  * 새로고침 중 두 칸짜리 `⏳` 로 바뀌어도 들어가도록 둘 중 넓은 쪽으로 잡는다.
  */
 export function buttonsWidth(hasClose: boolean): number {
@@ -42,7 +51,7 @@ export function collapseHint(inner: number): string {
 /**
  * 제목은 남는 폭에 맞춰 끝을 자르고, 버튼은 늘 첫 줄 오른쪽 끝에 붙여 아이콘만으로 둔다(감싸는 상자는 오른쪽 안쪽 여백 없이 둔다).
  *
- * @param busy 새로고침이 도는 중이면 `[↻]` 를 모래시계로 바꿔 눌린 것을 보인다(버튼 폭은 그대로)
+ * @param busy 새로고침이 도는 중이면 `[🔄]` 를 모래시계로 바꿔 눌린 것을 보인다(버튼과 버튼 영역 폭은 그대로)
  * @param frame 모래시계를 뒤집는 데 쓰는 프레임 번호
  */
 export function BoardHeader({ ui, title, onRefresh, onClose, busy = false, frame = 0 }: { ui: Ui; title: string; onRefresh: () => void; onClose?: () => void; busy?: boolean; frame?: number }) {
@@ -55,7 +64,7 @@ export function BoardHeader({ ui, title, onRefresh, onClose, busy = false, frame
         </Text>
       </Box>
       <Box flexDirection="row" flexShrink={0} justifyContent="flex-end" width={buttonsWidth(Boolean(onClose))}>
-        <Button key="refresh" label={busy ? busyLabelOf(frame) : REFRESH_LABEL} hotkey="r" onPress={onRefresh} />
+        <Button key="refresh" label={refreshLabelOf(busy, frame)} hotkey="r" onPress={onRefresh} />
         {onClose && <Button key="close" label={CLOSE_LABEL} hotkey="x" onPress={onClose} />}
       </Box>
     </Box>

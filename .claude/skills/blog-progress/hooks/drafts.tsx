@@ -633,14 +633,26 @@ function jsonTitle(text: string): string {
 /** 명령 안에서 먼저 정한 셸 변수(`D=/tmp/x`·`export D=…`)를 뒤쪽의 `$D`·`${D}` 자리에 풀어 넣는다. */
 export function expandShellVars(command: string): string {
   const vars: Record<string, string> = {}
-  for (const m of command.matchAll(/(?:^|[\n;&]\s*)(?:export\s+)?([A-Za-z_]\w*)=("[^"\n]*"|'[^'\n]*'|[^\s;&|]+)/g)) {
+  // 따옴표 값은 여러 줄일 수 있다(M="제목\n\n본문" 처럼 커밋 메시지를 변수에 담는 경우). 큰따옴표 안 \" 는 글자로 본다
+  for (const m of command.matchAll(/(?:^|[\n;&]\s*)(?:export\s+)?([A-Za-z_]\w*)=("(?:[^"\\]|\\.)*"|'[^']*'|[^\s;&|]+)/g)) {
     const name = m[1] ?? ''
-    const v = (m[2] ?? '').replace(/^["']|["']$/g, '')
-    // 처음 정한 값만 쓰고, 괄호가 든 값(명령 치환·heredoc 속 다른 언어 코드)은 셸 변수로 보지 않는다
-    if (name in vars || /\$\(|`|[()[\]]/.test(v)) continue
+    const raw = m[2] ?? ''
+    const v = raw.startsWith('"') ? raw.slice(1, -1).replace(/\\(["\\$`])/g, '$1') : raw.replace(/^'|'$/g, '')
+    // 처음 정한 값만 쓰고, 명령 치환이 든 값과 따옴표 없이 괄호가 든 값(heredoc 속 다른 언어 코드)은 셸 변수로 보지 않는다
+    if (name in vars || /\$\(|`/.test(v) || (!/^["']/.test(raw) && /[()[\]]/.test(v))) continue
     vars[name] = v.replace(/\$\{?(\w+)\}?/g, (all, n: string) => vars[n] ?? all)
   }
   return command.replace(/\$\{?([A-Za-z_]\w*)\}?/g, (all, n: string) => vars[n] ?? all)
+}
+
+/**
+ * 파일로 쓰는 heredoc(`cat > 파일 <<X`·`cat <<X > 파일`·`tee 파일 <<X`)의 본문을 비운 명령. 그 본문은 실행되지 않는 글이라
+ * 안에 든 예시 명령(`curl --data @a.json` 등)을 실제 호출로 보지 않게 한다. 인터프리터에 넘기는 heredoc(`python3 - <<X`)은 그대로 둔다.
+ */
+export function withoutFileHeredocs(command: string): string {
+  return command
+    .replace(/((?:cat|tee)\s+(?:-a\s+)?>?>?\s*['"]?[^\s'"<>]+['"]?\s*<<-?\s*['"]?(\w+)['"]?)\n[\s\S]*?\n(\s*\2\b)/g, '$1\n$3')
+    .replace(/(cat\s+<<-?\s*['"]?(\w+)['"]?\s*>>?\s*['"]?[^\s'"<>]+['"]?)\n[\s\S]*?\n(\s*\2\b)/g, '$1\n$3')
 }
 
 export async function bashDrafts(command: string, stdout: string, read: Reader, home: string): Promise<AnswerDraft[]> {
@@ -667,14 +679,15 @@ export async function bashDrafts(command: string, stdout: string, read: Reader, 
     const body = optionOf(command, ['--body', '-b']) ?? ''
     if (title || body) out.push({ ...EMPTY_DRAFT, kind: 'commit', icon: '✍️', label: 'squash 커밋 메시지', title, body })
   }
-  if (/atlassian\.net|\/rest\/api\/[23]\/|\/wiki\/(api|rest)\//.test(command) && !/\bgh\s/.test(command)) {
-    const files = [...command.matchAll(/(?:-d|--data(?:-binary|-raw)?)\s*['"]?@([^\s'"]+)/g), ...command.matchAll(/--rawfile\s+\w+\s+['"]?([^\s'"]+)/g)].map(m => m[1] ?? '')
+  const calls = withoutFileHeredocs(command)
+  if (/atlassian\.net|\/rest\/api\/[23]\/|\/wiki\/(api|rest)\//.test(calls) && !/\bgh\s/.test(calls)) {
+    const files = [...calls.matchAll(/(?:-d|--data(?:-binary|-raw)?)\s*['"]?@([^\s'"]+)/g), ...calls.matchAll(/--rawfile\s+\w+\s+['"]?([^\s'"]+)/g)].map(m => m[1] ?? '')
     // `@-`(표준 입력)는 파일이 아니므로 뺀다
     for (const f of [...new Set(files)].filter(f => f && f !== '-' && !isUnresolvedPath(f))) {
       const text = await tryRead(f)
       out.push(text === null ? { ...EMPTY_DRAFT, label: '본문 초안', base: f, body: `파일을 읽지 못했습니다: ${f}` } : { ...EMPTY_DRAFT, base: f, ...bodyDraft(text, command) })
     }
-    const inline = command.match(/(?:-d|--data(?:-raw)?)\s+'(\{[\s\S]*?\})'/)?.[1]
+    const inline = calls.match(/(?:-d|--data(?:-raw)?)\s+'(\{[\s\S]*?\})'/)?.[1]
     if (files.filter(f => f !== '-').length === 0 && inline && adfToMarkdown(inline) !== null) out.push({ ...EMPTY_DRAFT, ...bodyDraft(inline, command) })
   }
   const heredocs = [
