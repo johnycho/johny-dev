@@ -238,10 +238,10 @@ function ReadyBox(p: { ui: Ui; r: Readiness | null; screen: number; frame: numbe
   return (
     <Box flexDirection="column" borderStyle="round" borderColor={r && isReady(r) ? 'success' : 'claude'} paddingLeft={1} width={outer}>
       <BoardHeader ui={ui} title={title} onRefresh={p.onRefresh} onClose={p.onClose} busy={p.busy} frame={p.frame} />
-      <CardRule ui={ui} width={outer - 4} />
-      <Box flexDirection="column" gap={1}>
+      <CardRule ui={ui} width={outer - 3} />
+      <Box flexDirection="column" gap={1} marginTop={1}>
       {!r && <Text color="subtle">읽는 중…</Text>}
-      {r && <Table ui={ui} avail={outer - 4} cols={READY_COLS} rows={[readinessRow(r)]} />}
+      {r && <Table ui={ui} avail={outer - 3} cols={READY_COLS} rows={[readinessRow(r)]} />}
       {r?.ruleSyncReasons.map(x => (
         <Text key={x} color="subtle" wrap="wrap">
           {`- ${x}`}
