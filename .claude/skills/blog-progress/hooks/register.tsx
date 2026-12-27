@@ -38,7 +38,7 @@ const active = atom({ plugin: 'blog-progress', key: 'active' } as const, false)
 const refreshBusy = atom({ plugin: 'blog-progress', key: 'refreshBusy' } as const, false)
 /** /commit-status --pin 으로 고정했으면 빈 문자열이 아닌 값 */
 const pin = atom({ plugin: 'blog-progress', key: 'pin' } as const, '')
-/** 저절로 보이는 커밋 준비 표를 [✕] 로 숨겼는지(이 세션). /commit-status 를 실행하면 다시 보인다 */
+/** 저절로 보이는 커밋 준비 표를 [✖️] 로 숨겼는지(이 세션). /commit-status 를 실행하면 다시 보인다 */
 const bandHidden = atom({ plugin: 'blog-progress', key: 'bandHidden' } as const, false)
 
 // 리뷰 형식이 아닌 하위 에이전트 결과(실행 기록 아래 카드)와, 백그라운드 결과를 원래 실행 기록에 붙이려고 둔 하위 에이전트 id → tool_use_id
@@ -444,7 +444,7 @@ export const register: Register = on => {
     return result
   })
 
-  // 자기 레포 세션이 아니면 다음 mod 에 넘긴다. 실행하면 [✕] 로 숨긴 커밋 준비 표도 다시 보인다
+  // 자기 레포 세션이 아니면 다음 mod 에 넘긴다. 실행하면 [✖️] 로 숨긴 커밋 준비 표도 다시 보인다
   on('command.run', { command: STATUS_COMMAND }, async ($, e, next) => {
     await recover($)
     ensureTimers($)
@@ -508,7 +508,7 @@ export const register: Register = on => {
     const frame = await read($, tick)
     const isPinned = (await read($, pin)) !== ''
     const asking = Boolean(r) && needsApproval(r as Readiness)
-    // 고정했으면 늘, 아니면 변경·미처리·승인이 남았을 때 저절로 보인다([✕] 로 숨기면 그 세션에서는 안 보인다)
+    // 고정했으면 늘, 아니면 변경·미처리·승인이 남았을 때 저절로 보인다([✖️] 로 숨기면 그 세션에서는 안 보인다)
     const auto = Boolean(r) && (asking || (r?.changed.length ?? 0) > 0 || (r?.pending ?? 0) > 0) && !(await read($, bandHidden))
     const show = isPinned || auto
     if (!show && !wait) return next(e)

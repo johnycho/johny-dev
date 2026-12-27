@@ -76,7 +76,7 @@ test('승인 카드는 입력창 위에 고정하지 않는다(승인 대상은 
   await ui.unmount()
 })
 
-test('/commit-status: [✕] 로 저절로 보이는 표를 숨기고, 명령으로 다시 보이며, --pin 은 늘 보이고 [✕] 로 해제', async ($, on) => {
+test('/commit-status: [✖️] 로 저절로 보이는 표를 숨기고, 명령으로 다시 보이며, --pin 은 늘 보이고 [✖️] 로 해제', async ($, on) => {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('command.register', () => ({ value: { command: 'commit-status' } }))
   on('env.get', () => ({ value: '/home/u' }))
